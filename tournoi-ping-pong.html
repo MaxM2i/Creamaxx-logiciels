@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Application de gestion de tournoi de tennis de table : joueurs, poules, scores, classements et tableau final.">
+<title>Tournoi TT — Créamaxx</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/tournament.css">
+</head>
+<body class="tournament-app">
+<header class="topbar"><a class="brand" href="index.html"><span class="brand-mark">C<span>+</span></span><span>créamaxx<small>LOGICIELS SUR MESURE</small></span></a>
+<button class="menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false">☰</button>
+<nav class="nav"><a href="index.html">Accueil</a><a href="solutions.html">Solutions</a><a class="active" href="realisations.html">Réalisations</a><a href="methode.html">Méthode</a><a href="apropos.html">À propos</a><a class="nav-cta" href="contact.html">Parler de mon projet <b>↗</b></a></nav></header>
+<main>
+<section class="tour-hero wrap">
+ <div><div class="eyebrow"><i></i> APPLICATION DÉMO / TENNIS DE TABLE</div><h1>Gestionnaire de<br><em>tournoi de ping-pong.</em></h1>
+ <p class="lead">Préparez la compétition, gérez les inscriptions, suivez les rencontres et affichez les classements depuis une interface unique.</p>
+ <div class="tour-actions"><button class="btn primary" id="newTournament">Nouveau tournoi <span>＋</span></button><button class="btn secondary" id="demoTournament">Charger une démo <span>↗</span></button></div>
+ <div class="tour-hero-foot"><span>✓ Sauvegarde automatique</span><span>✓ Export CSV</span><span>✓ Impression</span></div></div>
+ <div class="tour-preview"><div class="preview-top"><span>CREAMAXX / TOURNOI TT</span><span class="preview-live">● APERÇU</span></div><div class="preview-score"><small>FINALE · TABLE 1</small><div><b>Alex Martin</b><strong>3 — 1</strong><b>Lucas Petit</b></div><span>VAINQUEUR · ALEX MARTIN</span></div><div class="preview-stats"><div><small>JOUEURS</small><b>24</b></div><div><small>POULES</small><b>6</b></div><div><small>RENCONTRES</small><b>38</b></div></div><div class="preview-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+</section>
+<section class="wrap tour-workspace">
+ <div class="tour-heading"><div><div class="eyebrow">ESPACE ORGANISATEUR</div><h2 id="tournamentTitle">Mon tournoi</h2><p id="tournamentMeta">Créez un tournoi ou chargez les données de démonstration.</p></div><div class="tour-toolbar"><button class="tool-btn" id="exportCsv">↓ Export CSV</button><button class="tool-btn" id="printTournament">Imprimer ↗</button></div></div>
+ <div class="tour-tabs" role="tablist"><button class="tour-tab active" data-tab="setup">01 · Préparation</button><button class="tour-tab" data-tab="groups">02 · Poules & scores</button><button class="tour-tab" data-tab="finals">03 · Tableau final</button><button class="tour-tab" data-tab="standings">04 · Classements</button></div>
+ <section class="tour-panel active" id="panel-setup">
+  <div class="setup-grid">
+   <div class="tour-card"><div class="card-kicker">CONFIGURATION</div><h3>Informations du tournoi</h3>
+    <label>Nom du tournoi<input id="eventName" placeholder="Ex. Open de printemps"></label>
+    <div class="two-fields"><label>Date<input id="eventDate" type="date"></label><label>Format<select id="format"><option value="groups">Poules puis tableau final</option><option value="knockout">Élimination directe</option></select></label></div>
+    <div class="two-fields"><label>Joueurs par poule<select id="groupSize"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label><label>Qualifiés par poule<select id="qualifiers"><option value="1">1 joueur</option><option value="2" selected>2 joueurs</option></select></label></div>
+    <button class="btn primary" id="saveSettings">Enregistrer la configuration <span>✓</span></button>
+   </div>
+   <div class="tour-card"><div class="card-kicker">INSCRIPTIONS</div><h3>Liste des joueurs <span class="count-pill" id="playerCount">0</span></h3>
+    <div class="add-player"><input id="playerName" placeholder="Nom et prénom du joueur" aria-label="Nom du joueur"><button class="btn primary compact" id="addPlayer">Ajouter +</button></div>
+    <label class="import-label">Ajouter plusieurs joueurs (un nom par ligne)<textarea id="bulkPlayers" rows="4" placeholder="Camille Durand&#10;Alex Martin&#10;Lina Bernard"></textarea></label>
+    <button class="tool-btn" id="importPlayers">Importer la liste</button>
+    <div id="playersList" class="players-list"><p class="empty-state">Aucun joueur inscrit pour le moment.</p></div>
+   </div>
+  </div>
+  <div class="tour-notice"><b>Comment ça marche ?</b><span>Inscrivez les joueurs, générez les rencontres, saisissez les sets gagnés, puis créez le tableau final lorsque les poules sont terminées. Les modifications sont enregistrées automatiquement sur cet appareil.</span></div>
+ </section>
+ <section class="tour-panel" id="panel-groups">
+  <div class="panel-head"><div><div class="card-kicker">PHASE DE QUALIFICATION</div><h3>Poules et rencontres</h3><p>Chaque joueur rencontre les autres joueurs de sa poule.</p></div><button class="btn primary compact" id="generateGroups">Générer les poules ↗</button></div>
+  <div id="groupsContainer"><p class="empty-state">Ajoutez au moins 3 joueurs puis générez les poules.</p></div>
+ </section>
+ <section class="tour-panel" id="panel-finals">
+  <div class="panel-head"><div><div class="card-kicker">PHASE FINALE</div><h3>Tableau à élimination directe</h3><p>Les qualifiés sont positionnés automatiquement selon leur classement en poule.</p></div><button class="btn primary compact" id="generateFinals">Créer le tableau final ↗</button></div>
+  <div id="finalsContainer"><p class="empty-state">Terminez les rencontres de poule puis créez le tableau final.</p></div>
+ </section>
+ <section class="tour-panel" id="panel-standings">
+  <div class="panel-head"><div><div class="card-kicker">RÉSULTATS</div><h3>Classements</h3><p>Classement par victoires, différence de sets puis sets gagnés.</p></div></div>
+  <div id="standingsContainer"><p class="empty-state">Les classements apparaîtront après la génération des poules.</p></div>
+ </section>
+</section>
+<section class="tour-bottom wrap"><div><div class="eyebrow">UNE APPLICATION À ADAPTER</div><h2>Un format particulier ?<br><em>On peut l'intégrer.</em></h2><p>Gestion des doubles, plusieurs catégories, tables attribuées, classement par points, inscriptions en ligne ou affichage public : le logiciel peut évoluer selon l'organisation de votre club.</p></div><a class="btn secondary" href="contact.html">Parler de mon projet ↗</a></section>
+</main>
+<footer class="footer"><div class="wrap footer-inner"><a class="brand inverse" href="index.html"><span class="brand-mark">C<span>+</span></span><span>créamaxx<small>LOGICIELS SUR MESURE</small></span></a><p>Des outils numériques pensés autour de vos métiers.</p><div><a href="realisations.html">Réalisations</a><a href="contact.html">Contact</a></div><small>© <span data-year></span> Créamaxx. Tous droits réservés.</small></div></footer>
+<script src="assets/main.js"></script><script src="assets/tournament.js"></script>
+</body></html>

@@ -28,14 +28,35 @@ Le formulaire accepte jusqu'à 5 pièces jointes de 15 Mo chacune : PDF, DOC/DOC
 - Vérifier que les études de cas reflètent bien l'état réel des projets. Les deux exemples sont explicitement présentés comme des cahiers des charges / conceptions, pas comme des logiciels déployés.
 - Vérifier la disponibilité du nom Créamaxx et du nom de domaine avant usage commercial.
 
+## Démonstrateur — gestion de tournoi de tennis de table
+
+La page `tournoi-ping-pong.html` contient une application autonome en HTML/CSS/JavaScript :
+
+- création d'un tournoi et saisie de sa date ;
+- ajout manuel ou import en bloc des joueurs ;
+- format poules puis tableau final, ou élimination directe ;
+- génération des rencontres de poule et saisie des sets gagnés ;
+- calcul des classements (2 points pour une victoire, 1 pour une défaite ; départage par différence de sets puis sets gagnés) ;
+- qualification automatique et tableau final à élimination directe ;
+- sauvegarde automatique dans le `localStorage` du navigateur ;
+- export CSV et impression.
+
+**Limites de cette première version :** les données restent sur l'appareil et le navigateur utilisé. Il n'y a pas de compte organisateur, de synchronisation entre appareils, d'inscription publique ni de mise à jour en temps réel multi-utilisateurs. Les résultats de démonstration sont fictifs. Pour un usage réel par plusieurs organisateurs, prévoir un backend et une base de données.
+
 ## Arborescence
 
 - `index.html` : accueil
 - `solutions.html` : offres
 - `realisations.html` : portfolio / études de cas
+- `tournoi-ping-pong.html` : démonstrateur interactif de gestion de tournoi TT
 - `methode.html` : méthode de travail
 - `apropos.html` : présentation
 - `contact.html` : formulaire avec ajout de cahier des charges et pièces jointes
 - `contact.php` : réception et envoi e-mail (à configurer)
 - `mentions-legales.html`, `confidentialite.html` : modèles à compléter
 - `assets/` : styles et scripts
+
+
+## Page À propos
+
+Le contenu biographique détaillé reste à compléter à partir du portfolio personnel fourni par le propriétaire. Le lien indiqué n'a pas pu être consulté depuis cet environnement ; aucun nom, diplôme, poste, parcours ou niveau de compétence n'a donc été inventé. La page conserve son contenu éditorial générique en attendant la récupération des informations vérifiables.
