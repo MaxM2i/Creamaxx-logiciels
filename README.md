@@ -43,3 +43,6 @@ Le formulaire accepte jusqu'à 5 pièces jointes de 15 Mo chacune : PDF, DOC/DOC
 ## Application indépendante — tournoi de tennis de table
 
 Le dossier `logiciel-tournoi-ping/` contient une application autonome, indépendante du site vitrine. Ouvrir `logiciel-tournoi-ping/index.html` ou publier ce dossier séparément. Voir son `README.md` pour les fonctionnalités et les limites de synchronisation.
+
+## Portail de tournoi de tennis de table
+Le dossier `logiciel-tournoi-ping/` est une application indépendante avec portail joueurs, démonstration, comptes, demandes d'inscription et validation des scores. Voir `logiciel-tournoi-ping/README.md` pour l'installation PHP requise.

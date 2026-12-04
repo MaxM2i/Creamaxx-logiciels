@@ -1,26 +1,56 @@
-# Tournoi TT — application autonome
+# Tournoi TT — portail autonome de tennis de table
 
-Application web indépendante du site Créamaxx. Ouvrir `index.html` dans un navigateur moderne, ou publier le dossier complet `logiciel-tournoi-ping/` sur un hébergement statique.
+Ce dossier est une application indépendante du site vitrine Créamaxx. Il contient le portail public des joueurs, une démonstration et une administration protégée.
+
+## Installation requise
+
+- Hébergement web avec PHP 8.0 ou supérieur.
+- Extensions PHP `PDO_SQLite`, `fileinfo` et `session`.
+- Autoriser PHP à écrire dans `data/` et `uploads/`.
+- Publier l'intégralité du dossier `logiciel-tournoi-ping/` sur un hébergement HTTPS.
+- Ouvrir `index.html` via le serveur web (pas en double-cliquant sur le fichier).
+
+Au premier appel à `api.php`, la base SQLite `data/tournoi.sqlite` est créée automatiquement.
+
+## Accès administrateur
+
+- Mot de passe initial : `Ping1max`
+- Ouvrir le bouton **Administration** puis se connecter.
+- Modifier le mot de passe depuis le panneau d'administration dès la première connexion.
+- Choisir un mot de passe unique et robuste. Le mot de passe est stocké sous forme de hash.
 
 ## Fonctionnalités
-- Paramétrage du tournoi et inscriptions.
-- Répartition en poules et génération d'un calendrier toutes rondes.
-- Déclaration du résultat par l'un des deux joueurs.
-- Validation ou contestation obligatoire par l'adversaire direct.
-- Classement calculé uniquement à partir des scores validés.
-- Sauvegarde locale automatique et export/import JSON.
+
+### Côté joueurs
+- Création d'un compte par email et mot de passe.
+- Demande d'inscription à un tournoi dont les inscriptions sont ouvertes.
+- Nom, club facultatif, classement et avatar facultatif.
+- Sans club, le classement est automatiquement fixé à 500 points.
+- L'organisateur approuve ou refuse chaque demande.
+- Les joueurs inscrits aux poules peuvent déclarer le score de leur rencontre.
+- L'adversaire direct peut confirmer ou contester le résultat avec un motif.
+- Un score en attente ou contesté n'est pas considéré comme officiel.
+
+### Côté administrateur
+- Création et ouverture/clôture des inscriptions des tournois.
+- Approbation ou refus des inscriptions.
+- Génération des poules et des rencontres à partir des joueurs approuvés.
+- Saisie, validation et contestation des résultats.
+- Réouverture d'une rencontre contestée.
+- Changement du mot de passe administrateur.
+
+### Démonstration
+Le bouton **Voir la démo** charge des données fictives dans l'interface pour parcourir le portail joueur et tester les interactions de score. La démo ne contacte pas la base de données et n'enregistre aucune donnée.
 
 ## Règles de score
-Saisie du nombre de manches gagnées par chaque joueur au meilleur des cinq manches (3 manches gagnantes). Une valeur égale ou supérieure à 3 pour le gagnant est requise et le perdant ne peut pas dépasser 2.
+Le résultat est saisi au meilleur des cinq manches : le vainqueur doit avoir gagné trois manches, et le perdant de zéro à deux manches. L'adversaire direct est seul habilité à confirmer ou contester un score saisi par un joueur. L'administrateur peut intervenir pour arbitrer et saisir/valider les résultats.
 
-## Limite importante — mode autonome
-Cette édition est un prototype fonctionnel sur un navigateur : elle conserve les données avec `localStorage`. Les rôles « joueur déclarant » et « adversaire validant » sont donc simulés sur le même appareil. Elle ne permet pas encore à deux joueurs de se connecter depuis leurs téléphones et de partager le même tournoi en temps réel.
-
-Pour la validation à distance réelle, il faut ajouter :
-1. Une base de données partagée (par exemple Supabase ou Firebase).
-2. Des comptes joueurs / liens d'accès individuels.
-3. Des règles d'autorisation garantissant que seul le joueur adverse peut valider ou contester.
-4. Un historique horodaté des déclarations et décisions.
-5. Une interface organisateur pour arbitrer les contestations.
-
-Aucune authentification ou synchronisation distante n'est prétendue dans cette version.
+## Sécurité et limites à connaître
+- Utiliser impérativement HTTPS en production.
+- Les actions POST sont protégées par un jeton CSRF de session.
+- Changer le mot de passe `Ping1max` dès la première connexion.
+- Prévoir des sauvegardes régulières du dossier `data/`.
+- Les avatars acceptés sont JPG, PNG ou WEBP, 2 Mo maximum.
+- La base est centralisée sur le serveur : les joueurs peuvent donc utiliser des appareils différents.
+- Cette version constitue une base fonctionnelle de gestion de tournoi. Avant une exploitation publique à grande échelle, faire auditer l'hébergement, la politique de conservation des données personnelles et la sécurité applicative (limitation de tentatives de connexion, récupération de compte, journal d'audit, protection anti-robot et procédures RGPD).
+- Les classements des joueurs sont enregistrés à l'inscription. La gestion d'une base de classement fédérale ou la vérification d'une licence n'est pas intégrée : les informations sont déclaratives et l'administrateur les valide.
