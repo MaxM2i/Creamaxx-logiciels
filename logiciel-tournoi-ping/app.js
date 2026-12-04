@@ -1,150 +1,163 @@
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-let data={tournaments:[],me:null,admin:false,my_entries:[],my_matches:[],entries:[],all_matches:[]},demo=false;
-const api=async(action,opts={})=>{opts.headers=opts.headers||{};if(opts.method==='POST'&&data.csrf)opts.headers['X-CSRF-Token']=data.csrf;const r=await fetch('api.php?action='+action,opts);const j=await r.json();if(!r.ok)throw Error(j.error||'Une erreur est survenue.');return j};
-const post=(action,obj)=>api(action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
-function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+let data = { tournaments: [], me: null, admin: false, my_entries: [], my_matches: [], entries: [], all_matches: [] }, demo = false;
+const api = async (action, opts = {}) => { opts.headers = opts.headers || {}; if (opts.method === 'POST' && data.csrf) opts.headers['X-CSRF-Token'] = data.csrf; const r = await fetch('api.php?action=' + action, opts); const j = await r.json(); if (!r.ok) throw Error(j.error || 'Une erreur est survenue.'); return j };
+const post = (action, obj) => api(action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
+function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2800) }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
 
-let showcaseStep='groups', showcaseDemoMatches=[];
-const sampleGroups=[
- {name:'Poule A',players:['Camille Martin','Alex Bernard','Léa Dubois','Hugo Petit'],matches:[
-  {id:'d1',a:'Camille Martin',b:'Alex Bernard',score:'3 – 1',status:'review',detail:'Score transmis par Alex · en attente de Camille'},
-  {id:'d2',a:'Camille Martin',b:'Léa Dubois',score:'—',status:'todo'},
-  {id:'d3',a:'Camille Martin',b:'Hugo Petit',score:'3 – 2',status:'confirmed'},
-  {id:'d4',a:'Alex Bernard',b:'Léa Dubois',score:'3 – 0',status:'confirmed'},
-  {id:'d5',a:'Alex Bernard',b:'Hugo Petit',score:'—',status:'todo'},
-  {id:'d6',a:'Léa Dubois',b:'Hugo Petit',score:'2 – 3',status:'disputed',detail:'Écart signalé · arbitrage organisateur requis'}
- ]},
- {name:'Poule B',players:['Nina Leroy','Thomas Moreau','Inès Robert','Maxime Garcia'],matches:[
-  {id:'d7',a:'Nina Leroy',b:'Thomas Moreau',score:'3 – 0',status:'confirmed'},
-  {id:'d8',a:'Nina Leroy',b:'Inès Robert',score:'—',status:'todo'},
-  {id:'d9',a:'Nina Leroy',b:'Maxime Garcia',score:'3 – 2',status:'confirmed'},
-  {id:'d10',a:'Thomas Moreau',b:'Inès Robert',score:'—',status:'todo'},
-  {id:'d11',a:'Thomas Moreau',b:'Maxime Garcia',score:'1 – 3',status:'confirmed'},
-  {id:'d12',a:'Inès Robert',b:'Maxime Garcia',score:'—',status:'todo'}
- ]}
+let showcaseStep = 'groups', showcaseDemoMatches = [];
+const sampleGroups = [
+    {
+        name: 'Poule A', players: ['Camille Martin', 'Alex Bernard', 'Léa Dubois', 'Hugo Petit'], matches: [
+            { id: 'd1', a: 'Camille Martin', b: 'Alex Bernard', score: '3 – 1', status: 'review', detail: 'Score transmis par Alex · en attente de Camille' },
+            { id: 'd2', a: 'Camille Martin', b: 'Léa Dubois', score: '—', status: 'todo' },
+            { id: 'd3', a: 'Camille Martin', b: 'Hugo Petit', score: '3 – 2', status: 'confirmed' },
+            { id: 'd4', a: 'Alex Bernard', b: 'Léa Dubois', score: '3 – 0', status: 'confirmed' },
+            { id: 'd5', a: 'Alex Bernard', b: 'Hugo Petit', score: '—', status: 'todo' },
+            { id: 'd6', a: 'Léa Dubois', b: 'Hugo Petit', score: '2 – 3', status: 'disputed', detail: 'Écart signalé · arbitrage organisateur requis' }
+        ]
+    },
+    {
+        name: 'Poule B', players: ['Nina Leroy', 'Thomas Moreau', 'Inès Robert', 'Maxime Garcia'], matches: [
+            { id: 'd7', a: 'Nina Leroy', b: 'Thomas Moreau', score: '3 – 0', status: 'confirmed' },
+            { id: 'd8', a: 'Nina Leroy', b: 'Inès Robert', score: '—', status: 'todo' },
+            { id: 'd9', a: 'Nina Leroy', b: 'Maxime Garcia', score: '3 – 2', status: 'confirmed' },
+            { id: 'd10', a: 'Thomas Moreau', b: 'Inès Robert', score: '—', status: 'todo' },
+            { id: 'd11', a: 'Thomas Moreau', b: 'Maxime Garcia', score: '1 – 3', status: 'confirmed' },
+            { id: 'd12', a: 'Inès Robert', b: 'Maxime Garcia', score: '—', status: 'todo' }
+        ]
+    }
 ];
-const demoFinals=[
- {round:'DEMI-FINALES',matches:[['Alex Bernard','Nina Leroy','3 – 2'],['Camille Martin','Maxime Garcia','1 – 3']]},
- {round:'FINALE',matches:[['Alex Bernard','Maxime Garcia','3 – 1']]}
+const demoFinals = [
+    { round: 'DEMI-FINALES', matches: [['Alex Bernard', 'Nina Leroy', '3 – 2'], ['Camille Martin', 'Maxime Garcia', '1 – 3']] },
+    { round: 'FINALE', matches: [['Alex Bernard', 'Maxime Garcia', '3 – 1']] }
 ];
-function showTab(step){
- showcaseStep=step;
- document.querySelectorAll('[data-showcase]').forEach(b=>b.classList.toggle('active',b.dataset.showcase===step));
- document.querySelectorAll('.showcase-panel').forEach(p=>p.classList.toggle('active',p.id==='showcase-'+step));
+function showTab(step) {
+    showcaseStep = step;
+    document.querySelectorAll('[data-showcase]').forEach(b => b.classList.toggle('active', b.dataset.showcase === step));
+    document.querySelectorAll('.showcase-panel').forEach(p => p.classList.toggle('active', p.id === 'showcase-' + step));
 }
-document.querySelectorAll('[data-showcase]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.showcase)));
-function statusLabel(s){return ({todo:'À jouer',review:'À valider',confirmed:'Validé',disputed:'Contesté'})[s]||s}
-function demoMatchCard(m){
- const status=m.status||'todo';
- let controls='';
- if(status==='todo') controls=`<form class="score-form demo-score-form" data-demo-score="${m.id}"><label>Score ${esc(m.a)}<input name="a" type="number" min="0" max="3" required></label><label>Score ${esc(m.b)}<input name="b" type="number" min="0" max="3" required></label><button class="btn primary">Transmettre le résultat</button></form><p class="note">Saisissez les manches gagnées par chaque joueur (format au meilleur des cinq manches).</p>`;
- if(status==='review') controls=`<p class="note">Score proposé : <b>${esc(m.score)}</b> · ${esc(m.detail||'En attente de validation de l’adversaire direct')}.</p><div class="actions"><button class="btn primary" data-demo-decision="confirm" data-id="${m.id}">✓ Confirmer</button><button class="btn secondary" data-demo-decision="contest" data-id="${m.id}">Contester</button></div>`;
- if(status==='disputed') controls=`<p class="note">${esc(m.detail||'Le résultat est contesté. L’organisateur doit arbitrer.')}</p><span class="tag pending">Arbitrage requis</span>`;
- if(status==='confirmed') controls=`<p class="note">Résultat officiel : <b>${esc(m.score)}</b>. Ce match est pris en compte dans le classement.</p>`;
- return `<article class="match-card"><div class="match-head"><small>RENCONTRE · ${esc(m.group_name||'Phase de poules')}</small><span class="match-status ${status}">${statusLabel(status)}</span></div><div class="match-versus"><div class="player-name">${esc(m.a||m.player_a_name)}</div><div class="vs">VS</div><div class="player-name right">${esc(m.b||m.player_b_name)}</div></div>${controls}</article>`;
+document.querySelectorAll('[data-showcase]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.showcase)));
+function statusLabel(s) { return ({ todo: 'À jouer', review: 'À valider', confirmed: 'Validé', disputed: 'Contesté' })[s] || s }
+function demoMatchCard(m) {
+    const status = m.status || 'todo';
+    let controls = '';
+    if (status === 'todo') controls = `<form class="score-form demo-score-form" data-demo-score="${m.id}"><label>Score ${esc(m.a)}<input name="a" type="number" min="0" max="3" required></label><label>Score ${esc(m.b)}<input name="b" type="number" min="0" max="3" required></label><button class="btn primary">Transmettre le résultat</button></form><p class="note">Saisissez les manches gagnées par chaque joueur (format au meilleur des cinq manches).</p>`;
+    if (status === 'review') controls = `<p class="note">Score proposé : <b>${esc(m.score)}</b> · ${esc(m.detail || 'En attente de validation de l’adversaire direct')}.</p><div class="actions"><button class="btn primary" data-demo-decision="confirm" data-id="${m.id}">✓ Confirmer</button><button class="btn secondary" data-demo-decision="contest" data-id="${m.id}">Contester</button></div>`;
+    if (status === 'disputed') controls = `<p class="note">${esc(m.detail || 'Le résultat est contesté. L’organisateur doit arbitrer.')}</p><span class="tag pending">Arbitrage requis</span>`;
+    if (status === 'confirmed') controls = `<p class="note">Résultat officiel : <b>${esc(m.score)}</b>. Ce match est pris en compte dans le classement.</p>`;
+    return `<article class="match-card"><div class="match-head"><small>RENCONTRE · ${esc(m.group_name || 'Phase de poules')}</small><span class="match-status ${status}">${statusLabel(status)}</span></div><div class="match-versus"><div class="player-name">${esc(m.a || m.player_a_name)}</div><div class="vs">VS</div><div class="player-name right">${esc(m.b || m.player_b_name)}</div></div>${controls}</article>`;
 }
-function renderShowcase(){
- const real=!!(data.me&&data.latest_tournament);
- const isDemo=!real;
- const title=real?data.latest_tournament.name:'Open de démonstration — Tennis de table';
- const date=real?(data.latest_tournament.date||'Date à définir'):'20 décembre 2026';
- $('#showcaseEyebrow').textContent=real?'VOTRE DERNIER TOURNOI':'APERÇU DU LOGICIEL';
- $('#showcaseTitle').textContent=real?title:'Découvrez un tournoi en conditions réelles';
- $('#showcaseSubtitle').textContent=real?`Votre dernière compétition validée · ${date} · ${data.latest_tournament.players_count||'—'} joueurs`:'Explorez les quatre étapes du tournoi et testez la saisie des scores dans la démonstration.';
- $('#showcaseStatus').textContent=real?'Tournoi joueur':'Démonstration interactive';
- $('#showcaseHelp').innerHTML=real?'<b>Vos résultats, simplement.</b><span>Dans vos rencontres, transmettez le score des deux joueurs après le match. Votre adversaire direct pourra le confirmer ou le contester. Un résultat contesté est transmis à l’organisateur et reste exclu du classement officiel tant qu’il n’est pas arbitré.</span>':'<b>Comment remplir ou valider un résultat ?</b><span>Le joueur qui saisit le résultat renseigne les manches gagnées par chacun, puis transmet le score. L’adversaire direct voit alors les boutons « Confirmer » et « Contester ». En cas de contestation, un motif est demandé et l’organisateur intervient. Les scores confirmés alimentent le classement.</span>';
- $('#showcaseFootnote').textContent=real?'Affichage de votre dernier tournoi avec les rencontres disponibles.':'Données fictives : les actions de démonstration sont simulées et ne sont jamais enregistrées.';
- $('#showcaseReload').hidden=real;
- const matches=real?(data.latest_matches||[]):sampleGroups.flatMap(g=>g.matches.map(m=>({...m,group_name:g.name})));
- const groups=real?[...new Set(matches.map(m=>m.group_name))].map(name=>({name,matches:matches.filter(m=>m.group_name===name)})):sampleGroups;
- $('#showcase-setup').innerHTML=`<div class="showcase-grid"><article class="admin-box"><div class="eyebrow">01 / PRÉPARATION</div><h3>${esc(title)}</h3><p class="muted">${real?esc(date):'20 décembre 2026'} · ${real?'Tournoi publié':'Format : poules de 4 puis tableau final'}</p><ul class="showcase-list"><li>Inscriptions des joueurs et validation par l’organisateur</li><li>Constitution des poules et génération des rencontres</li><li>Saisie des scores par les joueurs</li><li>Confirmation par l’adversaire direct ou contestation</li></ul></article><article class="admin-box"><div class="eyebrow">INSCRIPTIONS</div><h3>${real?'Votre participation':'Exemple de liste joueurs'}</h3><p>${real?'Vous êtes inscrit à cette compétition.':'8 joueurs répartis dans 2 poules.'}</p><div class="player-chips">${(real?[data.me.name]:sampleGroups.flatMap(g=>g.players)).map(n=>`<span>${esc(n)}</span>`).join('')}</div><p class="note">${real?'Les inscriptions et validations sont gérées par l’organisateur.':'Un compte joueur permet de retrouver ses matchs et ses demandes de validation.'}</p></article></div>`;
- $('#showcase-groups').innerHTML=groups.length?groups.map(g=>`<section class="showcase-group"><div class="panel-head"><div><div class="eyebrow">PHASE DE QUALIFICATION</div><h3>${esc(g.name)}</h3><p>${g.players?g.players.length+' joueurs · ':''}Rencontres et suivi des résultats</p></div><span class="status good">${g.matches.filter(m=>m.status==='confirmed').length} résultat(s) validé(s)</span></div><div class="matches-list">${g.matches.map(m=>real?matchCard(m,'player'):demoMatchCard(m)).join('')}</div></section>`).join(''):'<div class="empty">Les poules et rencontres apparaîtront lorsque l’organisateur aura généré les matchs de votre tournoi.</div>';
- if(real)bindMatchActions();
- if(real){
-  $('#showcase-finals').innerHTML='<div class="empty"><b>Tableau final</b><br>Le tableau final de ce tournoi n’est pas disponible dans les données actuellement publiées. Il apparaîtra ici lorsqu’il sera généré par l’organisateur.</div>';
- }else{
-  $('#showcase-finals').innerHTML=`<div class="finals-board">${demoFinals.map(r=>`<section class="final-round"><div class="eyebrow">${r.round}</div>${r.matches.map(m=>`<article class="final-match"><div>${esc(m[0])}<b>${m[2].split(' – ')[0]}</b></div><div>${esc(m[1])}<b>${m[2].split(' – ')[1]}</b></div></article>`).join('')}</section>`).join('')}</div><p class="note">Exemple illustratif du tableau à élimination directe après les poules.</p>`;
- }
- const demoStandingMatches=sampleGroups.flatMap(g=>g.matches.filter(m=>m.status==='confirmed'&&m.score&&m.score!=='—').map(m=>{const s=m.score.split('–').map(x=>+x.trim());return {group_name:g.name,player_a:m.a,player_b:m.b,player_a_name:m.a,player_b_name:m.b,sets_a:s[0],sets_b:s[1],status:'confirmed'}}));
- const standingRows=real?computeStandings(matches):computeStandings(demoStandingMatches);
- $('#showcase-standings').innerHTML=standingRows.length?`<div class="table-wrap"><table class="standings-table"><thead><tr><th>Poule</th><th>Joueur</th><th>Joués</th><th>Victoires</th><th>Diff. manches</th></tr></thead><tbody>${standingRows.map((r,i)=>`<tr><td>${esc(r.group)}</td><td><b>${esc(r.name)}</b></td><td>${r.played}</td><td>${r.wins}</td><td>${esc(r.sets)}</td></tr>`).join('')}</tbody></table></div><p class="note">Les résultats contestés et les scores non confirmés sont exclus du classement officiel.</p>`:'<div class="empty">Le classement sera disponible après la validation des premières rencontres.</div>';
- document.querySelectorAll('[data-demo-score]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const m=sampleGroups.flatMap(g=>g.matches).find(x=>x.id===f.dataset.demoScore);if(!m)return;const a=+f.a.value,b=+f.b.value;if(a===b||Math.max(a,b)!==3||Math.min(a,b)>2){toast('Score invalide : le gagnant doit avoir 3 manches.');return}m.score=`${a} – ${b}`;m.status='review';m.detail='Score transmis · en attente de validation de l’adversaire';renderShowcase();showTab('groups');toast('Score transmis dans la démo.');});
- document.querySelectorAll('[data-demo-decision]').forEach(b=>b.onclick=()=>{const m=sampleGroups.flatMap(g=>g.matches).find(x=>x.id===b.dataset.id);if(!m)return;if(b.dataset.demoDecision==='contest'){const reason=prompt('Motif de contestation :');if(!reason||!reason.trim())return;m.status='disputed';m.detail='Contestation : '+reason.trim()}else{m.status='confirmed';m.detail='Résultat confirmé par l’adversaire direct'}renderShowcase();showTab('groups');toast(b.dataset.demoDecision==='confirm'?'Résultat confirmé dans la démo.':'Résultat contesté dans la démo.');});
+function renderShowcase() {
+    const real = !!(data.me && data.latest_tournament);
+    const isDemo = !real;
+    const title = real ? data.latest_tournament.name : 'Open de démonstration — Tennis de table';
+    const date = real ? (data.latest_tournament.date || 'Date à définir') : '20 décembre 2026';
+    $('#showcaseEyebrow').textContent = real ? 'VOTRE DERNIER TOURNOI' : 'APERÇU DU LOGICIEL';
+    $('#showcaseTitle').textContent = real ? title : 'Découvrez un tournoi en conditions réelles';
+    $('#showcaseSubtitle').textContent = real ? `Votre dernière compétition validée · ${date} · ${data.latest_tournament.players_count || '—'} joueurs` : 'Explorez les quatre étapes du tournoi et testez la saisie des scores dans la démonstration.';
+    $('#showcaseStatus').textContent = real ? 'Tournoi joueur' : 'Démonstration interactive';
+    $('#showcaseHelp').innerHTML = real ? '<b>Vos résultats, simplement.</b><span>Dans vos rencontres, transmettez le score des deux joueurs après le match. Votre adversaire direct pourra le confirmer ou le contester. Un résultat contesté est transmis à l’organisateur et reste exclu du classement officiel tant qu’il n’est pas arbitré.</span>' : '<b>Comment remplir ou valider un résultat ?</b><span>Le joueur qui saisit le résultat renseigne les manches gagnées par chacun, puis transmet le score. L’adversaire direct voit alors les boutons « Confirmer » et « Contester ». En cas de contestation, un motif est demandé et l’organisateur intervient. Les scores confirmés alimentent le classement.</span>';
+    $('#showcaseFootnote').textContent = real ? 'Affichage de votre dernier tournoi avec les rencontres disponibles.' : 'Données fictives : les actions de démonstration sont simulées et ne sont jamais enregistrées.';
+    $('#showcaseReload').hidden = real;
+    const matches = real ? (data.latest_matches || []) : sampleGroups.flatMap(g => g.matches.map(m => ({ ...m, group_name: g.name })));
+    const groups = real ? [...new Set(matches.map(m => m.group_name))].map(name => ({ name, matches: matches.filter(m => m.group_name === name) })) : sampleGroups;
+    $('#showcase-setup').innerHTML = `<div class="showcase-grid"><article class="admin-box"><div class="eyebrow">01 / PRÉPARATION</div><h3>${esc(title)}</h3><p class="muted">${real ? esc(date) : '20 décembre 2026'} · ${real ? 'Tournoi publié' : 'Format : poules de 4 puis tableau final'}</p><ul class="showcase-list"><li>Inscriptions des joueurs et validation par l’organisateur</li><li>Constitution des poules et génération des rencontres</li><li>Saisie des scores par les joueurs</li><li>Confirmation par l’adversaire direct ou contestation</li></ul></article><article class="admin-box"><div class="eyebrow">INSCRIPTIONS</div><h3>${real ? 'Votre participation' : 'Exemple de liste joueurs'}</h3><p>${real ? 'Vous êtes inscrit à cette compétition.' : '8 joueurs répartis dans 2 poules.'}</p><div class="player-chips">${(real ? [data.me.name] : sampleGroups.flatMap(g => g.players)).map(n => `<span>${esc(n)}</span>`).join('')}</div><p class="note">${real ? 'Les inscriptions et validations sont gérées par l’organisateur.' : 'Un compte joueur permet de retrouver ses matchs et ses demandes de validation.'}</p></article></div>`;
+    $('#showcase-groups').innerHTML = groups.length ? groups.map(g => `<section class="showcase-group"><div class="panel-head"><div><div class="eyebrow">PHASE DE QUALIFICATION</div><h3>${esc(g.name)}</h3><p>${g.players ? g.players.length + ' joueurs · ' : ''}Rencontres et suivi des résultats</p></div><span class="status good">${g.matches.filter(m => m.status === 'confirmed').length} résultat(s) validé(s)</span></div><div class="matches-list">${g.matches.map(m => real ? matchCard(m, 'player') : demoMatchCard(m)).join('')}</div></section>`).join('') : '<div class="empty">Les poules et rencontres apparaîtront lorsque l’organisateur aura généré les matchs de votre tournoi.</div>';
+    if (real) bindMatchActions();
+    if (real) {
+        $('#showcase-finals').innerHTML = '<div class="empty"><b>Tableau final</b><br>Le tableau final de ce tournoi n’est pas disponible dans les données actuellement publiées. Il apparaîtra ici lorsqu’il sera généré par l’organisateur.</div>';
+    } else {
+        $('#showcase-finals').innerHTML = `<div class="finals-board">${demoFinals.map(r => `<section class="final-round"><div class="eyebrow">${r.round}</div>${r.matches.map(m => `<article class="final-match"><div>${esc(m[0])}<b>${m[2].split(' – ')[0]}</b></div><div>${esc(m[1])}<b>${m[2].split(' – ')[1]}</b></div></article>`).join('')}</section>`).join('')}</div><p class="note">Exemple illustratif du tableau à élimination directe après les poules.</p>`;
+    }
+    const demoStandingMatches = sampleGroups.flatMap(g => g.matches.filter(m => m.status === 'confirmed' && m.score && m.score !== '—').map(m => { const s = m.score.split('–').map(x => +x.trim()); return { group_name: g.name, player_a: m.a, player_b: m.b, player_a_name: m.a, player_b_name: m.b, sets_a: s[0], sets_b: s[1], status: 'confirmed' } }));
+    const standingRows = real ? computeStandings(matches) : computeStandings(demoStandingMatches);
+    $('#showcase-standings').innerHTML = standingRows.length ? `<div class="table-wrap"><table class="standings-table"><thead><tr><th>Poule</th><th>Joueur</th><th>Joués</th><th>Victoires</th><th>Diff. manches</th></tr></thead><tbody>${standingRows.map((r, i) => `<tr><td>${esc(r.group)}</td><td><b>${esc(r.name)}</b></td><td>${r.played}</td><td>${r.wins}</td><td>${esc(r.sets)}</td></tr>`).join('')}</tbody></table></div><p class="note">Les résultats contestés et les scores non confirmés sont exclus du classement officiel.</p>` : '<div class="empty">Le classement sera disponible après la validation des premières rencontres.</div>';
+    document.querySelectorAll('[data-demo-score]').forEach(f => f.onsubmit = e => { e.preventDefault(); const m = sampleGroups.flatMap(g => g.matches).find(x => x.id === f.dataset.demoScore); if (!m) return; const a = +f.a.value, b = +f.b.value; if (a === b || Math.max(a, b) !== 3 || Math.min(a, b) > 2) { toast('Score invalide : le gagnant doit avoir 3 manches.'); return } m.score = `${a} – ${b}`; m.status = 'review'; m.detail = 'Score transmis · en attente de validation de l’adversaire'; renderShowcase(); showTab('groups'); toast('Score transmis dans la démo.'); });
+    document.querySelectorAll('[data-demo-decision]').forEach(b => b.onclick = () => { const m = sampleGroups.flatMap(g => g.matches).find(x => x.id === b.dataset.id); if (!m) return; if (b.dataset.demoDecision === 'contest') { const reason = prompt('Motif de contestation :'); if (!reason || !reason.trim()) return; m.status = 'disputed'; m.detail = 'Contestation : ' + reason.trim() } else { m.status = 'confirmed'; m.detail = 'Résultat confirmé par l’adversaire direct' } renderShowcase(); showTab('groups'); toast(b.dataset.demoDecision === 'confirm' ? 'Résultat confirmé dans la démo.' : 'Résultat contesté dans la démo.'); });
 }
-function computeStandings(matches){
- const map={};
- matches.filter(m=>m.status==='confirmed').forEach(m=>{
-  for(const [id,name,won,setsFor,setsAgainst] of [[m.player_a,m.player_a_name,m.sets_a>m.sets_b,m.sets_a,m.sets_b],[m.player_b,m.player_b_name,m.sets_b>m.sets_a,m.sets_b,m.sets_a]]){
-   const key=m.group_name+'|'+id;if(!map[key])map[key]={group:m.group_name,name,wins:0,played:0,diff:0};map[key].played++;if(won)map[key].wins++;map[key].diff+=setsFor-setsAgainst;
-  }
- });
- return Object.values(map).sort((a,b)=>a.group.localeCompare(b.group)||b.wins-a.wins||b.diff-a.diff).map(x=>({...x,sets:(x.diff>0?'+':'')+x.diff}));
+function computeStandings(matches) {
+    const map = {};
+    matches.filter(m => m.status === 'confirmed').forEach(m => {
+        for (const [id, name, won, setsFor, setsAgainst] of [[m.player_a, m.player_a_name, m.sets_a > m.sets_b, m.sets_a, m.sets_b], [m.player_b, m.player_b_name, m.sets_b > m.sets_a, m.sets_b, m.sets_a]]) {
+            const key = m.group_name + '|' + id; if (!map[key]) map[key] = { group: m.group_name, name, wins: 0, played: 0, diff: 0 }; map[key].played++; if (won) map[key].wins++; map[key].diff += setsFor - setsAgainst;
+        }
+    });
+    return Object.values(map).sort((a, b) => a.group.localeCompare(b.group) || b.wins - a.wins || b.diff - a.diff).map(x => ({ ...x, sets: (x.diff > 0 ? '+' : '') + x.diff }));
 }
 
-function tab(name){$$('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));$$('.panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+name))}
-$$('[data-tab]').forEach(b=>b.onclick=async()=>{
- if(demo&&b.dataset.tab!=='home'){demo=false;$('#demoBanner').hidden=true;await refresh();}
- tab(b.dataset.tab);
+function tab(name) { $$('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name)); $$('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name)) }
+$$('[data-tab]').forEach(b => b.onclick = async () => {
+    if (demo && b.dataset.tab !== 'home') { demo = false; $('#demoBanner').hidden = true; await refresh(); }
+    tab(b.dataset.tab);
 });
-$$('[data-goto]').forEach(b=>b.onclick=()=>tab(b.dataset.goto));
-$('#adminOpen').onclick=async()=>{
- if(demo){demo=false;$('#demoBanner').hidden=true;$('#demoBtn').textContent='Voir la démo';await refresh();}
- tab('admin');
+$$('[data-goto]').forEach(b => b.onclick = () => tab(b.dataset.goto));
+$('#adminOpen').onclick = async () => {
+    if (demo) { demo = false; $('#demoBanner').hidden = true; $('#demoBtn').textContent = 'Voir la démo'; await refresh(); }
+    tab('admin');
 };
-function statusText(s){return ({registration:'Inscriptions ouvertes',ongoing:'En cours',closed:'Inscriptions clôturées',pending:'En attente',approved:'Validée',rejected:'Refusée',todo:'À jouer',review:'À valider',confirmed:'Validé',disputed:'Contesté'})[s]||s}
-function statusTag(s){return `<span class="tag ${s==='pending'?'pending':s==='closed'?'closed':''}">${statusText(s)}</span>`}
-function tournamentCard(t){return `<article class="tournament-card"><div><h3>${esc(t.name)}</h3><p>${t.date?new Date(t.date+'T12:00:00').toLocaleDateString('fr-FR')+' · ':''}${t.players_count??'—'} joueur(s) confirmé(s) · Poules de ${t.group_size}</p><div style="margin-top:8px">${statusTag(t.status)}</div></div>${t.status==='registration'?`<button class="btn primary" data-join="${t.id}">S'inscrire →</button>`:''}</article>`}
-function renderTournaments(){const open=data.tournaments.filter(t=>t.status==='registration');$('#tournamentCount').textContent=open.length;$('#tournamentList').innerHTML=data.tournaments.length?data.tournaments.map(tournamentCard).join():'<div class="empty">Aucun tournoi publié pour le moment. Revenez bientôt !</div>';$('#signupTournament').innerHTML='<option value="">Choisir un tournoi ouvert</option>'+open.map(t=>`<option value="${t.id}">${esc(t.name)}${t.date?' — '+t.date:''}</option>`).join();$$('[data-join]').forEach(b=>{b.onclick=()=>{$('#signupTournament').value=b.dataset.join;tab('signup')}})}
-function matchStatus(m){return `<span class="match-status ${m.status}">${statusText(m.status)}</span>`}
-function matchCard(m,mode){const isAdmin=mode==='admin';const me=data.me?.id;const a=m.player_a_name||m.a,b=m.player_b_name||m.b;let controls='';
-if(m.status==='todo'){
- if(isAdmin)controls=`<form class="score-form" data-admin-score="${m.id}"><label>Manches ${esc(a)}<input name="a" type="number" min="0" max="3" required></label><label>Manches ${esc(b)}<input name="b" type="number" min="0" max="3" required></label><button class="btn primary">Saisir le score</button></form>`;
- else if(me===m.player_a||me===m.player_b)controls=`<form class="score-form" data-score="${m.id}"><label>Votre score<input name="a" type="number" min="0" max="3" required></label><label>Score adverse<input name="b" type="number" min="0" max="3" required></label><button class="btn primary">Transmettre</button></form><p class="note">Vous êtes ${me===m.player_a?esc(a):esc(b)}. Score au meilleur des cinq manches.</p>`;
-}else if(m.status==='review'){
- controls=`<p class="note">Score proposé : <b>${m.sets_a} – ${m.sets_b}</b>${m.submitted_by===0?' · saisi par l’organisateur':` · saisi par ${esc(m.submitted_by_name||'un joueur')}`}.</p>`;
- const canDecide=isAdmin||(me&&(me===m.player_a||me===m.player_b)&&me!==m.submitted_by);
- if(canDecide)controls+=`<div class="actions" style="margin-top:10px"><button class="btn primary" data-decision="confirm" data-id="${m.id}">✓ Confirmer</button><button class="btn secondary" data-decision="contest" data-id="${m.id}">Contester</button></div>`;
- else if(!isAdmin)controls+='<p class="note">En attente de la validation de votre adversaire direct.</p>';
-}else if(m.status==='confirmed'){controls=`<p class="note">Résultat officiel : <b>${m.sets_a} – ${m.sets_b}</b>.${m.confirmed_by===0?' Validé par l’organisateur.':' Validation enregistrée.'}</p>`}
-else if(m.status==='disputed'){controls=`<p class="note">Score contesté : <b>${m.sets_a} – ${m.sets_b}</b> · ${esc(m.dispute||'En attente d’arbitrage')}.</p>`;if(isAdmin)controls+=`<div class="actions" style="margin-top:10px"><button class="btn primary" data-decision="confirm" data-id="${m.id}">Valider le résultat</button><button class="btn secondary" data-decision="reopen" data-id="${m.id}">Réouvrir la saisie</button></div>`}
-return `<article class="match-card"><div class="match-head"><small>${esc(m.tournament_name||'Tournoi')} · ${esc(m.group_name||'')}</small>${matchStatus(m)}</div><div class="match-versus"><div class="player-name">${esc(a)}</div><div class="vs">VS</div><div class="player-name right">${esc(b)}</div></div>${controls}</article>`}
-async function refresh(){if(demo)return;try{data=await api('bootstrap');renderAll()}catch(e){toast(e.message)}}
-function renderPlayer(){const logged=!!data.me;$('#playerAuth').hidden=logged;$('#playerDashboard').hidden=!logged;if(!logged)return;$('#playerWelcome').textContent='Bonjour '+data.me.name;const myEntries=data.my_entries||[];$('#myEntries').innerHTML=myEntries.map(e=>`<p>${esc(e.tournament_name)} — ${statusTag(e.entry_status)}</p>`).join('');const mine=myEntries.map(e=>+e.tournament_id);const joinable=(data.tournaments||[]).filter(t=>t.status==='registration'&&!mine.includes(+t.id));if(joinable.length)$('#myEntries').innerHTML+='<h3 class="subheading">Autres tournois ouverts</h3>'+joinable.map(t=>`<div class="tournament-card"><div><b>${esc(t.name)}</b><p>${t.date||'Date à définir'}</p></div><button class="btn primary" data-player-join="${t.id}">Demander l’inscription</button></div>`).join('');$('#myMatches').innerHTML=(data.my_matches||[]).length?data.my_matches.map(m=>matchCard(m,'player')).join(''):'<div class="empty">Aucune rencontre pour le moment. Vos matchs apparaîtront après validation de votre inscription et génération des poules.</div>';$$('[data-player-join]').forEach(b=>b.onclick=()=>act('player_join',{tournament_id:+b.dataset.playerJoin}));bindMatchActions()}
-function renderAdmin(){const logged=data.admin;$('#adminLoginBox').hidden=logged;$('#adminDashboard').hidden=!logged;$('#adminTab').hidden=!logged;if(!logged)return;
-$('#adminTournaments').innerHTML=data.tournaments.length?data.tournaments.map(t=>`<article class="match-card"><div class="entry-row"><div><b>${esc(t.name)}</b><p class="note">${t.players_count} joueur(s) validé(s) · ${t.date||'Date non définie'}</p>${statusTag(t.status)}</div><div class="actions"><button class="btn secondary" data-state="${t.id}" data-value="registration">Ouvrir inscriptions</button><button class="btn secondary" data-state="${t.id}" data-value="closed">Clôturer</button><button class="btn primary" data-generate="${t.id}">Générer poules</button></div></div></article>`).join(''):'<div class="empty">Créez votre premier tournoi.</div>';
-$('#adminEntries').innerHTML=(data.entries||[]).length?data.entries.map(e=>`<article class="match-card entry-row"><div class="entry-person">${e.avatar?`<img class="avatar" src="${esc(e.avatar)}">`:`<div class="avatar">${esc(e.name.slice(0,1).toUpperCase())}</div>`}<div><b>${esc(e.name)}</b><small>${esc(e.email)} · ${esc(e.club||'Sans club')} · ${e.rank} pts · ${esc(e.tournament_name)}</small>${statusTag(e.entry_status)}</div></div><div class="actions">${e.entry_status==='pending'?`<button class="btn primary" data-entry="${e.entry_id}" data-value="approved">Approuver</button><button class="btn secondary" data-entry="${e.entry_id}" data-value="rejected">Refuser</button>`:''}</div></article>`).join(''):'<div class="empty">Aucune demande en attente.</div>';
-$('#adminMatches').innerHTML=(data.all_matches||[]).length?data.all_matches.map(m=>matchCard(m,'admin')).join(''):'<div class="empty">Aucune rencontre générée.</div>';
-$$('[data-state]').forEach(b=>b.onclick=async()=>act('admin_tournament_status',{id:+b.dataset.state,status:b.dataset.value}));
-$$('[data-generate]').forEach(b=>b.onclick=async()=>act('admin_generate',{id:+b.dataset.generate}));
-$$('[data-entry]').forEach(b=>b.onclick=async()=>act('admin_entry',{entry_id:+b.dataset.entry,status:b.dataset.value}));
-bindMatchActions()}
-function bindMatchActions(){
- $$('[data-score]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const a=+f.a.value,b=+f.b.value;await act('score_submit',{id:+f.dataset.score,sets_a:a,sets_b:b})});
- $$('[data-admin-score]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();await act('admin_score_submit',{id:+f.dataset.adminScore,sets_a:+f.a.value,sets_b:+f.b.value})});
- $$('[data-decision]').forEach(b=>b.onclick=async()=>{let reason='';if(b.dataset.decision==='contest'){reason=prompt('Motif de contestation :')??'';if(!reason.trim())return}await act('score_decision',{id:+b.dataset.id,decision:b.dataset.decision,reason})});
+function statusText(s) { return ({ registration: 'Inscriptions ouvertes', ongoing: 'En cours', closed: 'Inscriptions clôturées', pending: 'En attente', approved: 'Validée', rejected: 'Refusée', todo: 'À jouer', review: 'À valider', confirmed: 'Validé', disputed: 'Contesté' })[s] || s }
+function statusTag(s) { return `<span class="tag ${s === 'pending' ? 'pending' : s === 'closed' ? 'closed' : ''}">${statusText(s)}</span>` }
+function tournamentCard(t) { return `<article class="tournament-card"><div><h3>${esc(t.name)}</h3><p>${t.date ? new Date(t.date + 'T12:00:00').toLocaleDateString('fr-FR') + ' · ' : ''}${t.players_count ?? '—'} joueur(s) confirmé(s) · Poules de ${t.group_size}</p><div style="margin-top:8px">${statusTag(t.status)}</div></div>${t.status === 'registration' ? `<button class="btn primary" data-join="${t.id}">S'inscrire →</button>` : ''}</article>` }
+function renderTournaments() { const open = data.tournaments.filter(t => t.status === 'registration'); $('#tournamentCount').textContent = open.length; $('#tournamentList').innerHTML = data.tournaments.length ? data.tournaments.map(tournamentCard).join() : '<div class="empty">Aucun tournoi publié pour le moment. Revenez bientôt !</div>'; $('#signupTournament').innerHTML = '<option value="">Choisir un tournoi ouvert</option>' + open.map(t => `<option value="${t.id}">${esc(t.name)}${t.date ? ' — ' + t.date : ''}</option>`).join(); $$('[data-join]').forEach(b => { b.onclick = () => { $('#signupTournament').value = b.dataset.join; tab('signup') } }) }
+function matchStatus(m) { return `<span class="match-status ${m.status}">${statusText(m.status)}</span>` }
+function matchCard(m, mode) {
+    const isAdmin = mode === 'admin'; const me = data.me?.id; const a = m.player_a_name || m.a, b = m.player_b_name || m.b; let controls = '';
+    if (m.status === 'todo') {
+        if (isAdmin) controls = `<form class="score-form" data-admin-score="${m.id}"><label>Manches ${esc(a)}<input name="a" type="number" min="0" max="3" required></label><label>Manches ${esc(b)}<input name="b" type="number" min="0" max="3" required></label><button class="btn primary">Saisir le score</button></form>`;
+        else if (me === m.player_a || me === m.player_b) controls = `<form class="score-form" data-score="${m.id}"><label>Votre score<input name="a" type="number" min="0" max="3" required></label><label>Score adverse<input name="b" type="number" min="0" max="3" required></label><button class="btn primary">Transmettre</button></form><p class="note">Vous êtes ${me === m.player_a ? esc(a) : esc(b)}. Score au meilleur des cinq manches.</p>`;
+    } else if (m.status === 'review') {
+        controls = `<p class="note">Score proposé : <b>${m.sets_a} – ${m.sets_b}</b>${m.submitted_by === 0 ? ' · saisi par l’organisateur' : ` · saisi par ${esc(m.submitted_by_name || 'un joueur')}`}.</p>`;
+        const canDecide = isAdmin || (me && (me === m.player_a || me === m.player_b) && me !== m.submitted_by);
+        if (canDecide) controls += `<div class="actions" style="margin-top:10px"><button class="btn primary" data-decision="confirm" data-id="${m.id}">✓ Confirmer</button><button class="btn secondary" data-decision="contest" data-id="${m.id}">Contester</button></div>`;
+        else if (!isAdmin) controls += '<p class="note">En attente de la validation de votre adversaire direct.</p>';
+    } else if (m.status === 'confirmed') { controls = `<p class="note">Résultat officiel : <b>${m.sets_a} – ${m.sets_b}</b>.${m.confirmed_by === 0 ? ' Validé par l’organisateur.' : ' Validation enregistrée.'}</p>` }
+    else if (m.status === 'disputed') { controls = `<p class="note">Score contesté : <b>${m.sets_a} – ${m.sets_b}</b> · ${esc(m.dispute || 'En attente d’arbitrage')}.</p>`; if (isAdmin) controls += `<div class="actions" style="margin-top:10px"><button class="btn primary" data-decision="confirm" data-id="${m.id}">Valider le résultat</button><button class="btn secondary" data-decision="reopen" data-id="${m.id}">Réouvrir la saisie</button></div>` }
+    return `<article class="match-card"><div class="match-head"><small>${esc(m.tournament_name || 'Tournoi')} · ${esc(m.group_name || '')}</small>${matchStatus(m)}</div><div class="match-versus"><div class="player-name">${esc(a)}</div><div class="vs">VS</div><div class="player-name right">${esc(b)}</div></div>${controls}</article>`
 }
-async function act(action,obj){
- if(demo){
-  const m=data.my_matches.find(x=>x.id===obj.id);
-  if(action==='score_submit'&&m){m.sets_a=obj.sets_a;m.sets_b=obj.sets_b;m.status='review';m.submitted_by=data.me.id;m.submitted_by_name=data.me.name;}
-  else if(action==='score_decision'&&m){if(obj.decision==='confirm'){m.status='confirmed';m.confirmed_by=data.me.id}else if(obj.decision==='contest'){m.status='disputed';m.dispute=obj.reason}else if(obj.decision==='reopen'){m.status='todo';m.sets_a=m.sets_b=null}}
-  renderAll();toast('Action simulée dans la démo. Aucune donnée enregistrée.');return;
- }
- try{await post(action,obj);toast('Action enregistrée.');await refresh()}catch(e){toast(e.message)}
+async function refresh() { if (demo) return; try { data = await api('bootstrap'); renderAll() } catch (e) { toast(e.message) } }
+function renderPlayer() { const logged = !!data.me; $('#playerAuth').hidden = logged; $('#playerDashboard').hidden = !logged; if (!logged) return; $('#playerWelcome').textContent = 'Bonjour ' + data.me.name; const myEntries = data.my_entries || []; $('#myEntries').innerHTML = myEntries.map(e => `<p>${esc(e.tournament_name)} — ${statusTag(e.entry_status)}</p>`).join(''); const mine = myEntries.map(e => +e.tournament_id); const joinable = (data.tournaments || []).filter(t => t.status === 'registration' && !mine.includes(+t.id)); if (joinable.length) $('#myEntries').innerHTML += '<h3 class="subheading">Autres tournois ouverts</h3>' + joinable.map(t => `<div class="tournament-card"><div><b>${esc(t.name)}</b><p>${t.date || 'Date à définir'}</p></div><button class="btn primary" data-player-join="${t.id}">Demander l’inscription</button></div>`).join(''); $('#myMatches').innerHTML = (data.my_matches || []).length ? data.my_matches.map(m => matchCard(m, 'player')).join('') : '<div class="empty">Aucune rencontre pour le moment. Vos matchs apparaîtront après validation de votre inscription et génération des poules.</div>'; $$('[data-player-join]').forEach(b => b.onclick = () => act('player_join', { tournament_id: +b.dataset.playerJoin })); bindMatchActions() }
+function renderAdmin() {
+    const logged = data.admin; $('#adminLoginBox').hidden = logged; $('#adminDashboard').hidden = !logged; $('#adminTab').hidden = !logged; if (!logged) return;
+    $('#adminTournaments').innerHTML = data.tournaments.length ? data.tournaments.map(t => `<article class="match-card"><div class="entry-row"><div><b>${esc(t.name)}</b><p class="note">${t.players_count} joueur(s) validé(s) · ${t.date || 'Date non définie'}</p>${statusTag(t.status)}</div><div class="actions"><button class="btn secondary" data-state="${t.id}" data-value="registration">Ouvrir inscriptions</button><button class="btn secondary" data-state="${t.id}" data-value="closed">Clôturer</button><button class="btn primary" data-generate="${t.id}">Générer poules</button></div></div></article>`).join('') : '<div class="empty">Créez votre premier tournoi.</div>';
+    $('#adminEntries').innerHTML = (data.entries || []).length ? data.entries.map(e => `<article class="match-card entry-row"><div class="entry-person">${e.avatar ? `<img class="avatar" src="${esc(e.avatar)}">` : `<div class="avatar">${esc(e.name.slice(0, 1).toUpperCase())}</div>`}<div><b>${esc(e.name)}</b><small>${esc(e.email)} · ${esc(e.club || 'Sans club')} · ${e.rank} pts · ${esc(e.tournament_name)}</small>${statusTag(e.entry_status)}</div></div><div class="actions">${e.entry_status === 'pending' ? `<button class="btn primary" data-entry="${e.entry_id}" data-value="approved">Approuver</button><button class="btn secondary" data-entry="${e.entry_id}" data-value="rejected">Refuser</button>` : ''}</div></article>`).join('') : '<div class="empty">Aucune demande en attente.</div>';
+    $('#adminMatches').innerHTML = (data.all_matches || []).length ? data.all_matches.map(m => matchCard(m, 'admin')).join('') : '<div class="empty">Aucune rencontre générée.</div>';
+    $$('[data-state]').forEach(b => b.onclick = async () => act('admin_tournament_status', { id: +b.dataset.state, status: b.dataset.value }));
+    $$('[data-generate]').forEach(b => b.onclick = async () => act('admin_generate', { id: +b.dataset.generate }));
+    $$('[data-entry]').forEach(b => b.onclick = async () => act('admin_entry', { entry_id: +b.dataset.entry, status: b.dataset.value }));
+    bindMatchActions()
 }
-function renderAll(){renderTournaments();renderPlayer();renderAdmin();renderShowcase()}
-$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{demo=false;$('#demoBanner').hidden=true;await post('player_login',Object.fromEntries(f));await refresh();toast('Connexion réussie.')}catch(err){toast(err.message)}};
-$('#playerLogout').onclick=async()=>{try{demo=false;$('#demoBanner').hidden=true;await post('player_logout',{});await refresh()}catch(e){toast(e.message)}};
-$('#signupForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);if(!f.get('club'))f.set('rank','500');try{demo=false;$('#demoBanner').hidden=true;const r=await api('player_register',{method:'POST',body:f});toast(r.message);e.target.reset();await refresh();tab('player')}catch(err){toast(err.message)}};
-$('#adminLoginForm').onsubmit=async e=>{e.preventDefault();try{demo=false;$('#demoBanner').hidden=true;await post('admin_login',{password:new FormData(e.target).get('password')});await refresh();tab('admin');toast('Accès administrateur autorisé.')}catch(err){toast(err.message)}};
-$('#adminLogout').onclick=async()=>{try{await post('admin_logout',{});await refresh();tab('home')}catch(e){toast(e.message)}};
-$('#createTournament').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.group_size=+f.group_size;await act('admin_create_tournament',f);e.target.reset()};
-$('#changePassword').onsubmit=async e=>{e.preventDefault();try{await post('admin_change_password',Object.fromEntries(new FormData(e.target)));toast('Mot de passe modifié.');e.target.reset()}catch(err){toast(err.message)}};
-function loadDemo(){const csrf=data.csrf;demo=true;data={csrf,admin:false,me:{id:2,name:'Camille Martin',email:'camille@example.test'},tournaments:[{id:1,name:'Open de démonstration — Tennis de table',date:'2026-12-20',group_size:4,status:'registration',players_count:8}],my_entries:[{tournament_id:1,entry_status:'approved',tournament_name:'Open de démonstration — Tennis de table'}],my_matches:[
-{id:1,tournament_name:'Open de démonstration',group_name:'Poule A',player_a:2,player_b:3,player_a_name:'Camille Martin',player_b_name:'Alex Bernard',status:'review',sets_a:3,sets_b:1,submitted_by:3,submitted_by_name:'Alex Bernard'},
-{id:2,tournament_name:'Open de démonstration',group_name:'Poule A',player_a:2,player_b:4,player_a_name:'Camille Martin',player_b_name:'Léa Dubois',status:'todo'},
-{id:3,tournament_name:'Open de démonstration',group_name:'Poule A',player_a:2,player_b:5,player_a_name:'Camille Martin',player_b_name:'Hugo Petit',status:'confirmed',sets_a:3,sets_b:2}
-]};$('#demoBanner').hidden=false;$('#demoBtn').textContent='Démo chargée';renderAll();tab('home');showTab('groups');toast('Démo chargée avec des données fictives.')}
-$('#demoBtn').onclick=()=>{loadDemo();};$('#showcaseReload').onclick=()=>{sampleGroups.forEach(g=>g.matches.forEach(m=>{if(m.id==='d1'){m.status='review';m.score='3 – 1';m.detail='Score transmis par Alex · en attente de Camille'}else if(m.id==='d6'){m.status='disputed';m.score='2 – 3';m.detail='Écart signalé · arbitrage organisateur requis'}else if(m.id==='d2'||m.id==='d5'||m.id==='d8'||m.id==='d10'||m.id==='d12'){m.status='todo';m.score='—';m.detail=''} }));renderShowcase();showTab('groups')};$('#exitDemo').onclick=async()=>{demo=false;$('#demoBanner').hidden=true;$('#demoBtn').textContent='Voir la démo';await refresh();tab('home')};
+function bindMatchActions() {
+    $$('[data-score]').forEach(f => f.onsubmit = async e => { e.preventDefault(); const a = +f.a.value, b = +f.b.value; await act('score_submit', { id: +f.dataset.score, sets_a: a, sets_b: b }) });
+    $$('[data-admin-score]').forEach(f => f.onsubmit = async e => { e.preventDefault(); await act('admin_score_submit', { id: +f.dataset.adminScore, sets_a: +f.a.value, sets_b: +f.b.value }) });
+    $$('[data-decision]').forEach(b => b.onclick = async () => { let reason = ''; if (b.dataset.decision === 'contest') { reason = prompt('Motif de contestation :') ?? ''; if (!reason.trim()) return } await act('score_decision', { id: +b.dataset.id, decision: b.dataset.decision, reason }) });
+}
+async function act(action, obj) {
+    if (demo) {
+        const m = data.my_matches.find(x => x.id === obj.id);
+        if (action === 'score_submit' && m) { m.sets_a = obj.sets_a; m.sets_b = obj.sets_b; m.status = 'review'; m.submitted_by = data.me.id; m.submitted_by_name = data.me.name; }
+        else if (action === 'score_decision' && m) { if (obj.decision === 'confirm') { m.status = 'confirmed'; m.confirmed_by = data.me.id } else if (obj.decision === 'contest') { m.status = 'disputed'; m.dispute = obj.reason } else if (obj.decision === 'reopen') { m.status = 'todo'; m.sets_a = m.sets_b = null } }
+        renderAll(); toast('Action simulée dans la démo. Aucune donnée enregistrée.'); return;
+    }
+    try { await post(action, obj); toast('Action enregistrée.'); await refresh() } catch (e) { toast(e.message) }
+}
+function renderAll() { renderTournaments(); renderPlayer(); renderAdmin(); renderShowcase() }
+$('#loginForm').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); try { demo = false; $('#demoBanner').hidden = true; await post('player_login', Object.fromEntries(f)); await refresh(); toast('Connexion réussie.') } catch (err) { toast(err.message) } };
+$('#playerLogout').onclick = async () => { try { demo = false; $('#demoBanner').hidden = true; await post('player_logout', {}); await refresh() } catch (e) { toast(e.message) } };
+$('#signupForm').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); if (!f.get('club')) f.set('rank', '500'); try { demo = false; $('#demoBanner').hidden = true; const r = await api('player_register', { method: 'POST', body: f }); toast(r.message); e.target.reset(); await refresh(); tab('player') } catch (err) { toast(err.message) } };
+$('#adminLoginForm').onsubmit = async e => { e.preventDefault(); try { demo = false; $('#demoBanner').hidden = true; await post('admin_login', { password: new FormData(e.target).get('password') }); await refresh(); tab('admin'); toast('Accès administrateur autorisé.') } catch (err) { toast(err.message) } };
+$('#adminLogout').onclick = async () => { try { await post('admin_logout', {}); await refresh(); tab('home') } catch (e) { toast(e.message) } };
+$('#createTournament').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.group_size = +f.group_size; await act('admin_create_tournament', f); e.target.reset() };
+$('#changePassword').onsubmit = async e => { e.preventDefault(); try { await post('admin_change_password', Object.fromEntries(new FormData(e.target))); toast('Mot de passe modifié.'); e.target.reset() } catch (err) { toast(err.message) } };
+function loadDemo() {
+    const csrf = data.csrf; demo = true; data = {
+        csrf, admin: false, me: { id: 2, name: 'Camille Martin', email: 'camille@example.test' }, tournaments: [{ id: 1, name: 'Open de démonstration — Tennis de table', date: '2026-12-20', group_size: 4, status: 'registration', players_count: 8 }], my_entries: [{ tournament_id: 1, entry_status: 'approved', tournament_name: 'Open de démonstration — Tennis de table' }], my_matches: [
+            { id: 1, tournament_name: 'Open de démonstration', group_name: 'Poule A', player_a: 2, player_b: 3, player_a_name: 'Camille Martin', player_b_name: 'Alex Bernard', status: 'review', sets_a: 3, sets_b: 1, submitted_by: 3, submitted_by_name: 'Alex Bernard' },
+            { id: 2, tournament_name: 'Open de démonstration', group_name: 'Poule A', player_a: 2, player_b: 4, player_a_name: 'Camille Martin', player_b_name: 'Léa Dubois', status: 'todo' },
+            { id: 3, tournament_name: 'Open de démonstration', group_name: 'Poule A', player_a: 2, player_b: 5, player_a_name: 'Camille Martin', player_b_name: 'Hugo Petit', status: 'confirmed', sets_a: 3, sets_b: 2 }
+        ]
+    }; $('#demoBanner').hidden = false; $('#demoBtn').textContent = 'Démo chargée'; renderAll(); tab('home'); showTab('groups'); toast('Démo chargée avec des données fictives.')
+}
+$('#demoBtn').onclick = () => { loadDemo(); }; $('#showcaseReload').onclick = () => { sampleGroups.forEach(g => g.matches.forEach(m => { if (m.id === 'd1') { m.status = 'review'; m.score = '3 – 1'; m.detail = 'Score transmis par Alex · en attente de Camille' } else if (m.id === 'd6') { m.status = 'disputed'; m.score = '2 – 3'; m.detail = 'Écart signalé · arbitrage organisateur requis' } else if (m.id === 'd2' || m.id === 'd5' || m.id === 'd8' || m.id === 'd10' || m.id === 'd12') { m.status = 'todo'; m.score = '—'; m.detail = '' } })); renderShowcase(); showTab('groups') }; $('#exitDemo').onclick = async () => { demo = false; $('#demoBanner').hidden = true; $('#demoBtn').textContent = 'Voir la démo'; await refresh(); tab('home') };
+loadDemo();
 refresh();

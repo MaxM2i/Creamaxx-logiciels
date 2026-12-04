@@ -1,51 +1,205 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Portail joueurs et administration de tournoi de tennis de table."><title>Tournoi TT — Portail des joueurs</title><link rel="stylesheet" href="style.css"></head>
+<html lang="fr">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="Portail joueurs et administration de tournoi de tennis de table.">
+    <title>Tournoi TT — Portail des joueurs</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
 <body>
-<header class="topbar"><a class="brand" href="index.html"><span class="mark">TT</span><span>TOURNOI<span class="muted"> / TABLE</span></span></a><div class="top-actions"><span class="local-pill"><i></i> PORTAIL TOURNOI</span><button class="btn ghost" id="demoBtn">Voir la démo</button><button class="btn ghost" id="adminOpen">Administration</button></div></header>
-<main class="shell">
-<section class="intro"><div><div class="eyebrow">ESPACE JOUEURS & ORGANISATEURS</div><h1>Le tournoi, <em>à portée de raquette.</em></h1><p>Inscrivez-vous, retrouvez vos rencontres et transmettez vos résultats. Chaque score est soumis à la validation de l'adversaire direct.</p></div><div class="intro-stat"><strong id="tournamentCount">—</strong><span>TOURNOIS DISPONIBLES</span><b>Inscription sur validation admin</b></div></section>
-<div id="demoBanner" class="demo-banner" hidden><b>MODE DÉMONSTRATION</b><span>Exemples fictifs : aucune donnée ne sera enregistrée.</span><button id="exitDemo" class="btn ghost">Quitter la démo</button></div>
-<nav class="tabs"><button class="tab active" data-tab="home">Accueil</button><button class="tab" data-tab="player">Espace joueur</button><button class="tab" data-tab="signup">S'inscrire à un tournoi</button><button class="tab" data-tab="admin" id="adminTab" hidden>Administration</button></nav>
-<section class="panel active" id="tab-home">
- <div class="section-title"><div><div class="eyebrow" id="showcaseEyebrow">APERÇU DU LOGICIEL</div><h2 id="showcaseTitle">Découvrez un tournoi en conditions réelles</h2><p class="muted" id="showcaseSubtitle">Explorez les étapes du tournoi et testez la saisie des scores dans la démonstration.</p></div><span class="status good" id="showcaseStatus">Démonstration interactive</span></div>
- <div class="showcase-help" id="showcaseHelp"><b>Comment participer aux résultats ?</b><span>Un joueur ouvre une rencontre et transmet le score des deux joueurs. Son adversaire direct reçoit alors une demande pour confirmer le résultat ou le contester en indiquant un motif. Un score contesté reste en attente d'arbitrage et ne compte pas au classement officiel.</span></div>
- <nav class="tabs showcase-tabs" aria-label="Étapes du tournoi">
-  <button class="tab" data-showcase="setup">01 · Préparation</button><button class="tab active" data-showcase="groups">02 · Poules & scores</button><button class="tab" data-showcase="finals">03 · Tableau final</button><button class="tab" data-showcase="standings">04 · Classements</button>
- </nav>
- <section class="showcase-panel" id="showcase-setup"></section>
- <section class="showcase-panel active" id="showcase-groups"></section>
- <section class="showcase-panel" id="showcase-finals"></section>
- <section class="showcase-panel" id="showcase-standings"></section>
- <div class="showcase-footer"><span id="showcaseFootnote">Données fictives : vos actions sont simulées, rien n'est enregistré.</span><button class="btn secondary" id="showcaseReload">Recharger la démo ↻</button></div>
- <div class="section-title tournament-list-title"><div><div class="eyebrow">INSCRIPTIONS</div><h2>Tournois ouverts</h2></div><span class="status good">Validation organisateur</span></div>
- <div id="tournamentList" class="tournament-list"><div class="empty">Chargement des tournois…</div></div>
- <div class="rules-grid"><article><span>01</span><h3>Inscrivez-vous</h3><p>Renseignez votre nom, votre club éventuel, votre classement et une photo ou un avatar facultatif.</p></article><article><span>02</span><h3>Jouez et déclarez</h3><p>Après la rencontre, l'un des deux joueurs saisit le score depuis son espace personnel.</p></article><article><span>03</span><h3>Confirmez le résultat</h3><p>L'adversaire direct confirme ou conteste le score. Seuls les résultats confirmés comptent au classement.</p></article></div>
-</section>
-<section class="panel" id="tab-player">
- <div id="playerAuth" class="auth-grid"><div><div class="eyebrow">ESPACE PERSONNEL</div><h2>Connexion joueur</h2><p class="muted">Connectez-vous pour retrouver vos rencontres et valider les scores qui vous concernent.</p><form id="loginForm" class="stack"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Mot de passe<input name="password" type="password" required autocomplete="current-password"></label><button class="btn primary">Se connecter</button></form></div><div class="auth-side"><div class="eyebrow">NOUVEAU JOUEUR ?</div><h3>Pas encore de compte ?</h3><p>Choisissez un tournoi ouvert et envoyez votre demande d'inscription. L'organisateur validera votre participation.</p><button class="btn secondary" data-goto="signup">Créer un compte joueur</button></div></div>
- <div id="playerDashboard" hidden><div class="section-title"><div><div class="eyebrow">VOTRE ESPACE</div><h2 id="playerWelcome">Bonjour</h2></div><button class="btn ghost" id="playerLogout">Déconnexion</button></div><div id="myEntries"></div><h3 class="subheading">Mes rencontres</h3><div id="myMatches" class="matches-list"></div></div>
-</section>
-<section class="panel" id="tab-signup"><div class="section-title"><div><div class="eyebrow">INSCRIPTION JOUEUR</div><h2>Rejoindre un tournoi</h2></div><span class="status">Validation organisateur</span></div>
- <form id="signupForm" class="form-grid signup-grid" enctype="multipart/form-data">
- <label>Tournoi<select name="tournament_id" id="signupTournament" required><option value="">Choisir un tournoi ouvert</option></select></label>
- <label>Nom et prénom<input name="name" required minlength="2" placeholder="Camille Martin"></label>
- <label>Email<input name="email" type="email" required></label>
- <label>Mot de passe<input name="password" type="password" required minlength="8" placeholder="8 caractères minimum"></label>
- <label>Club <small>Facultatif</small><input name="club" placeholder="Nom du club ou laisser vide"></label>
- <label>Classement / points <small>500 par défaut sans club</small><input name="rank" type="number" min="500" value="500"></label>
- <label class="full">Photo ou avatar <small>Facultatif · JPG, PNG ou WEBP · 2 Mo maximum</small><input name="avatar" type="file" accept="image/jpeg,image/png,image/webp"></label>
- <p class="form-hint full">Votre demande sera transmise à l'administrateur. Votre inscription ne sera définitive qu'après son approbation. Si vous n'êtes pas licencié dans un club, votre classement est fixé à 500 points.</p>
- <div class="full"><button class="btn primary">Envoyer ma demande d'inscription</button></div></form>
-</section>
-<section class="panel" id="tab-admin">
- <div id="adminLoginBox" class="auth-grid"><div><div class="eyebrow">ZONE RESTREINTE</div><h2>Administration du tournoi</h2><p class="muted">La configuration et la validation des inscriptions sont réservées à l'organisateur.</p><form id="adminLoginForm" class="stack"><label>Mot de passe administrateur<input name="password" type="password" required autocomplete="current-password"></label><button class="btn primary">Accéder à l'administration</button></form><p class="note">Mot de passe initial : <b>Ping1max</b> — à modifier dès la première connexion.</p></div><div class="auth-side"><div class="eyebrow">OUTILS ORGANISATEUR</div><h3>Gérez vos compétitions</h3><p>Créez un tournoi, gérez les demandes, validez les résultats et pilotez les rencontres.</p></div></div>
- <div id="adminDashboard" hidden><div class="section-title"><div><div class="eyebrow">CONSOLE ORGANISATEUR</div><h2>Administration</h2></div><button class="btn ghost" id="adminLogout">Déconnexion</button></div>
- <div class="admin-columns"><div class="admin-box"><h3>Créer un tournoi</h3><form id="createTournament" class="stack"><label>Nom<input name="name" required placeholder="Tournoi du club"></label><label>Date<input name="date" type="date"></label><label>Joueurs par poule<select name="group_size"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label><button class="btn primary">Créer le tournoi</button></form></div>
- <div class="admin-box"><h3>Modifier le mot de passe</h3><form id="changePassword" class="stack"><label>Mot de passe actuel<input name="old" type="password" required></label><label>Nouveau mot de passe<input name="new" type="password" minlength="8" required></label><button class="btn secondary">Modifier le mot de passe</button></form></div></div>
- <h3 class="subheading">Tournois & inscriptions</h3><div id="adminTournaments" class="matches-list"></div>
- <h3 class="subheading">Demandes de participation</h3><div id="adminEntries" class="matches-list"></div>
- <h3 class="subheading">Rencontres & arbitrage</h3><div id="adminMatches" class="matches-list"></div>
- </div>
-</section>
-<footer><span>TOURNOI TT · PORTAIL INDÉPENDANT</span><span>Les scores contestés sont exclus du classement officiel.</span></footer>
-</main><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="app.js"></script></body></html>
+    <header class="topbar"><a class="brand" href="index.html"><span class="mark">TTT</span><span>TOURNOI<span
+                    class="muted"> de Tennis de  Table</span></span></a>
+        <div class="top-actions"><span class="local-pill"><i></i> PORTAIL TOURNOI</span><a href="tournoi-ping-pong.html" class="btn ghost"
+                id="demoBtn1">Créer un tournoi</a><button class="btn ghost"
+                id="demoBtn" hidden>Voir la démo</button><button class="btn ghost" id="adminOpen">Administration</button></div>
+    </header>
+    <main class="shell">
+        <section class="intro">
+            <div>
+                <div class="eyebrow">ESPACE JOUEURS & ORGANISATEURS</div>
+                <h1>Le tournoi, <em>à portée de raquette.</em></h1>
+                <p>Inscrivez-vous, retrouvez vos rencontres et transmettez vos résultats. Chaque score est soumis à la
+                    validation de l'adversaire direct.</p>
+            </div>
+            <div class="intro-stat"><strong id="tournamentCount">—</strong><span>TOURNOIS
+                    DISPONIBLES</span><b>Inscription sur validation admin</b></div>
+        </section>
+        <div id="demoBanner" class="demo-banner" hidden><b>MODE DÉMONSTRATION</b><span>Exemples fictifs : aucune donnée
+                ne sera enregistrée, vous pouvez néanmoins explorer les fonctionnalités. Inscrivez-vous pour voir les vrais tournois.</span><button id="exitDemo" class="btn ghost">Quitter la démo</button></div>
+        <nav class="tabs"><button class="tab active" data-tab="home">Accueil</button><button class="tab"
+                data-tab="player">Espace joueur</button><button class="tab" data-tab="signup">S'inscrire à un
+                tournoi</button><button class="tab" data-tab="admin" id="adminTab" hidden>Administration</button></nav>
+        <section class="panel active" id="tab-home">
+            <div class="section-title">
+                <div>
+                    <div class="eyebrow" id="showcaseEyebrow">APERÇU DU LOGICIEL</div>
+                    <h2 id="showcaseTitle">Découvrez un tournoi en conditions réelles</h2>
+                    <p class="muted" id="showcaseSubtitle">Explorez les étapes du tournoi et testez la saisie des scores
+                        dans la démonstration.</p>
+                </div><span class="status good" id="showcaseStatus">Démonstration interactive</span>
+            </div>
+            <div class="showcase-help" id="showcaseHelp"><b>Comment participer aux résultats ?</b><span>Un joueur ouvre
+                    une rencontre et transmet le score des deux joueurs. Son adversaire direct reçoit alors une demande
+                    pour confirmer le résultat ou le contester en indiquant un motif. Un score contesté reste en attente
+                    d'arbitrage et ne compte pas au classement officiel.</span></div>
+            <nav class="tabs showcase-tabs" aria-label="Étapes du tournoi">
+                <button class="tab" data-showcase="setup">01 · Préparation</button><button class="tab active"
+                    data-showcase="groups">02 · Poules & scores</button><button class="tab" data-showcase="finals">03 ·
+                    Tableau final</button><button class="tab" data-showcase="standings">04 · Classements</button>
+            </nav>
+            <section class="showcase-panel" id="showcase-setup"></section>
+            <section class="showcase-panel active" id="showcase-groups"></section>
+            <section class="showcase-panel" id="showcase-finals"></section>
+            <section class="showcase-panel" id="showcase-standings"></section>
+            <div class="showcase-footer"><span id="showcaseFootnote">Données fictives : vos actions sont simulées, rien
+                    n'est enregistré.</span><button class="btn secondary" id="showcaseReload">Recharger la démo
+                    ↻</button></div>
+            <div class="section-title tournament-list-title">
+                <div>
+                    <div class="eyebrow">INSCRIPTIONS</div>
+                    <h2>Tournois ouverts</h2>
+                </div><span class="status good">Validation organisateur</span>
+            </div>
+            <div id="tournamentList" class="tournament-list">
+                <div class="empty">Chargement des tournois…</div>
+            </div>
+            <div class="rules-grid">
+                <article><span>01</span>
+                    <h3>Inscrivez-vous</h3>
+                    <p>Renseignez votre nom, votre club éventuel, votre classement et une photo ou un avatar facultatif.
+                    </p>
+                </article>
+                <article><span>02</span>
+                    <h3>Jouez et déclarez</h3>
+                    <p>Après la rencontre, l'un des deux joueurs saisit le score depuis son espace personnel.</p>
+                </article>
+                <article><span>03</span>
+                    <h3>Confirmez le résultat</h3>
+                    <p>L'adversaire direct confirme ou conteste le score. Seuls les résultats confirmés comptent au
+                        classement.</p>
+                </article>
+            </div>
+        </section>
+        <section class="panel" id="tab-player">
+            <div id="playerAuth" class="auth-grid">
+                <div>
+                    <div class="eyebrow">ESPACE PERSONNEL</div>
+                    <h2>Connexion joueur</h2>
+                    <p class="muted">Connectez-vous pour retrouver vos rencontres et valider les scores qui vous
+                        concernent.</p>
+                    <form id="loginForm" class="stack"><label>Email<input name="email" type="email" required
+                                autocomplete="username"></label><label>Mot de passe<input name="password"
+                                type="password" required autocomplete="current-password"></label><button
+                            class="btn primary">Se connecter</button></form>
+                </div>
+                <div class="auth-side">
+                    <div class="eyebrow">NOUVEAU JOUEUR ?</div>
+                    <h3>Pas encore de compte ?</h3>
+                    <p>Choisissez un tournoi ouvert et envoyez votre demande d'inscription. L'organisateur validera
+                        votre participation.</p><button class="btn secondary" data-goto="signup">Créer un compte
+                        joueur</button>
+                </div>
+            </div>
+            <div id="playerDashboard" hidden>
+                <div class="section-title">
+                    <div>
+                        <div class="eyebrow">VOTRE ESPACE</div>
+                        <h2 id="playerWelcome">Bonjour</h2>
+                    </div><button class="btn ghost" id="playerLogout">Déconnexion</button>
+                </div>
+                <div id="myEntries"></div>
+                <h3 class="subheading">Mes rencontres</h3>
+                <div id="myMatches" class="matches-list"></div>
+            </div>
+        </section>
+        <section class="panel" id="tab-signup">
+            <div class="section-title">
+                <div>
+                    <div class="eyebrow">INSCRIPTION JOUEUR</div>
+                    <h2>Rejoindre un tournoi</h2>
+                </div><span class="status">Validation organisateur</span>
+            </div>
+            <form id="signupForm" class="form-grid signup-grid" enctype="multipart/form-data">
+                <label>Tournoi<select name="tournament_id" id="signupTournament" required>
+                        <option value="">Choisir un tournoi ouvert</option>
+                    </select></label>
+                <label>Nom et prénom<input name="name" required minlength="2" placeholder="Camille Martin"></label>
+                <label>Email<input name="email" type="email" required></label>
+                <label>Mot de passe<input name="password" type="password" required minlength="8"
+                        placeholder="8 caractères minimum"></label>
+                <label>Club <small>Facultatif</small><input name="club"
+                        placeholder="Nom du club ou laisser vide"></label>
+                <label>Classement / points <small>500 par défaut sans club</small><input name="rank" type="number"
+                        min="500" value="500"></label>
+                <label class="full">Photo ou avatar <small>Facultatif · JPG, PNG ou WEBP · 2 Mo maximum</small><input
+                        name="avatar" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                <p class="form-hint full">Votre demande sera transmise à l'administrateur. Votre inscription ne sera
+                    définitive qu'après son approbation. Si vous n'êtes pas licencié dans un club, votre classement est
+                    fixé à 500 points.</p>
+                <div class="full"><button class="btn primary">Envoyer ma demande d'inscription</button></div>
+            </form>
+        </section>
+        <section class="panel" id="tab-admin">
+            <div id="adminLoginBox" class="auth-grid">
+                <div>
+                    <div class="eyebrow">ZONE RESTREINTE</div>
+                    <h2>Administration du tournoi</h2>
+                    <p class="muted">La configuration et la validation des inscriptions sont réservées à l'organisateur.
+                    </p>
+                    <form id="adminLoginForm" class="stack"><label>Mot de passe administrateur<input name="password"
+                                type="password" required autocomplete="current-password"></label><button
+                            class="btn primary">Accéder à l'administration</button></form>
+                    <p class="note">Mot de passe initial : <b>Ping1max</b> — à modifier dès la première connexion.</p>
+                </div>
+                <div class="auth-side">
+                    <div class="eyebrow">OUTILS ORGANISATEUR</div>
+                    <h3>Gérez vos compétitions</h3>
+                    <p>Créez un tournoi, gérez les demandes, validez les résultats et pilotez les rencontres.</p>
+                </div>
+            </div>
+            <div id="adminDashboard" hidden>
+                <div class="section-title">
+                    <div>
+                        <div class="eyebrow">CONSOLE ORGANISATEUR</div>
+                        <h2>Administration</h2>
+                    </div><button class="btn ghost" id="adminLogout">Déconnexion</button>
+                </div>
+                <div class="admin-columns">
+                    <div class="admin-box">
+                        <h3>Créer un tournoi</h3>
+                        <form id="createTournament" class="stack"><label>Nom<input name="name" required
+                                    placeholder="Tournoi du club"></label><label>Date<input name="date"
+                                    type="date"></label><label>Joueurs par poule<select name="group_size">
+                                    <option>3</option>
+                                    <option selected>4</option>
+                                    <option>5</option>
+                                    <option>6</option>
+                                </select></label><button class="btn primary">Créer le tournoi</button></form>
+                    </div>
+                    <div class="admin-box">
+                        <h3>Modifier le mot de passe</h3>
+                        <form id="changePassword" class="stack"><label>Mot de passe actuel<input name="old"
+                                    type="password" required></label><label>Nouveau mot de passe<input name="new"
+                                    type="password" minlength="8" required></label><button
+                                class="btn secondary">Modifier le mot de passe</button></form>
+                    </div>
+                </div>
+                <h3 class="subheading">Tournois & inscriptions</h3>
+                <div id="adminTournaments" class="matches-list"></div>
+                <h3 class="subheading">Demandes de participation</h3>
+                <div id="adminEntries" class="matches-list"></div>
+                <h3 class="subheading">Rencontres & arbitrage</h3>
+                <div id="adminMatches" class="matches-list"></div>
+            </div>
+        </section>
+        <footer><span>TOURNOI TT · PORTAIL INDÉPENDANT</span><span>Les scores contestés sont exclus du classement
+                officiel.</span></footer>
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+</body>
+
+</html>
