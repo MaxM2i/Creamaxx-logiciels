@@ -54,3 +54,8 @@ Le résultat est saisi au meilleur des cinq manches : le vainqueur doit avoir ga
 - La base est centralisée sur le serveur : les joueurs peuvent donc utiliser des appareils différents.
 - Cette version constitue une base fonctionnelle de gestion de tournoi. Avant une exploitation publique à grande échelle, faire auditer l'hébergement, la politique de conservation des données personnelles et la sécurité applicative (limitation de tentatives de connexion, récupération de compte, journal d'audit, protection anti-robot et procédures RGPD).
 - Les classements des joueurs sont enregistrés à l'inscription. La gestion d'une base de classement fédérale ou la vérification d'une licence n'est pas intégrée : les informations sont déclaratives et l'administrateur les valide.
+
+
+## Parcours de démonstration joueurs
+
+Le portail public présente désormais un parcours en quatre étapes : **01 · Préparation**, **02 · Poules & scores**, **03 · Tableau final** et **04 · Classements**. L'onglet « Poules & scores » est sélectionné par défaut. Les visiteurs non connectés voient des données fictives interactives et une aide expliquant la saisie, la confirmation et la contestation des résultats. Après connexion, un joueur ayant une inscription approuvée voit en priorité son tournoi approuvé le plus récent ; à défaut, le parcours de démonstration reste affiché.

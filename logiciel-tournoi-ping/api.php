@@ -43,6 +43,12 @@ if($action==='bootstrap'){
  if(playerId()){
   $q=$db->prepare("SELECT e.tournament_id,e.status entry_status,t.name tournament_name FROM entries e JOIN tournaments t ON t.id=e.tournament_id WHERE e.player_id=?");$q->execute([playerId()]);$res['my_entries']=$q->fetchAll(PDO::FETCH_ASSOC);
   $q=$db->prepare("SELECT m.*,t.name tournament_name,a.name player_a_name,b.name player_b_name FROM matches m JOIN tournaments t ON t.id=m.tournament_id JOIN players a ON a.id=m.player_a JOIN players b ON b.id=m.player_b WHERE m.player_a=? OR m.player_b=? ORDER BY m.id DESC");$q->execute([playerId(),playerId()]);$res['my_matches']=$q->fetchAll(PDO::FETCH_ASSOC);
+  $q=$db->prepare("SELECT t.* FROM entries e JOIN tournaments t ON t.id=e.tournament_id WHERE e.player_id=? AND e.status='approved' ORDER BY COALESCE(t.date,'') DESC,t.id DESC LIMIT 1");$q->execute([playerId()]);$latest=$q->fetch(PDO::FETCH_ASSOC);
+  if($latest){
+   $latest['players_count']=(int)$db->query("SELECT COUNT(*) FROM entries WHERE tournament_id=".(int)$latest['id']." AND status='approved'")->fetchColumn();
+   $res['latest_tournament']=$latest;
+   $q=$db->prepare("SELECT m.*,t.name tournament_name,a.name player_a_name,b.name player_b_name FROM matches m JOIN tournaments t ON t.id=m.tournament_id JOIN players a ON a.id=m.player_a JOIN players b ON b.id=m.player_b WHERE m.tournament_id=? ORDER BY m.group_name,m.id");$q->execute([(int)$latest['id']]);$res['latest_matches']=$q->fetchAll(PDO::FETCH_ASSOC);
+  }
  }
  out($res);
 }

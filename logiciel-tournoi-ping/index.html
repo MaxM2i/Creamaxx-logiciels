@@ -7,7 +7,17 @@
 <div id="demoBanner" class="demo-banner" hidden><b>MODE DÉMONSTRATION</b><span>Exemples fictifs : aucune donnée ne sera enregistrée.</span><button id="exitDemo" class="btn ghost">Quitter la démo</button></div>
 <nav class="tabs"><button class="tab active" data-tab="home">Accueil</button><button class="tab" data-tab="player">Espace joueur</button><button class="tab" data-tab="signup">S'inscrire à un tournoi</button><button class="tab" data-tab="admin" id="adminTab" hidden>Administration</button></nav>
 <section class="panel active" id="tab-home">
- <div class="section-title"><div><div class="eyebrow">TOURNOIS OUVERTS</div><h2>Choisir une compétition</h2></div><span class="status good">Inscriptions sous validation</span></div>
+ <div class="section-title"><div><div class="eyebrow" id="showcaseEyebrow">APERÇU DU LOGICIEL</div><h2 id="showcaseTitle">Découvrez un tournoi en conditions réelles</h2><p class="muted" id="showcaseSubtitle">Explorez les étapes du tournoi et testez la saisie des scores dans la démonstration.</p></div><span class="status good" id="showcaseStatus">Démonstration interactive</span></div>
+ <div class="showcase-help" id="showcaseHelp"><b>Comment participer aux résultats ?</b><span>Un joueur ouvre une rencontre et transmet le score des deux joueurs. Son adversaire direct reçoit alors une demande pour confirmer le résultat ou le contester en indiquant un motif. Un score contesté reste en attente d'arbitrage et ne compte pas au classement officiel.</span></div>
+ <nav class="tabs showcase-tabs" aria-label="Étapes du tournoi">
+  <button class="tab" data-showcase="setup">01 · Préparation</button><button class="tab active" data-showcase="groups">02 · Poules & scores</button><button class="tab" data-showcase="finals">03 · Tableau final</button><button class="tab" data-showcase="standings">04 · Classements</button>
+ </nav>
+ <section class="showcase-panel" id="showcase-setup"></section>
+ <section class="showcase-panel active" id="showcase-groups"></section>
+ <section class="showcase-panel" id="showcase-finals"></section>
+ <section class="showcase-panel" id="showcase-standings"></section>
+ <div class="showcase-footer"><span id="showcaseFootnote">Données fictives : vos actions sont simulées, rien n'est enregistré.</span><button class="btn secondary" id="showcaseReload">Recharger la démo ↻</button></div>
+ <div class="section-title tournament-list-title"><div><div class="eyebrow">INSCRIPTIONS</div><h2>Tournois ouverts</h2></div><span class="status good">Validation organisateur</span></div>
  <div id="tournamentList" class="tournament-list"><div class="empty">Chargement des tournois…</div></div>
  <div class="rules-grid"><article><span>01</span><h3>Inscrivez-vous</h3><p>Renseignez votre nom, votre club éventuel, votre classement et une photo ou un avatar facultatif.</p></article><article><span>02</span><h3>Jouez et déclarez</h3><p>Après la rencontre, l'un des deux joueurs saisit le score depuis son espace personnel.</p></article><article><span>03</span><h3>Confirmez le résultat</h3><p>L'adversaire direct confirme ou conteste le score. Seuls les résultats confirmés comptent au classement.</p></article></div>
 </section>
