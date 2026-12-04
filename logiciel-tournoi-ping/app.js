@@ -60,6 +60,7 @@ function renderShowcase(){
  const groups=real?[...new Set(matches.map(m=>m.group_name))].map(name=>({name,matches:matches.filter(m=>m.group_name===name)})):sampleGroups;
  $('#showcase-setup').innerHTML=`<div class="showcase-grid"><article class="admin-box"><div class="eyebrow">01 / PRÉPARATION</div><h3>${esc(title)}</h3><p class="muted">${real?esc(date):'20 décembre 2026'} · ${real?'Tournoi publié':'Format : poules de 4 puis tableau final'}</p><ul class="showcase-list"><li>Inscriptions des joueurs et validation par l’organisateur</li><li>Constitution des poules et génération des rencontres</li><li>Saisie des scores par les joueurs</li><li>Confirmation par l’adversaire direct ou contestation</li></ul></article><article class="admin-box"><div class="eyebrow">INSCRIPTIONS</div><h3>${real?'Votre participation':'Exemple de liste joueurs'}</h3><p>${real?'Vous êtes inscrit à cette compétition.':'8 joueurs répartis dans 2 poules.'}</p><div class="player-chips">${(real?[data.me.name]:sampleGroups.flatMap(g=>g.players)).map(n=>`<span>${esc(n)}</span>`).join('')}</div><p class="note">${real?'Les inscriptions et validations sont gérées par l’organisateur.':'Un compte joueur permet de retrouver ses matchs et ses demandes de validation.'}</p></article></div>`;
  $('#showcase-groups').innerHTML=groups.length?groups.map(g=>`<section class="showcase-group"><div class="panel-head"><div><div class="eyebrow">PHASE DE QUALIFICATION</div><h3>${esc(g.name)}</h3><p>${g.players?g.players.length+' joueurs · ':''}Rencontres et suivi des résultats</p></div><span class="status good">${g.matches.filter(m=>m.status==='confirmed').length} résultat(s) validé(s)</span></div><div class="matches-list">${g.matches.map(m=>real?matchCard(m,'player'):demoMatchCard(m)).join('')}</div></section>`).join(''):'<div class="empty">Les poules et rencontres apparaîtront lorsque l’organisateur aura généré les matchs de votre tournoi.</div>';
+ if(real)bindMatchActions();
  if(real){
   $('#showcase-finals').innerHTML='<div class="empty"><b>Tableau final</b><br>Le tableau final de ce tournoi n’est pas disponible dans les données actuellement publiées. Il apparaîtra ici lorsqu’il sera généré par l’organisateur.</div>';
  }else{
@@ -81,10 +82,16 @@ function computeStandings(matches){
  return Object.values(map).sort((a,b)=>a.group.localeCompare(b.group)||b.wins-a.wins||b.diff-a.diff).map(x=>({...x,sets:(x.diff>0?'+':'')+x.diff}));
 }
 
-function tab(name){$$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));$$('.panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+name))}
-$$('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function tab(name){$$('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));$$('.panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+name))}
+$$('[data-tab]').forEach(b=>b.onclick=async()=>{
+ if(demo&&b.dataset.tab!=='home'){demo=false;$('#demoBanner').hidden=true;await refresh();}
+ tab(b.dataset.tab);
+});
 $$('[data-goto]').forEach(b=>b.onclick=()=>tab(b.dataset.goto));
-$('#adminOpen').onclick=()=>tab('admin');
+$('#adminOpen').onclick=async()=>{
+ if(demo){demo=false;$('#demoBanner').hidden=true;$('#demoBtn').textContent='Voir la démo';await refresh();}
+ tab('admin');
+};
 function statusText(s){return ({registration:'Inscriptions ouvertes',ongoing:'En cours',closed:'Inscriptions clôturées',pending:'En attente',approved:'Validée',rejected:'Refusée',todo:'À jouer',review:'À valider',confirmed:'Validé',disputed:'Contesté'})[s]||s}
 function statusTag(s){return `<span class="tag ${s==='pending'?'pending':s==='closed'?'closed':''}">${statusText(s)}</span>`}
 function tournamentCard(t){return `<article class="tournament-card"><div><h3>${esc(t.name)}</h3><p>${t.date?new Date(t.date+'T12:00:00').toLocaleDateString('fr-FR')+' · ':''}${t.players_count??'—'} joueur(s) confirmé(s) · Poules de ${t.group_size}</p><div style="margin-top:8px">${statusTag(t.status)}</div></div>${t.status==='registration'?`<button class="btn primary" data-join="${t.id}">S'inscrire →</button>`:''}</article>`}
@@ -127,17 +134,17 @@ async function act(action,obj){
  try{await post(action,obj);toast('Action enregistrée.');await refresh()}catch(e){toast(e.message)}
 }
 function renderAll(){renderTournaments();renderPlayer();renderAdmin();renderShowcase()}
-$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await post('player_login',Object.fromEntries(f));await refresh();toast('Connexion réussie.')}catch(err){toast(err.message)}};
-$('#playerLogout').onclick=async()=>{try{await post('player_logout',{});await refresh()}catch(e){toast(e.message)}};
-$('#signupForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);if(!f.get('club'))f.set('rank','500');try{const r=await api('player_register',{method:'POST',body:f});toast(r.message);e.target.reset();tab('player')}catch(err){toast(err.message)}};
-$('#adminLoginForm').onsubmit=async e=>{e.preventDefault();try{await post('admin_login',{password:new FormData(e.target).get('password')});await refresh();tab('admin');toast('Accès administrateur autorisé.')}catch(err){toast(err.message)}};
-$('#adminLogout').onclick=async()=>{await post('admin_logout',{});await refresh();tab('home')};
+$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{demo=false;$('#demoBanner').hidden=true;await post('player_login',Object.fromEntries(f));await refresh();toast('Connexion réussie.')}catch(err){toast(err.message)}};
+$('#playerLogout').onclick=async()=>{try{demo=false;$('#demoBanner').hidden=true;await post('player_logout',{});await refresh()}catch(e){toast(e.message)}};
+$('#signupForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);if(!f.get('club'))f.set('rank','500');try{demo=false;$('#demoBanner').hidden=true;const r=await api('player_register',{method:'POST',body:f});toast(r.message);e.target.reset();await refresh();tab('player')}catch(err){toast(err.message)}};
+$('#adminLoginForm').onsubmit=async e=>{e.preventDefault();try{demo=false;$('#demoBanner').hidden=true;await post('admin_login',{password:new FormData(e.target).get('password')});await refresh();tab('admin');toast('Accès administrateur autorisé.')}catch(err){toast(err.message)}};
+$('#adminLogout').onclick=async()=>{try{await post('admin_logout',{});await refresh();tab('home')}catch(e){toast(e.message)}};
 $('#createTournament').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.group_size=+f.group_size;await act('admin_create_tournament',f);e.target.reset()};
 $('#changePassword').onsubmit=async e=>{e.preventDefault();try{await post('admin_change_password',Object.fromEntries(new FormData(e.target)));toast('Mot de passe modifié.');e.target.reset()}catch(err){toast(err.message)}};
-function loadDemo(){demo=true;data={admin:false,me:{id:2,name:'Camille Martin',email:'camille@example.test'},tournaments:[{id:1,name:'Open de démonstration — Tennis de table',date:'2026-12-20',group_size:4,status:'registration',players_count:8}],my_entries:[{tournament_id:1,entry_status:'approved',tournament_name:'Open de démonstration — Tennis de table'}],my_matches:[
+function loadDemo(){const csrf=data.csrf;demo=true;data={csrf,admin:false,me:{id:2,name:'Camille Martin',email:'camille@example.test'},tournaments:[{id:1,name:'Open de démonstration — Tennis de table',date:'2026-12-20',group_size:4,status:'registration',players_count:8}],my_entries:[{tournament_id:1,entry_status:'approved',tournament_name:'Open de démonstration — Tennis de table'}],my_matches:[
 {id:1,tournament_name:'Open de démonstration',group_name:'Poule A',player_a:2,player_b:3,player_a_name:'Camille Martin',player_b_name:'Alex Bernard',status:'review',sets_a:3,sets_b:1,submitted_by:3,submitted_by_name:'Alex Bernard'},
 {id:2,tournament_name:'Open de démonstration',group_name:'Poule A',player_a:2,player_b:4,player_a_name:'Camille Martin',player_b_name:'Léa Dubois',status:'todo'},
 {id:3,tournament_name:'Open de démonstration',group_name:'Poule A',player_a:2,player_b:5,player_a_name:'Camille Martin',player_b_name:'Hugo Petit',status:'confirmed',sets_a:3,sets_b:2}
 ]};$('#demoBanner').hidden=false;$('#demoBtn').textContent='Démo chargée';renderAll();tab('home');showTab('groups');toast('Démo chargée avec des données fictives.')}
-$('#demoBtn').onclick=()=>{loadDemo();};$('#showcaseReload').onclick=()=>{sampleGroups.forEach(g=>g.matches.forEach(m=>{if(m.id==='d1'){m.status='review';m.score='3 – 1';m.detail='Score transmis par Alex · en attente de Camille'}else if(m.id==='d6'){m.status='disputed';m.score='2 – 3';m.detail='Écart signalé · arbitrage organisateur requis'}else if(m.id==='d2'||m.id==='d5'||m.id==='d8'||m.id==='d10'||m.id==='d12'){m.status='todo';m.score='—';m.detail=''} }));renderShowcase();showTab('groups')};$('#exitDemo').onclick=()=>{demo=false;$('#demoBanner').hidden=true;$('#demoBtn').textContent='Voir la démo';refresh();tab('home')};
+$('#demoBtn').onclick=()=>{loadDemo();};$('#showcaseReload').onclick=()=>{sampleGroups.forEach(g=>g.matches.forEach(m=>{if(m.id==='d1'){m.status='review';m.score='3 – 1';m.detail='Score transmis par Alex · en attente de Camille'}else if(m.id==='d6'){m.status='disputed';m.score='2 – 3';m.detail='Écart signalé · arbitrage organisateur requis'}else if(m.id==='d2'||m.id==='d5'||m.id==='d8'||m.id==='d10'||m.id==='d12'){m.status='todo';m.score='—';m.detail=''} }));renderShowcase();showTab('groups')};$('#exitDemo').onclick=async()=>{demo=false;$('#demoBanner').hidden=true;$('#demoBtn').textContent='Voir la démo';await refresh();tab('home')};
 refresh();
