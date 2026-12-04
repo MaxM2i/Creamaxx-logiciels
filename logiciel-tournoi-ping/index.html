@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Application autonome de gestion de tournoi de tennis de table : inscriptions, poules, résultats saisis par les joueurs et validation par les adversaires.">
+<title>Tournoi TT — Gestion de tournoi</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="mark">TT</span><span>TOURNOI<span class="muted"> / TABLE</span></span></a>
+  <div class="top-actions"><span class="local-pill"><i></i> MODE LOCAL</span><button class="btn ghost" id="exportBtn">Exporter</button><label class="btn ghost file-btn">Importer<input id="importFile" type="file" accept=".json,application/json"></label></div>
+</header>
+<main class="shell">
+  <section class="intro">
+    <div><div class="eyebrow">OUTIL DE GESTION SPORTIVE</div><h1>Le tournoi, <em>sans paperasse.</em></h1><p>Organisez les rencontres, laissez les joueurs déclarer leurs scores et demandez à leur adversaire direct de les valider ou de les contester.</p></div>
+    <div class="intro-stat"><strong id="playerCount">0</strong><span>JOUEURS INSCRITS</span><b id="matchCount">0 rencontre</b></div>
+  </section>
+  <nav class="tabs" aria-label="Navigation du logiciel">
+    <button class="tab active" data-tab="setup">01 · Tournoi</button><button class="tab" data-tab="matches">02 · Rencontres <span id="pendingBadge" class="count">0</span></button><button class="tab" data-tab="standings">03 · Classements</button><button class="tab" data-tab="rules">Aide & règles</button>
+  </nav>
+  <section class="panel active" id="tab-setup">
+    <div class="section-title"><div><div class="eyebrow">CONFIGURATION</div><h2>Préparer le tournoi</h2></div><span class="status" id="setupStatus">À configurer</span></div>
+    <div class="form-grid">
+      <label>Nom du tournoi<input id="tournamentName" placeholder="Ex. Open de printemps"></label>
+      <label>Date<input id="tournamentDate" type="date"></label>
+      <label>Joueurs par poule<select id="groupSize"><option value="3">3 joueurs</option><option value="4" selected>4 joueurs</option><option value="5">5 joueurs</option><option value="6">6 joueurs</option></select></label>
+    </div>
+    <label class="full">Liste des joueurs <small>Un nom par ligne. Vous pourrez aussi en ajouter ensuite.</small><textarea id="playersInput" rows="7" placeholder="Camille Martin&#10;Alex Bernard&#10;Léa Dubois&#10;..."></textarea></label>
+    <div class="setup-footer"><p id="setupHint">Ajoutez au moins 3 joueurs pour générer les poules et les rencontres.</p><button class="btn primary" id="generateBtn">Générer le tournoi <span>→</span></button></div>
+    <div class="divider"></div>
+    <div class="section-title"><div><div class="eyebrow">INSCRIPTIONS</div><h2>Ajouter un joueur</h2></div></div>
+    <div class="inline-add"><input id="newPlayer" placeholder="Nom et prénom du joueur"><button class="btn secondary" id="addPlayerBtn">Ajouter</button></div>
+    <div id="playerList" class="player-list"></div>
+    <div class="warning-note"><strong>À savoir :</strong> cette version fonctionne sans compte ni serveur. Les données sont conservées dans le navigateur de l'organisateur. Pour que les joueurs valident leurs scores depuis leurs propres téléphones, il faudra publier l'application avec une base de données partagée et une authentification des joueurs.</div>
+  </section>
+  <section class="panel" id="tab-matches">
+    <div class="section-title"><div><div class="eyebrow">SUIVI DES MATCHS</div><h2>Rencontres & validation</h2></div><select id="matchFilter" class="filter"><option value="all">Toutes les rencontres</option><option value="todo">À jouer</option><option value="review">À valider</option><option value="confirmed">Validées</option><option value="disputed">Contestées</option></select></div>
+    <div class="workflow"><div><b>1</b><span>Un joueur saisit le score</span></div><div><b>2</b><span>L'adversaire direct vérifie</span></div><div><b>3</b><span>Le score validé alimente le classement</span></div></div>
+    <div id="matchesList" class="matches-list"><div class="empty">Générez d'abord un tournoi dans l'onglet « Tournoi ».</div></div>
+  </section>
+  <section class="panel" id="tab-standings">
+    <div class="section-title"><div><div class="eyebrow">RÉSULTATS OFFICIELS</div><h2>Classements des poules</h2></div><span class="status good">Scores validés uniquement</span></div>
+    <div id="standingsList" class="standings-list"><div class="empty">Les classements apparaîtront après la génération du tournoi.</div></div>
+  </section>
+  <section class="panel" id="tab-rules">
+    <div class="section-title"><div><div class="eyebrow">MODE D'EMPLOI</div><h2>Comment fonctionne la validation ?</h2></div></div>
+    <div class="rules-grid">
+      <article><span>01</span><h3>Déclaration du score</h3><p>Après le match, l'un des deux joueurs sélectionne son identité, indique le nombre de manches gagnées par chacun et transmet le résultat.</p></article>
+      <article><span>02</span><h3>Validation adverse</h3><p>L'adversaire direct vérifie le score. Il peut le confirmer ou le contester en expliquant le désaccord. Un score contesté n'est pas comptabilisé.</p></article>
+      <article><span>03</span><h3>Classement fiable</h3><p>Seuls les résultats confirmés alimentent les statistiques et les classements. Les rencontres en attente ou contestées restent clairement signalées.</p></article>
+    </div>
+    <div class="warning-note"><strong>Limite de cette édition autonome :</strong> les rôles sont simulés sur un même navigateur. Il n'y a pas encore de compte joueur, de lien individuel sécurisé, ni de synchronisation en ligne. L'export/import JSON permet de transférer une sauvegarde, mais ne remplace pas un service centralisé.</div>
+  </section>
+  <footer><span>TOURNOI TT · APPLICATION INDÉPENDANTE</span><span>Les scores en attente ou contestés ne modifient jamais le classement.</span></footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body></html>
