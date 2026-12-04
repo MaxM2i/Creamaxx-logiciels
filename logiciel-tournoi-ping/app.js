@@ -4,7 +4,30 @@ const api = async (action, opts = {}) => { opts.headers = opts.headers || {}; if
 const post = (action, obj) => api(action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
 function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2800) }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
+/*
+function genGroups() {
+        if (state.players.length < 3) { alert('Inscrivez au moins 3 joueurs.'); return } if (state.format === 'knockout') { genKnockout(); return }
+        let shuffled = [...state.players].sort(() => Math.random() - .5), size = Number(state.groupSize), groups = [];
+        for (let i = 0; i < shuffled.length; i += size) { let players = shuffled.slice(i, i + size); groups.push({ name: 'Poule ' + String.fromCharCode(65 + groups.length), players, matches: matchesFor(players) }) }
+        state.groups = groups; state.finals = null; save(); setTab('groups')
+    }
+    $('#generateGroups').onclick = genGroups;
 
+let state = { name: 'Mon tournoi', date: '', format: 'groups', groupSize: 4, qualifiers: 2, players: [], groups: [], finals: null };
+
+
+const KEY = 'creamaxx_tournament_v1';
+const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); render() };
+    function load() { try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) state = { ...state, ...x } } catch (e) { } }
+    
+function matchesFor(players) { let a = []; for (let i = 0; i < players.length; i++)for (let j = i + 1; j < players.length; j++)a.push({ a: players[i], b: players[j], sa: null, sb: null }); return a }
+
+state = { name: 'Open Créamaxx — Démonstration', date: new Date().toISOString().slice(0, 10), format: 'groups', groupSize: 4, qualifiers: 2, players: ['Alex Martin', 'Camille Durand', 'Lucas Petit', 'Lina Bernard', 'Hugo Moreau', 'Sarah Leroy', 'Noah Garcia', 'Emma Robert', 'Tom Simon', 'Jade Michel', 'Ethan Laurent', 'Chloé David'], groups: [], finals: null }; let arr = [...state.players]; for (let i = 0; i < arr.length; i += 4) { let p = arr.slice(i, i + 4), g = { name: 'Poule ' + String.fromCharCode(65 + i / 4), players: p, matches: matchesFor(p) }; g.matches.forEach((m, j) => { m.sa = (j % 3) + 1; m.sb = j % 2 }); state.groups.push(g) } save(); setTab('groups');
+
+const el = $('#groupsContainer');
+el.innerHTML = '<div class="group-grid">' + state.groups.map((g, gi) => `<article class="group-card"><div class="group-title"><b>${esc(g.name)}</b><span>${g.players.length} joueurs · ${g.matches.filter(m => m.sa !== null).length}/${g.matches.length} matchs</span></div><table class="group-table"><thead><tr><th>JOUEUR</th><th>MJ</th><th>V</th><th>PTS</th></tr></thead><tbody>${stats(g).map(s => `<tr><td>${esc(s.name)}</td><td>${s.played}</td><td>${s.wins}</td><td><b>${s.points}</b></td></tr>`).join('')}</tbody></table><div class="match-list">${g.matches.map((m, mi) => `<div class="match-row"><span class="home">${esc(m.a)}</span><div class="score-edit"><input type="number" min="0" max="9" aria-label="Sets ${esc(m.a)}" data-gscore="${gi}-${mi}-a" value="${m.sa ?? ''}" placeholder="–"><b>:</b><input type="number" min="0" max="9" aria-label="Sets ${esc(m.b)}" data-gscore="${gi}-${mi}-b" value="${m.sb ?? ''}" placeholder="–"><button data-save-score="${gi}-${mi}">OK</button></div><span class="away">${esc(m.b)}</span></div>`).join('')}</div></article>`).join('') + '</div>';
+
+*/
 let showcaseStep = 'groups', showcaseDemoMatches = [];
 const sampleGroups = [
     {

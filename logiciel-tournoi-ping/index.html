@@ -7,6 +7,7 @@
     <meta name="description" content="Portail joueurs et administration de tournoi de tennis de table.">
     <title>Tournoi TT — Portail des joueurs</title>
     <link rel="stylesheet" href="style.css">
+    <!-- <link rel="stylesheet" href="assets/tournament.css"> -->
 </head>
 
 <body>
@@ -47,10 +48,23 @@
                     d'arbitrage et ne compte pas au classement officiel.</span></div>
             <nav class="tabs showcase-tabs" aria-label="Étapes du tournoi">
                 <button class="tab" data-showcase="setup">01 · Préparation</button><button class="tab active"
-                    data-showcase="groups">02 · Poules & scores</button><button class="tab" data-showcase="finals">03 ·
+                    data-showcase="groups">02 · Validation des scores</button><!-- <button class="tab" data-showcase="Poules">02 bis ·
+                    Poules & scores</button> --><button class="tab" data-showcase="finals">03 ·
                     Tableau final</button><button class="tab" data-showcase="standings">04 · Classements</button>
             </nav>
             <section class="showcase-panel" id="showcase-setup"></section>
+            <!-- <section class="tour-panel" id="panel-groups">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-kicker">PHASE DE QUALIFICATION</div>
+                        <h3>Poules et rencontres</h3>
+                        <p>Chaque joueur rencontre les autres joueurs de sa poule.</p>
+                    </div><button class="btn primary compact" id="generateGroups">Générer les poules ↗</button>
+                </div>
+                <div id="groupsContainer">
+                    <p class="empty-state">Ajoutez au moins 3 joueurs puis générez les poules.</p>
+                </div>
+            </section> -->
             <section class="showcase-panel active" id="showcase-groups"></section>
             <section class="showcase-panel" id="showcase-finals"></section>
             <section class="showcase-panel" id="showcase-standings"></section>
@@ -200,6 +214,7 @@
     </main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="app.js"></script>
+    <!-- <script src="assets/tournament.js"></script> -->
 </body>
 
 </html>
