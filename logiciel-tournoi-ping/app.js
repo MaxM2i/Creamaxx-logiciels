@@ -1,3 +1,11 @@
+/* Application encapsulée : évite les collisions si app.js est chargé deux fois. */
+(() => {
+  if (window.__CREAMAXX_TOURNOI_APP_LOADED__) {
+    console.warn('Créamaxx Tournoi : app.js est déjà initialisé ; seconde exécution ignorée.');
+    return;
+  }
+  window.__CREAMAXX_TOURNOI_APP_LOADED__ = true;
+
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
 let data = { tournaments: [], me: null, admin: false, my_entries: [], my_matches: [], entries: [], all_matches: [] }, demo = false;
@@ -276,3 +284,5 @@ $('#demoBtn').onclick = () => { loadDemo(); }; $('#showcaseReload').onclick = ()
 renderAll();
 refresh();
 supabase.auth.onAuthStateChange((_event,_session)=>{ if(!demo) setTimeout(()=>refresh(),0); });
+
+})();
