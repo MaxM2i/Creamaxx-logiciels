@@ -128,6 +128,7 @@
                     </div><button class="btn ghost" id="playerLogout">Déconnexion</button>
                 </div>
                 <div id="myEntries"></div>
+                <form id="playerAvatarForm" class="stack" style="max-width:520px;margin:18px 0"><label>Ma photo / mon avatar <small>JPG, PNG ou WEBP · 2 Mo maximum</small><input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" required></label><button class="btn secondary">Mettre à jour ma photo</button></form>
                 <h3 class="subheading">Mes rencontres</h3>
                 <div id="myMatches" class="matches-list"></div>
             </div>
@@ -166,28 +167,11 @@
                     <h2>Administration du tournoi</h2>
                     <p class="muted">La configuration et la validation des inscriptions sont réservées à l'organisateur.
                     </p>
-                    <form id="adminLoginForm" class="stack"><label>Mot de passe administrateur
-                        <div class="password-field">
-                            <input id="fakePassword" name="password"
-                                type="password" required autocomplete="current-password"><span><i id="toggler"class="far fa-eye"></i></span></label></div><button
-                            class="btn primary">Accéder à l'administration</button></form>
+                    <form id="adminLoginForm" class="stack"><label>Adresse e-mail<input name="email" type="email" required autocomplete="username"></label><label>Mot de passe<div class="password-field"><input id="fakePassword" name="password" type="password" required autocomplete="current-password"><span><i id="toggler" class="far fa-eye"></i></span></div></label><button class="btn primary">Accéder à l’administration</button></form>
                     <!-- <p class="note">Mot de passe initial : <b>Ping1max</b> — à modifier dès la première connexion.</p> -->
                         
                 </div>
-                <script>
-                    var password = document.getElementById('fakePassword');
-                    var toggler = document.getElementById('toggler');
-                    showHidePassword = () => {
-                        if (password.type == 'password') {
-                            password.setAttribute('type', 'text');
-                            toggler.classList.add('fa-eye-slash');
-                        } else {
-                            toggler.classList.remove('fa-eye-slash');
-                            password.setAttribute('type', 'password');
-                        }
-                    };
-                    toggler.addEventListener('click', showHidePassword);        
-                </script>
+
                 <div class="auth-side">
                     <div class="eyebrow">OUTILS ORGANISATEUR</div>
                     <h3>Gérez vos compétitions</h3>
@@ -201,6 +185,18 @@
                         <h2>Administration</h2>
                     </div><button class="btn ghost" id="adminLogout">Déconnexion</button>
                 </div>
+
+                <div class="admin-box" id="adminUsersBox" hidden style="margin:18px 0">
+                    <h3>Gestion des administrateurs</h3>
+                    <p class="note">Les administrateurs peuvent créer d’autres comptes administrateurs. Mot de passe temporaire : Ping1max (à changer à la première connexion).</p>
+                    <form id="createAdminForm" class="form-grid"><label>Nom<input name="display_name" placeholder="Nom du nouvel administrateur"></label><label>E-mail<input name="email" type="email" required placeholder="admin@exemple.fr"></label><div class="full"><button class="btn primary">Créer le compte administrateur</button></div></form>
+                    <p id="adminCreateResult" class="note" aria-live="polite"></p>
+                </div>
+                <div class="admin-box" id="forcePasswordBox" hidden style="margin:18px 0">
+                    <h3>Changer le mot de passe temporaire</h3><p>Vous devez définir un mot de passe personnel avant de continuer.</p>
+                    <form id="forcePasswordForm" class="stack"><label>Nouveau mot de passe<input name="password" type="password" minlength="10" required autocomplete="new-password"></label><button class="btn primary">Enregistrer mon mot de passe</button></form>
+                </div>
+
                 <div class="admin-columns">
                     <div class="admin-box">
                         <h3>Créer un tournoi</h3>
@@ -217,7 +213,7 @@
                         <h3>Modifier le mot de passe</h3>
                         <form id="changePassword" class="stack"><label>Mot de passe actuel<input name="old"
                                     type="password" required></label><label>Nouveau mot de passe<input name="new"
-                                    type="password" minlength="8" required></label><button
+                                    type="password" minlength="10" required></label><button
                                 class="btn secondary">Modifier le mot de passe</button></form>
                     </div>
                 </div>
@@ -233,6 +229,8 @@
                 officiel.</span></footer>
     </main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <script src="app.js"></script>
     <!-- <script src="assets/tournament.js"></script> -->
 </body>

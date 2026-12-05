@@ -36,7 +36,9 @@ Deno.serve(async (req) => {
   const { data: callerProfile, error: profileError } = await adminClient
     .from('profiles').select('role').eq('id', userData.user.id).maybeSingle();
   if (profileError) return json({ error: 'Impossible de vérifier les droits.' }, 500);
-  if (callerProfile?.role !== 'super_admin') return json({ error: 'Droits super-administrateur requis.' }, 403);
+  if (!callerProfile || !['admin', 'super_admin'].includes(callerProfile.role)) {
+    return json({ error: 'Droits administrateur requis.' }, 403);
+  }
 
   let payload: { email?: string; display_name?: string };
   try { payload = await req.json(); } catch { return json({ error: 'Corps JSON invalide.' }, 400); }
@@ -44,6 +46,9 @@ Deno.serve(async (req) => {
   const displayName = String(payload.display_name ?? '').trim().slice(0, 100);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Adresse e-mail invalide.' }, 400);
   if (email === 'maxime@danion.fr') return json({ error: 'Cette adresse est réservée au super-administrateur.' }, 400);
+
+  // Un admin peut créer d'autres admins, mais ne peut jamais attribuer le rôle super_admin.
+  // La fonction ne reçoit aucun champ role du navigateur : le rôle créé est toujours 'admin'.
 
   const { data: created, error: createError } = await adminClient.auth.admin.createUser({
     email,

@@ -1,55 +1,79 @@
-# Configuration des comptes administrateurs Supabase
+# Migration complète du tournoi Créamaxx vers Supabase
 
-Cette configuration prépare la hiérarchie des comptes pour la migration Supabase du tournoi. Elle ne remplace pas encore `api.php` : l'application du ZIP continue à utiliser PHP tant que la migration complète des écrans et opérations n'a pas été réalisée.
+Le portail utilise désormais Supabase Auth, Database, Storage et une Edge Function. Il n'appelle plus `api.php`. GitHub Pages peut héberger les fichiers statiques.
 
-## 1. Créer le super-administrateur
+## 1. Configurer la base
 
-Dans Supabase > Authentication > Users, crée manuellement un utilisateur :
+1. Ouvre le projet Supabase `ypzhlreiytyblbiwndoo`.
+2. Va dans **SQL Editor > New query**.
+3. Copie-colle l'intégralité de `supabase/schema.sql` puis clique sur **Run**.
+4. Vérifie que les tables `profiles`, `tournaments`, `entries`, `matches` et la vue `player_directory` existent.
 
+Le schéma active RLS, crée les politiques de lecture/écriture et les fonctions sécurisées de validation des scores. Ne désactive pas RLS.
+
+## 2. Créer le Super Admin
+
+Dans **Authentication > Users > Add user**, crée :
 - E-mail : `maxime@danion.fr`
-- Mot de passe initial : choisis un mot de passe personnel robuste (ne réutilise pas `Ping1max` pour le super-admin).
-- Confirme l'adresse si le tableau de bord le demande.
+- Mot de passe : choisis un mot de passe personnel robuste (ne pas utiliser le mot de passe temporaire des admins).
+- Coche la confirmation de l'adresse si Supabase le demande.
 
-## 2. Créer la table des rôles
-
-Dans Supabase > SQL Editor, exécute le contenu de `supabase/schema-admins.sql`.
-
-Puis exécute cette requête pour attribuer le rôle super-admin au compte créé :
+Puis exécute dans le SQL Editor :
 
 ```sql
 update public.profiles
 set role = 'super_admin', must_change_password = false
 where lower(email) = 'maxime@danion.fr';
+
+select email, role from public.profiles where lower(email) = 'maxime@danion.fr';
 ```
 
-Vérifie qu'une ligne a été modifiée :
+Le résultat doit afficher `super_admin`. Cette attribution est à faire une seule fois. Ne crée jamais de super-admin depuis le navigateur.
 
-```sql
-select email, role from public.profiles
-where lower(email) = 'maxime@danion.fr';
-```
+## 3. Déployer la création d'administrateurs
 
-Le résultat doit afficher `super_admin`.
+La fonction `supabase/functions/create-admin/index.ts` crée les comptes avec le rôle `admin` uniquement. Tout administrateur peut en créer d'autres ; aucun ne peut promouvoir un compte en `super_admin`.
 
-## 3. Déployer la fonction de création des administrateurs
-
-Depuis un terminal avec la CLI Supabase installée, à la racine du projet lié à Supabase :
+Depuis un terminal avec la CLI Supabase :
 
 ```bash
+supabase login
+supabase link --project-ref ypzhlreiytyblbiwndoo
 supabase functions deploy create-admin
 ```
 
-Les variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY` sont fournies à l'environnement des Edge Functions par Supabase. Ne copie jamais la clé `service_role` dans les fichiers HTML/JS ou dans GitHub.
+La fonction utilise les secrets fournis par Supabase (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). La clé `service_role` ne doit jamais être ajoutée au site ni au dépôt GitHub.
 
-## 4. Règle de création des administrateurs
+Chaque compte admin est créé avec le mot de passe provisoire `Ping1max` et `must_change_password=true`. À sa première connexion, l'interface impose un nouveau mot de passe d'au moins 10 caractères.
 
-Depuis l'interface super-admin, l'appel à `create-admin` devra transmettre l'e-mail du nouvel administrateur avec la session Supabase du super-admin. La fonction vérifie le JWT, relit le rôle dans `profiles`, refuse tout appelant qui n'est pas `super_admin`, puis crée le compte avec le mot de passe temporaire `Ping1max` et le rôle `admin`.
+## 4. Authentification des joueurs
 
-Le nouvel administrateur devra obligatoirement changer ce mot de passe à sa première connexion. Cette obligation doit être appliquée dans l'interface après connexion (et pas seulement affichée).
+Le formulaire joueur crée un compte Supabase Auth. Le trigger SQL crée son profil et sa demande d'inscription au tournoi choisi. Les avatars (JPG, PNG, WEBP, 2 Mo maximum) sont envoyés dans le bucket `avatars` si Supabase retourne une session immédiatement.
 
-## Important
+Dans **Authentication > URL Configuration**, ajoute l'URL de ton site GitHub Pages aux Site URL / Redirect URLs, par exemple :
 
-- `Ping1max` est un mot de passe temporaire partagé : chaque nouvel administrateur doit le remplacer immédiatement.
-- La fonction Edge ne doit jamais être appelée avec une clé `service_role` depuis le navigateur.
-- Les règles RLS des futures tables `tournaments`, `entries`, `matches`, etc. devront également vérifier le rôle stocké dans `profiles`.
-- Le code actuel du tournoi utilise encore `api.php` et son formulaire administrateur à mot de passe unique. Il faut encore migrer ces écrans vers Supabase Auth et ajouter l'écran de gestion des administrateurs au tableau de bord super-admin avant que cette fonctionnalité soit disponible sur le site en ligne.
+`https://maxm2i.github.io/Creamaxx-logiciels/logiciel-tournoi-ping/`
+
+Pour une inscription immédiate sans confirmation e-mail, tu peux désactiver **Confirm email** dans Authentication > Providers > Email. Si tu conserves la confirmation, les joueurs doivent confirmer leur adresse avant de se connecter ; la demande d'inscription est créée dès l'inscription Auth.
+
+## 5. Déployer sur GitHub Pages
+
+Publie le contenu du dossier `Creamaxx-logiciels` comme auparavant. Le fichier `supabase-config.js` contient l'URL du projet et la clé publishable. Cette clé est destinée au navigateur ; la sécurité repose sur RLS et les fonctions SQL.
+
+Le site ne doit plus utiliser `api.php`. Tu peux le laisser dans le dépôt pendant la période de vérification, mais il n'est plus appelé. Il pourra être supprimé après validation.
+
+## 6. Vérifications à effectuer
+
+- Connexion Super Admin avec `maxime@danion.fr`.
+- Création d'un compte admin depuis le formulaire « Gestion des administrateurs ».
+- Première connexion du nouvel admin avec `Ping1max`, puis changement obligatoire du mot de passe.
+- Vérifier qu'un admin peut créer un autre admin mais ne peut pas attribuer `super_admin`.
+- Créer un tournoi, inscrire un joueur, approuver sa demande, générer les poules.
+- Saisir un score, le faire confirmer ou contester par l'adversaire, puis arbitrer côté admin.
+
+## Notes de sécurité
+
+- La clé publishable est publique par conception ; elle n'accorde pas les privilèges administrateur.
+- Ne jamais publier `service_role` ou un secret Supabase dans le code client.
+- Les rôles sont lus depuis `profiles` et protégés par RLS ; l'interface seule ne décide jamais des droits.
+- Les opérations de score passent par des fonctions SQL qui vérifient l'utilisateur connecté et les participants au match.

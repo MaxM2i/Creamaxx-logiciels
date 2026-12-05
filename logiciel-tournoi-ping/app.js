@@ -1,7 +1,92 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
 let data = { tournaments: [], me: null, admin: false, my_entries: [], my_matches: [], entries: [], all_matches: [] }, demo = false;
-const api = async (action, opts = {}) => { opts.headers = opts.headers || {}; if (opts.method === 'POST' && data.csrf) opts.headers['X-CSRF-Token'] = data.csrf; const r = await fetch('api.php?action=' + action, opts); const j = await r.json(); if (!r.ok) throw Error(j.error || 'Une erreur est survenue.'); return j };
-const post = (action, obj) => api(action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
+const currentUser = async () => (await supabase.auth.getUser()).data.user;
+const fail = e => { throw new Error(e?.message || 'Une erreur est survenue.'); };
+async function profileFor(id) { const {data,error}=await supabase.from('profiles').select('*').eq('id',id).maybeSingle(); if(error) fail(error); return data; }
+async function bootstrapData() {
+  const user=await currentUser();
+  const [tRes,mRes,dirRes]=await Promise.all([
+    supabase.from('tournaments').select('*').order('id',{ascending:false}),
+    supabase.from('matches').select('*').order('id',{ascending:false}),
+    supabase.from('player_directory').select('*')
+  ]);
+  if(tRes.error) fail(tRes.error); if(mRes.error) fail(mRes.error); if(dirRes.error) fail(dirRes.error);
+  const directory=Object.fromEntries((dirRes.data||[]).map(x=>[x.id,x]));
+  const tournaments=tRes.data||[], matches=mRes.data||[];
+  const counts={};
+  let myEntries=[],myMatches=[],entries=[],allMatches=[],me=null,latest=null,latestMatches=[];
+  if(user){
+    me=await profileFor(user.id);
+    if(!me) throw new Error('Profil utilisateur introuvable. Vérifiez le déclencheur SQL handle_new_auth_user.');
+    const role=me.role||'player';
+    const admin=['admin','super_admin'].includes(role);
+    const entQ=supabase.from('entries').select('*').order('id',{ascending:false});
+    const {data:mine,error:mineErr}=await supabase.from('entries').select('*, tournaments(name,date,status)').eq('player_id',user.id).order('id',{ascending:false});
+    if(mineErr) fail(mineErr);
+    myEntries=(mine||[]).map(e=>({...e,tournament_id:e.tournament_id,entry_status:e.status,tournament_name:e.tournaments?.name||''}));
+    myMatches=matches.filter(m=>m.player_a===user.id||m.player_b===user.id).map(m=>mapMatch(m,directory,tournaments));
+    const approved=myEntries.filter(e=>e.entry_status==='approved').sort((a,b)=>String(b.tournaments?.date||'').localeCompare(String(a.tournaments?.date||''))||b.tournament_id-a.tournament_id);
+    if(approved.length){ latest=tournaments.find(t=>t.id===approved[0].tournament_id)||null; if(latest){latest.players_count=0; latestMatches=matches.filter(m=>m.tournament_id===latest.id).map(m=>mapMatch(m,directory,tournaments));} }
+    if(admin){
+      const {data:allEnt,error:entErr}=await supabase.from('entries').select('*').order('id',{ascending:false}); if(entErr) fail(entErr);
+      const {data:allProfiles,error:profErr}=await supabase.from('profiles').select('id,email,display_name,club,rank,avatar_url'); if(profErr) fail(profErr);
+      const profMap=Object.fromEntries((allProfiles||[]).map(x=>[x.id,x]));
+      entries=(allEnt||[]).map(e=>{const pl=profMap[e.player_id]||directory[e.player_id]||{};const t=tournaments.find(t=>t.id===e.tournament_id)||{};return {...e,entry_id:e.id,entry_status:e.status,name:pl.display_name||'Joueur',email:pl.email||'',club:pl.club||'',rank:pl.rank||500,avatar:pl.avatar_url||'',tournament_name:t.name||''};});
+      allMatches=matches.map(m=>mapMatch(m,directory,tournaments));
+    }
+  }
+  const {data:entryCounts,error:countErr}=await supabase.from('entries').select('tournament_id,status');
+  if(!countErr) for(const e of entryCounts||[]) if(e.status==='approved') counts[e.tournament_id]=(counts[e.tournament_id]||0)+1;
+  return {tournaments:tournaments.map(t=>({...t,players_count:counts[t.id]||0})),me:me?{...me,name:me.display_name||me.email}:null,admin:!!(me&&['admin','super_admin'].includes(me.role)),role:me?.role||null,must_change_password:!!me?.must_change_password,my_entries:myEntries,my_matches:myMatches,entries,all_matches:allMatches,latest_tournament:latest?{...latest,players_count:counts[latest.id]||0}:null,latest_matches:latestMatches};
+}
+function mapMatch(m,directory,tournaments){return {...m,tournament_name:(tournaments.find(t=>t.id===m.tournament_id)||{}).name||'Tournoi',player_a_name:directory[m.player_a]?.display_name||'Joueur',player_b_name:directory[m.player_b]?.display_name||'Joueur',submitted_by_name:directory[m.submitted_by]?.display_name||''};}
+async function api(action, opts={}) {
+  const body=opts.body instanceof FormData?opts.body:(opts.body?JSON.parse(opts.body):{});
+  let r,error;
+  switch(action){
+    case 'bootstrap': return await bootstrapData();
+    case 'player_login': case 'admin_login': {
+      const {data:auth,error:e}=await supabase.auth.signInWithPassword({email:String(body.email||'').trim().toLowerCase(),password:body.password}); if(e) fail(e);
+      const prof=await profileFor(auth.user.id);
+      if(action==='admin_login'&&!['admin','super_admin'].includes(prof?.role)){await supabase.auth.signOut();throw new Error('Ce compte ne possède pas de droits administrateur.');}
+      if(action==='player_login'&&prof?.role!=='player'){await supabase.auth.signOut();throw new Error('Utilisez le formulaire Administration pour ce compte.');}
+      return {ok:true};
+    }
+    case 'player_logout': case 'admin_logout': {const {error:e}=await supabase.auth.signOut();if(e)fail(e);return {ok:true};}
+    case 'player_register': {
+      const name=String(body.get('name')||'').trim(),email=String(body.get('email')||'').trim().toLowerCase(),password=String(body.get('password')||''),club=String(body.get('club')||'').trim(),rank=club?Math.max(500,Number(body.get('rank')||500)):500,tid=String(body.get('tournament_id')||'');
+      const avatar=body.get('avatar'); if(name.length<2||password.length<8||!tid)throw new Error('Vérifiez votre nom, votre mot de passe et le tournoi choisi.');
+      const {data:auth,error:e}=await supabase.auth.signUp({email,password,options:{data:{display_name:name,club,rank,tournament_id:tid}}});if(e)fail(e);
+      if(avatar&&avatar.size){if(avatar.size>2*1024*1024)throw new Error('Image limitée à 2 Mo.');if(!['image/jpeg','image/png','image/webp'].includes(avatar.type))throw new Error('Avatar accepté : JPG, PNG ou WEBP.');
+        if(auth.session){const path=`${auth.user.id}/${Date.now()}-${avatar.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;const up=await supabase.storage.from('avatars').upload(path,avatar,{upsert:true,contentType:avatar.type});if(up.error)fail(up.error);const url=supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;const upd=await supabase.from('profiles').update({avatar_url:url}).eq('id',auth.user.id);if(upd.error)fail(upd.error);}
+      }
+      return {ok:true,message:auth.session?'Demande envoyée. Elle sera visible après validation par l’organisateur.':'Compte créé. Consultez votre e-mail pour confirmer votre adresse ; votre demande sera ensuite visible par l’organisateur. Vous pourrez ajouter votre avatar après connexion.'};
+    }
+    case 'player_join': {
+      const user=await currentUser();if(!user)throw new Error('Connectez-vous avec votre compte joueur.');const {error:e}=await supabase.from('entries').insert({tournament_id:body.tournament_id,player_id:user.id,status:'pending'});if(e)fail(e);return {ok:true};
+    }
+    case 'admin_create_tournament': {const {error:e}=await supabase.from('tournaments').insert({name:String(body.name||'').trim(),date:body.date||null,group_size:Math.max(3,Math.min(6,Number(body.group_size||4))),status:'registration'});if(e)fail(e);return {ok:true};}
+    case 'admin_tournament_status': {const {error:e}=await supabase.from('tournaments').update({status:body.status}).eq('id',body.id);if(e)fail(e);return {ok:true};}
+    case 'admin_entry': {const {error:e}=await supabase.from('entries').update({status:body.status}).eq('id',body.entry_id);if(e)fail(e);return {ok:true};}
+    case 'admin_generate': {
+      const tid=Number(body.id);const t=(await supabase.from('tournaments').select('*').eq('id',tid).single());if(t.error)fail(t.error);
+      const existing=await supabase.from('matches').select('id').eq('tournament_id',tid).limit(1);if(existing.error)fail(existing.error);if(existing.data.length)throw new Error('Les poules sont déjà générées. La régénération est bloquée pour protéger les scores.');
+      const {data:en,error:e}=await supabase.from('entries').select('player_id').eq('tournament_id',tid).eq('status','approved');if(e)fail(e);const ids=(en||[]).map(x=>x.player_id);if(ids.length<3)throw new Error('Il faut au moins trois inscriptions approuvées.');
+      for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
+      const groups=[];for(let i=0;i<ids.length;i+=t.data.group_size)groups.push(ids.slice(i,i+t.data.group_size));const rows=[];
+      groups.forEach((g,gi)=>{let arr=[...g];if(arr.length%2)arr.push(null);const n=arr.length;for(let round=0;round<n-1;round++){for(let i=0;i<n/2;i++){if(arr[i]&&arr[n-1-i])rows.push({tournament_id:tid,group_name:'Poule '+String.fromCharCode(65+gi),player_a:arr[i],player_b:arr[n-1-i]});}arr=[arr[0],arr[n-1],...arr.slice(1,n-1)];}});
+      const ins=await supabase.from('matches').insert(rows);if(ins.error)fail(ins.error);const st=await supabase.from('tournaments').update({status:'ongoing'}).eq('id',tid);if(st.error)fail(st.error);return {ok:true};
+    }
+    case 'score_submit': {const {error:e}=await supabase.rpc('submit_match_score',{p_match_id:body.id,p_sets_a:body.sets_a,p_sets_b:body.sets_b});if(e)fail(e);return {ok:true};}
+    case 'score_decision': {const {error:e}=await supabase.rpc('decide_match_score',{p_match_id:body.id,p_decision:body.decision,p_reason:body.reason||''});if(e)fail(e);return {ok:true};}
+    case 'admin_score_submit': {const {error:e}=await supabase.rpc('admin_set_match_score',{p_match_id:body.id,p_sets_a:body.sets_a,p_sets_b:body.sets_b});if(e)fail(e);return {ok:true};}
+    case 'admin_change_password': {const user=await currentUser();if(!user)throw new Error('Connexion requise.');if(body.old){const reauth=await supabase.auth.signInWithPassword({email:user.email,password:body.old});if(reauth.error)fail(new Error('Mot de passe actuel incorrect.'));}if(String(body.new||'').length<10)throw new Error('Le nouveau mot de passe doit contenir au moins 10 caractères.');const {error:e}=await supabase.auth.updateUser({password:body.new});if(e)fail(e);const done=await supabase.rpc('complete_password_setup');if(done.error)fail(done.error);return {ok:true};}
+    case 'create_admin': {const {data:result,error:e}=await supabase.functions.invoke('create-admin',{body:{email:body.email,display_name:body.display_name}});if(e)fail(e);if(result?.error)throw new Error(result.error);return result;}
+    default: throw new Error('Action Supabase inconnue : '+action);
+  }
+}
+const post=(action,obj={})=>api(action,{method:'POST',body:JSON.stringify(obj)});
 function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2800) }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
 /*
@@ -130,10 +215,11 @@ function matchCard(m, mode) {
         if (isAdmin) controls = `<form class="score-form" data-admin-score="${m.id}"><label>Manches ${esc(a)}<input name="a" type="number" min="0" max="3" required></label><label>Manches ${esc(b)}<input name="b" type="number" min="0" max="3" required></label><button class="btn primary">Saisir le score</button></form>`;
         else if (me === m.player_a || me === m.player_b) controls = `<form class="score-form" data-score="${m.id}"><label>Votre score<input name="a" type="number" min="0" max="3" required></label><label>Score adverse<input name="b" type="number" min="0" max="3" required></label><button class="btn primary">Transmettre</button></form><p class="note">Vous êtes ${me === m.player_a ? esc(a) : esc(b)}. Score au meilleur des cinq manches.</p>`;
     } else if (m.status === 'review') {
-        controls = `<p class="note">Score proposé : <b>${m.sets_a} – ${m.sets_b}</b>${m.submitted_by === 0 ? ' · saisi par l’organisateur' : ` · saisi par ${esc(m.submitted_by_name || 'un joueur')}`}.</p>`;
-        const canDecide = isAdmin || (me && (me === m.player_a || me === m.player_b) && me !== m.submitted_by);
-        if (canDecide) controls += `<div class="actions" style="margin-top:10px"><button class="btn primary" data-decision="confirm" data-id="${m.id}">✓ Confirmer</button><button class="btn secondary" data-decision="contest" data-id="${m.id}">Contester</button></div>`;
-        else if (!isAdmin) controls += '<p class="note">En attente de la validation de votre adversaire direct.</p>';
+        controls = `<p class="note">Score proposé : <b>${m.sets_a} – ${m.sets_b}</b>${!m.submitted_by ? ' · saisi par l’organisateur' : ` · saisi par ${esc(m.submitted_by_name || 'un joueur')}`}.</p>`;
+        const canDecide = me && (me === m.player_a || me === m.player_b) && me !== m.submitted_by;
+        if (isAdmin) controls += `<div class="actions" style="margin-top:10px"><button class="btn primary" data-decision="confirm" data-id="${m.id}">Valider le résultat</button></div>`;
+        else if (canDecide) controls += `<div class="actions" style="margin-top:10px"><button class="btn primary" data-decision="confirm" data-id="${m.id}">✓ Confirmer</button><button class="btn secondary" data-decision="contest" data-id="${m.id}">Contester</button></div>`;
+        else controls += '<p class="note">En attente de la validation de votre adversaire direct.</p>';
     } else if (m.status === 'confirmed') { controls = `<p class="note">Résultat officiel : <b>${m.sets_a} – ${m.sets_b}</b>.${m.confirmed_by === 0 ? ' Validé par l’organisateur.' : ' Validation enregistrée.'}</p>` }
     else if (m.status === 'disputed') { controls = `<p class="note">Score contesté : <b>${m.sets_a} – ${m.sets_b}</b> · ${esc(m.dispute || 'En attente d’arbitrage')}.</p>`; if (isAdmin) controls += `<div class="actions" style="margin-top:10px"><button class="btn primary" data-decision="confirm" data-id="${m.id}">Valider le résultat</button><button class="btn secondary" data-decision="reopen" data-id="${m.id}">Réouvrir la saisie</button></div>` }
     return `<article class="match-card"><div class="match-head"><small>${esc(m.tournament_name || 'Tournoi')} · ${esc(m.group_name || '')}</small>${matchStatus(m)}</div><div class="match-versus"><div class="player-name">${esc(a)}</div><div class="vs">VS</div><div class="player-name right">${esc(b)}</div></div>${controls}</article>`
@@ -141,7 +227,8 @@ function matchCard(m, mode) {
 async function refresh() { if (demo) return; try { data = await api('bootstrap'); renderAll() } catch (e) { toast(e.message) } }
 function renderPlayer() { const logged = !!data.me; $('#playerAuth').hidden = logged; $('#playerDashboard').hidden = !logged; if (!logged) return; $('#playerWelcome').textContent = 'Bonjour ' + data.me.name; const myEntries = data.my_entries || []; $('#myEntries').innerHTML = myEntries.map(e => `<p>${esc(e.tournament_name)} — ${statusTag(e.entry_status)}</p>`).join(''); const mine = myEntries.map(e => +e.tournament_id); const joinable = (data.tournaments || []).filter(t => t.status === 'registration' && !mine.includes(+t.id)); if (joinable.length) $('#myEntries').innerHTML += '<h3 class="subheading">Autres tournois ouverts</h3>' + joinable.map(t => `<div class="tournament-card"><div><b>${esc(t.name)}</b><p>${t.date || 'Date à définir'}</p></div><button class="btn primary" data-player-join="${t.id}">Demander l’inscription</button></div>`).join(''); $('#myMatches').innerHTML = (data.my_matches || []).length ? data.my_matches.map(m => matchCard(m, 'player')).join('') : '<div class="empty">Aucune rencontre pour le moment. Vos matchs apparaîtront après validation de votre inscription et génération des poules.</div>'; $$('[data-player-join]').forEach(b => b.onclick = () => act('player_join', { tournament_id: +b.dataset.playerJoin })); bindMatchActions() }
 function renderAdmin() {
-    const logged = data.admin; $('#adminLoginBox').hidden = logged; $('#adminDashboard').hidden = !logged; $('#adminTab').hidden = !logged; if (!logged) return;
+    const logged = data.admin; $('#adminLoginBox').hidden = logged; $('#adminDashboard').hidden = !logged; $('#adminTab').hidden = !logged; if (!logged) { $('#adminUsersBox').hidden=true; $('#forcePasswordBox').hidden=true; return; }
+    const mustChange=!!data.must_change_password; $('#forcePasswordBox').hidden=!mustChange; $('#adminUsersBox').hidden=mustChange; if(mustChange) return;
     $('#adminTournaments').innerHTML = data.tournaments.length ? data.tournaments.map(t => `<article class="match-card"><div class="entry-row"><div><b>${esc(t.name)}</b><p class="note">${t.players_count} joueur(s) validé(s) · ${t.date || 'Date non définie'}</p>${statusTag(t.status)}</div><div class="actions"><button class="btn secondary" data-state="${t.id}" data-value="registration">Ouvrir inscriptions</button><button class="btn secondary" data-state="${t.id}" data-value="closed">Clôturer</button><button class="btn primary" data-generate="${t.id}">Générer poules</button></div></div></article>`).join('') : '<div class="empty">Créez votre premier tournoi.</div>';
     $('#adminEntries').innerHTML = (data.entries || []).length ? data.entries.map(e => `<article class="match-card entry-row"><div class="entry-person">${e.avatar ? `<img class="avatar" src="${esc(e.avatar)}">` : `<div class="avatar">${esc(e.name.slice(0, 1).toUpperCase())}</div>`}<div><b>${esc(e.name)}</b><small>${esc(e.email)} · ${esc(e.club || 'Sans club')} · ${e.rank} pts · ${esc(e.tournament_name)}</small>${statusTag(e.entry_status)}</div></div><div class="actions">${e.entry_status === 'pending' ? `<button class="btn primary" data-entry="${e.entry_id}" data-value="approved">Approuver</button><button class="btn secondary" data-entry="${e.entry_id}" data-value="rejected">Refuser</button>` : ''}</div></article>`).join('') : '<div class="empty">Aucune demande en attente.</div>';
     $('#adminMatches').innerHTML = (data.all_matches || []).length ? data.all_matches.map(m => matchCard(m, 'admin')).join('') : '<div class="empty">Aucune rencontre générée.</div>';
@@ -167,11 +254,15 @@ async function act(action, obj) {
 function renderAll() { renderTournaments(); renderPlayer(); renderAdmin(); renderShowcase() }
 $('#loginForm').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); try { demo = false; $('#demoBanner').hidden = true; await post('player_login', Object.fromEntries(f)); await refresh(); toast('Connexion réussie.') } catch (err) { toast(err.message) } };
 $('#playerLogout').onclick = async () => { try { demo = false; $('#demoBanner').hidden = true; await post('player_logout', {}); await refresh() } catch (e) { toast(e.message) } };
+$('#playerAvatarForm').onsubmit = async e => { e.preventDefault(); const file=new FormData(e.target).get('avatar'); try { const user=await currentUser(); if(!user) throw new Error('Connectez-vous pour ajouter une photo.'); if(!file||!file.size) throw new Error('Choisissez une image.'); if(file.size>2*1024*1024) throw new Error('Image limitée à 2 Mo.'); if(!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Avatar accepté : JPG, PNG ou WEBP.'); const path=`${user.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`; const up=await supabase.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type}); if(up.error) fail(up.error); const url=supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl; const upd=await supabase.from('profiles').update({avatar_url:url}).eq('id',user.id); if(upd.error) fail(upd.error); toast('Photo mise à jour.'); e.target.reset(); await refresh(); } catch(err){toast(err.message)} };
 $('#signupForm').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); if (!f.get('club')) f.set('rank', '500'); try { demo = false; $('#demoBanner').hidden = true; const r = await api('player_register', { method: 'POST', body: f }); toast(r.message); e.target.reset(); await refresh(); tab('player') } catch (err) { toast(err.message) } };
-$('#adminLoginForm').onsubmit = async e => { e.preventDefault(); try { demo = false; $('#demoBanner').hidden = true; await post('admin_login', { password: new FormData(e.target).get('password') }); await refresh(); tab('admin'); toast('Accès administrateur autorisé.') } catch (err) { toast(err.message) } };
+$('#adminLoginForm').onsubmit = async e => { e.preventDefault(); try { demo = false; $('#demoBanner').hidden = true; await post('admin_login', Object.fromEntries(new FormData(e.target))); await refresh(); tab('admin'); toast('Accès administrateur autorisé.') } catch (err) { toast(err.message) } };
 $('#adminLogout').onclick = async () => { try { await post('admin_logout', {}); await refresh(); tab('home') } catch (e) { toast(e.message) } };
 $('#createTournament').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.group_size = +f.group_size; await act('admin_create_tournament', f); e.target.reset() };
 $('#changePassword').onsubmit = async e => { e.preventDefault(); try { await post('admin_change_password', Object.fromEntries(new FormData(e.target))); toast('Mot de passe modifié.'); e.target.reset() } catch (err) { toast(err.message) } };
+$('#forcePasswordForm').onsubmit = async e => { e.preventDefault(); try { await post('admin_change_password',{new:new FormData(e.target).get('password')}); toast('Mot de passe personnel enregistré.'); e.target.reset(); await refresh(); } catch(err){toast(err.message)} };
+$('#createAdminForm').onsubmit = async e => { e.preventDefault(); const f=Object.fromEntries(new FormData(e.target)); try { const r=await post('create_admin',f); $('#adminCreateResult').textContent=`Compte créé : ${r.email}. Mot de passe temporaire : ${r.temporary_password}. À transmettre de façon sécurisée.`; e.target.reset(); } catch(err){$('#adminCreateResult').textContent=err.message;} };
+$('#toggler')?.addEventListener('click',()=>{const x=$('#fakePassword');x.type=x.type==='password'?'text':'password';});
 function loadDemo() {
     const csrf = data.csrf; demo = true; data = {
         csrf, admin: false, me: { id: 2, name: 'Camille Martin', email: 'camille@example.test' }, tournaments: [{ id: 1, name: 'Open de démonstration — Tennis de table', date: '2026-12-20', group_size: 4, status: 'registration', players_count: 8 }], my_entries: [{ tournament_id: 1, entry_status: 'approved', tournament_name: 'Open de démonstration — Tennis de table' }], my_matches: [
@@ -182,5 +273,6 @@ function loadDemo() {
     }; $('#demoBanner').hidden = false; $('#demoBtn').textContent = 'Démo chargée'; renderAll(); tab('home'); showTab('groups'); toast('Démo chargée avec des données fictives.')
 }
 $('#demoBtn').onclick = () => { loadDemo(); }; $('#showcaseReload').onclick = () => { sampleGroups.forEach(g => g.matches.forEach(m => { if (m.id === 'd1') { m.status = 'review'; m.score = '3 – 1'; m.detail = 'Score transmis par Alex · en attente de Camille' } else if (m.id === 'd6') { m.status = 'disputed'; m.score = '2 – 3'; m.detail = 'Écart signalé · arbitrage organisateur requis' } else if (m.id === 'd2' || m.id === 'd5' || m.id === 'd8' || m.id === 'd10' || m.id === 'd12') { m.status = 'todo'; m.score = '—'; m.detail = '' } })); renderShowcase(); showTab('groups') }; $('#exitDemo').onclick = async () => { demo = false; $('#demoBanner').hidden = true; $('#demoBtn').textContent = 'Voir la démo'; await refresh(); tab('home') };
-loadDemo();
+renderAll();
 refresh();
+supabase.auth.onAuthStateChange((_event,_session)=>{ if(!demo) setTimeout(()=>refresh(),0); });
