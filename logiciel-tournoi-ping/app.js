@@ -263,6 +263,39 @@ async function act(action, obj) {
     }
     try { await post(action, obj); toast('Action enregistrée.'); await refresh() } catch (e) { toast(e.message) }
 }
+
+function enhancePasswordFields() {
+    $$('input[type="password"]').forEach(input => {
+        let wrapper = input.closest('.password-field');
+        if (!wrapper) {
+            wrapper = document.createElement('div');
+            wrapper.className = 'password-field';
+            input.parentNode.insertBefore(wrapper, input);
+            wrapper.appendChild(input);
+        }
+        if (!wrapper.querySelector('.password-toggle')) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'password-toggle';
+            button.setAttribute('aria-label', 'Afficher le mot de passe');
+            button.innerHTML = '<i class="far fa-eye" aria-hidden="true"></i>';
+            wrapper.appendChild(button);
+        }
+    });
+}
+document.addEventListener('click', event => {
+    const button = event.target.closest('.password-toggle');
+    if (!button) return;
+    const wrapper = button.closest('.password-field');
+    const input = wrapper?.querySelector('input');
+    if (!input) return;
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    button.setAttribute('aria-label', visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+    const icon = button.querySelector('i');
+    if (icon) icon.className = visible ? 'far fa-eye-slash' : 'far fa-eye';
+});
+
 function renderAll() { renderTournaments(); renderPlayer(); renderAdmin(); renderShowcase() }
 $('#loginForm').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); try { demo = false; $('#demoBanner').hidden = true; await post('player_login', Object.fromEntries(f)); await refresh(); toast('Connexion réussie.') } catch (err) { toast(err.message) } };
 $('#playerLogout').onclick = async () => { try { demo = false; $('#demoBanner').hidden = true; await post('player_logout', {}); await refresh() } catch (e) { toast(e.message) } };
@@ -274,7 +307,7 @@ $('#createTournament').onsubmit = async e => { e.preventDefault(); const f = Obj
 $('#changePassword').onsubmit = async e => { e.preventDefault(); try { await post('admin_change_password', Object.fromEntries(new FormData(e.target))); toast('Mot de passe modifié.'); e.target.reset() } catch (err) { toast(err.message) } };
 $('#forcePasswordForm').onsubmit = async e => { e.preventDefault(); try { await post('admin_change_password',{new:new FormData(e.target).get('password')}); toast('Mot de passe personnel enregistré.'); e.target.reset(); await refresh(); } catch(err){toast(err.message)} };
 $('#createAdminForm').onsubmit = async e => { e.preventDefault(); const f=Object.fromEntries(new FormData(e.target)); try { const r=await post('create_admin',f); $('#adminCreateResult').textContent=`Compte créé : ${r.email}. Mot de passe temporaire : ${r.temporary_password}. À transmettre de façon sécurisée.`; e.target.reset(); } catch(err){$('#adminCreateResult').textContent=err.message;} };
-$('#toggler')?.addEventListener('click',()=>{const x=$('#fakePassword');x.type=x.type==='password'?'text':'password';});
+
 function loadDemo() {
     const csrf = data.csrf; demo = true; data = {
         csrf, admin: false, me: { id: 2, name: 'Camille Martin', email: 'camille@example.test' }, tournaments: [{ id: 1, name: 'Open de démonstration — Tennis de table', date: '2026-12-20', group_size: 4, status: 'registration', players_count: 8 }], my_entries: [{ tournament_id: 1, entry_status: 'approved', tournament_name: 'Open de démonstration — Tennis de table' }], my_matches: [
@@ -285,6 +318,7 @@ function loadDemo() {
     }; $('#demoBanner').hidden = false; $('#demoBtn').textContent = 'Démo chargée'; renderAll(); tab('home'); showTab('groups'); toast('Démo chargée avec des données fictives.')
 }
 $('#demoBtn').onclick = () => { loadDemo(); }; $('#showcaseReload').onclick = () => { sampleGroups.forEach(g => g.matches.forEach(m => { if (m.id === 'd1') { m.status = 'review'; m.score = '3 – 1'; m.detail = 'Score transmis par Alex · en attente de Camille' } else if (m.id === 'd6') { m.status = 'disputed'; m.score = '2 – 3'; m.detail = 'Écart signalé · arbitrage organisateur requis' } else if (m.id === 'd2' || m.id === 'd5' || m.id === 'd8' || m.id === 'd10' || m.id === 'd12') { m.status = 'todo'; m.score = '—'; m.detail = '' } })); renderShowcase(); showTab('groups') }; $('#exitDemo').onclick = async () => { demo = false; $('#demoBanner').hidden = true; $('#demoBtn').textContent = 'Voir la démo'; await refresh(); tab('home') };
+enhancePasswordFields();
 renderAll();
 refresh();
 supabase.auth.onAuthStateChange((_event,_session)=>{ if(!demo) setTimeout(()=>refresh(),0); });
