@@ -179,11 +179,19 @@
                 </div>
             </div>
             <div id="adminDashboard" hidden>
+                <div class="admin-welcome" role="status" aria-live="polite">
+                    <div>
+                        <div class="eyebrow">SESSION ADMINISTRATEUR ACTIVE</div>
+                        <h2 id="adminWelcomeTitle">Bienvenue</h2>
+                        <p id="adminWelcomeDetail" class="muted">Vous êtes connecté à la console d’administration.</p>
+                    </div>
+                    <button class="btn ghost" id="adminLogout"><i class="fas fa-right-from-bracket" aria-hidden="true"></i> Déconnexion</button>
+                </div>
                 <div class="section-title">
                     <div>
                         <div class="eyebrow">CONSOLE ORGANISATEUR</div>
                         <h2>Administration</h2>
-                    </div><button class="btn ghost" id="adminLogout">Déconnexion</button>
+                    </div>
                 </div>
 
                 <div class="admin-box" id="adminUsersBox" hidden style="margin:18px 0">
