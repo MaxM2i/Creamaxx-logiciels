@@ -932,7 +932,31 @@ footer {
 }
 
 .standings-table th {
-    text-align: left;
+    text-align: le
+
+/* Accueil de session administrateur */
+.admin-welcome {
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+    padding:22px 24px; margin:0 0 22px; border:1px solid var(--line, #dce5e9);
+    border-radius:16px; background:linear-gradient(135deg, #f1f8f8, #ffffff);
+}
+.admin-welcome h2 { margin:5px 0 4px; }
+.admin-welcome p { margin:0; }
+.admin-welcome .btn { flex:0 0 auto; }
+@media (max-width:640px) { .admin-welcome { align-items:flex-start; flex-direction:column; } }
+
+
+/* Accueil de session administrateur */
+.admin-welcome {
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+    padding:22px 24px; margin:0 0 22px; border:1px solid var(--line, #dce5e9);
+    border-radius:16px; background:linear-gradient(135deg, #f1f8f8, #ffffff);
+}
+.admin-welcome h2 { margin:5px 0 4px; }
+.admin-welcome p { margin:0; }
+.admin-welcome .btn { flex:0 0 auto; }
+@media (max-width:640px) { .admin-welcome { align-items:flex-start; flex-direction:column; } }
+ft;
     font: 9px var(--mono);
     letter-spacing: .7px;
     color: #8491a0;
@@ -956,41 +980,4 @@ footer {
     border-top: 1px solid var(--line)
 }
 
-@media(max-width:720px) {
-    .showcase-help {
-        grid-template-columns: 1fr;
-        gap: 5px
-    }
-
-    .showcase-grid,
-    .showcase-group .matches-list,
-    .finals-board {
-        grid-template-columns: 1fr
-    }
-
-    .showcase-group .panel-head {
-        align-items: flex-start;
-        flex-direction: column
-    }
-
-    .showcase-footer {
-        align-items: flex-start;
-        flex-direction: column
-    }
-
-    .showcase-tabs .tab {
-        padding: 12px 9px;
-        font-size: 9px
-    }
-}
-
-/* Accueil de session administrateur */
-.admin-welcome {
-    display:flex; align-items:center; justify-content:space-between; gap:20px;
-    padding:22px 24px; margin:0 0 22px; border:1px solid var(--line, #dce5e9);
-    border-radius:16px; background:linear-gradient(135deg, #f1f8f8, #ffffff);
-}
-.admin-welcome h2 { margin:5px 0 4px; }
-.admin-welcome p { margin:0; }
-.admin-welcome .btn { flex:0 0 auto; }
-@media (max-width:640px) { .admin-welcome { align-items:flex-start; flex-direction:column; } }
+@med
