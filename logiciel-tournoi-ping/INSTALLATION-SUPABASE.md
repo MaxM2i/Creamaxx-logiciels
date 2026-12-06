@@ -83,3 +83,18 @@ Le site ne doit plus utiliser `api.php`. Tu peux le laisser dans le dépôt pend
 - Ne jamais publier `service_role` ou un secret Supabase dans le code client.
 - Les rôles sont lus depuis `profiles` et protégés par RLS ; l'interface seule ne décide jamais des droits.
 - Les opérations de score passent par des fonctions SQL qui vérifient l'utilisateur connecté et les participants au match.
+
+
+## Mise à jour : administrateurs, tournois et arbitrage
+
+Exécuter une fois `supabase/migration-admin-tournaments.sql` dans Supabase > SQL Editor.
+Cette migration ajoute `tournaments.created_by`. Les nouveaux tournois enregistrent
+automatiquement l'identifiant de leur créateur. Chaque administrateur voit ses propres
+tournois dans sa console ; la liste des comptes administrateurs est commune aux admins
+et super-admins. Les tournois antérieurs à cette migration ont un créateur inconnu et
+ne seront donc pas listés dans la section « Mes tournois ».
+
+La démonstration permet désormais l'arbitrage : après contestation, l'organisateur peut
+valider le score signalé ou saisir un score corrigé. Lorsque toutes les rencontres de
+démonstration sont confirmées, l'intitulé de l'étape 02 devient automatiquement
+« 02 · Poules & scores ».

@@ -1050,3 +1050,17 @@ body .password-field .password-toggle:focus-visible {
     outline: 2px solid var(--teal, #18b7a5);
     outline-offset: 2px;
 }
+
+
+/* Répertoires de l'espace administrateur */
+.admin-list { display: grid; gap: 8px; }
+.admin-list-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.72); }
+.admin-list-row > div { min-width: 0; display: grid; gap: 3px; }
+.admin-list-row small { color: var(--muted, #64748b); overflow-wrap: anywhere; }
+.admin-list-row .tag.good { background: rgba(20,184,166,.12); color: #087f72; }
+
+/* Contrôles d'arbitrage dans la démonstration */
+.demo-arbitration { margin-top: 12px; }
+@media (max-width: 640px) {
+  .admin-list-row { align-items: flex-start; }
+}
