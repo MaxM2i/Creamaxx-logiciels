@@ -42,6 +42,12 @@ supabase link --project-ref ypzhlreiytyblbiwndoo
 supabase functions deploy create-admin
 ```
 
+La fonction limite les appels navigateur à `https://maxm2i.github.io`. Si le site est publié sous un autre domaine, adapte `Access-Control-Allow-Origin` dans `supabase/functions/create-admin/index.ts`, puis redéploie la fonction.
+
+```bash
+supabase functions deploy create-admin
+```
+
 La fonction utilise les secrets fournis par Supabase (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). La clé `service_role` ne doit jamais être ajoutée au site ni au dépôt GitHub.
 
 Chaque compte admin est créé avec le mot de passe provisoire `Ping1max` et `must_change_password=true`. À sa première connexion, l'interface impose un nouveau mot de passe d'au moins 10 caractères.

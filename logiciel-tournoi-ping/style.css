@@ -983,3 +983,14 @@ footer {
         font-size: 9px
     }
 }
+
+/* Accueil de session administrateur */
+.admin-welcome {
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+    padding:22px 24px; margin:0 0 22px; border:1px solid var(--line, #dce5e9);
+    border-radius:16px; background:linear-gradient(135deg, #f1f8f8, #ffffff);
+}
+.admin-welcome h2 { margin:5px 0 4px; }
+.admin-welcome p { margin:0; }
+.admin-welcome .btn { flex:0 0 auto; }
+@media (max-width:640px) { .admin-welcome { align-items:flex-start; flex-direction:column; } }
