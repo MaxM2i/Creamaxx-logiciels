@@ -225,18 +225,30 @@ function renderShowcase() {
         return `<section class="showcase-group">${heading}<div class="matches-list">${g.matches.map(m => real ? matchCard(m, 'player') : demoMatchCard(m)).join('')}</div></section>`;
     }).join('') : '<div class="empty">Aucune rencontre à valider pour le moment.</div>';
 
-    // Étape 03 : vue synthétique des poules et des scores, sans commandes de validation.
+    // Étape 03 : panneaux de poules au format feuille de tournoi (classement + rencontres).
     $('#showcase-groups').innerHTML = groups.length ? groups.map(g => {
-        const confirmedCount = g.matches.filter(m => m.status === 'confirmed').length;
-        const players = g.players || [];
-        const rows = g.matches.map((m, index) => {
-            const a = m.a || m.player_a_name || 'Joueur 1';
-            const b = m.b || m.player_b_name || 'Joueur 2';
+        const confirmed = g.matches.filter(m => m.status === 'confirmed');
+        const playerNames = [...new Set([...(g.players || []), ...g.matches.flatMap(m => [m.a || m.player_a_name, m.b || m.player_b_name])].filter(Boolean))];
+        const stats = new Map(playerNames.map(name => [name, { name, played: 0, wins: 0, points: 0 }]));
+        confirmed.forEach(m => {
+            const a = m.a || m.player_a_name, b = m.b || m.player_b_name;
+            const score = m.score && m.score !== '—' ? m.score.split('–').map(x => Number(x.trim())) : [Number(m.sets_a), Number(m.sets_b)];
+            if (!a || !b || score.length !== 2 || score.some(n => !Number.isFinite(n))) return;
+            const sa = stats.get(a), sb = stats.get(b);
+            if (!sa || !sb) return;
+            sa.played++; sb.played++;
+            if (score[0] > score[1]) { sa.wins++; sa.points += 2; sb.points += 1; }
+            else if (score[1] > score[0]) { sb.wins++; sb.points += 2; sa.points += 1; }
+        });
+        const ranked = [...stats.values()].sort((a,b) => b.points-a.points || b.wins-a.wins || a.name.localeCompare(b.name));
+        const rankingRows = ranked.map((p,i) => `<tr><td>${i+1}</td><td>${esc(p.name)}</td><td>${p.played}</td><td>${p.wins}</td><td><b>${p.points}</b></td></tr>`).join('');
+        const matchRows = g.matches.map((m,i) => {
+            const a = m.a || m.player_a_name || 'Joueur 1', b = m.b || m.player_b_name || 'Joueur 2';
             const score = m.score && m.score !== '—' ? m.score : (m.sets_a != null && m.sets_b != null ? `${m.sets_a} – ${m.sets_b}` : '—');
             const state = m.status || 'todo';
-            return `<tr><td>${index + 1}</td><td>${esc(a)}</td><td class="pool-score"><b>${esc(score)}</b></td><td>${esc(b)}</td><td><span class="match-status ${esc(state)}">${esc(statusLabel(state))}</span></td></tr>`;
+            return `<div class="pool-fixture-row"><span class="pool-fixture-number">${i+1}</span><span class="pool-fixture-player">${esc(a)}</span><b class="pool-fixture-score">${esc(score)}</b><span class="pool-fixture-player">${esc(b)}</span><span class="match-status ${esc(state)}">${esc(statusLabel(state))}</span></div>`;
         }).join('');
-        return `<section class="showcase-group pool-score-group"><div class="panel-head"><div><div class="eyebrow">PHASE DE QUALIFICATION</div><h3>${esc(g.name)}</h3><p>${players.length ? players.length + ' joueurs · ' : ''}${confirmedCount}/${g.matches.length} résultat(s) confirmé(s)</p></div></div>${players.length ? `<div class="player-chips pool-player-list">${players.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : ''}<div class="table-wrap"><table class="standings-table pool-results-table"><thead><tr><th>#</th><th>Joueur 1</th><th>Score</th><th>Joueur 2</th><th>État</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+        return `<section class="pool-panel"><header class="pool-panel-head"><h3>${esc(g.name)}</h3><span>${playerNames.length} joueurs <i>·</i> ${confirmed.length}/${g.matches.length} matchs validés</span></header><div class="pool-panel-body"><div class="pool-ranking"><div class="pool-section-label">CLASSEMENT DE LA POULE</div><div class="table-wrap"><table class="standings-table pool-ranking-table"><thead><tr><th>Joueur</th><th>MJ</th><th>V</th><th>PTS</th></tr></thead><tbody>${rankingRows}</tbody></table></div></div><div class="pool-fixtures"><div class="pool-section-label">RENCONTRES ET SCORES</div>${matchRows}</div></div></section>`;
     }).join('') : '<div class="empty">Les tableaux de poules apparaîtront lorsque les rencontres seront générées par l’organisateur.</div>';
     const rankedA = getDemoQualifiedPlayers('Poule A');
     const rankedB = getDemoQualifiedPlayers('Poule B');
@@ -297,7 +309,7 @@ function renderShowcase() {
     const standingRows = real ? computeStandings(matches) : computeStandings(demoStandingMatches);
     if (!real && (!allDemoResultsSettled || demoFinalMatches.some(m => m.status !== 'confirmed') || demoChampionshipFinal.status !== 'confirmed')) {
         $('#showcase-standings').innerHTML = '<div class="empty">Le classement final sera accessible après validation des poules, des deux demi-finales et du score de la finale.</div>';
-    } else $('#showcase-standings').innerHTML = standingRows.length ? `<div class="table-wrap"><table class="standings-table"><thead><tr><th>Poule</th><th>Joueur</th><th>Joués</th><th>Victoires</th><th>Diff. manches</th></tr></thead><tbody>${standingRows.map((r, i) => `<tr><td>${esc(r.group)}</td><td><b>${esc(r.name)}</b></td><td>${r.played}</td><td>${r.wins}</td><td>${esc(r.sets)}</td></tr>`).join('')}</tbody></table></div><p class="note">Les résultats contestés et les scores non confirmés sont exclus du classement officiel.</p>` : '<div class="empty">Le classement sera disponible après la validation des premières rencontres.</div>';
+    } else $('#showcase-standings').innerHTML = standingRows.length ? `<div class="standings-panels">${[...new Set(standingRows.map(r => r.group))].map(group => `<section class="standings-panel"><header class="pool-panel-head"><h3>${esc(group)} · Classement</h3></header><div class="table-wrap"><table class="standings-table pool-ranking-table"><thead><tr><th>#</th><th>Joueur</th><th>MJ</th><th>V</th><th>Diff. manches</th></tr></thead><tbody>${standingRows.filter(r => r.group === group).map((r,i) => `<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${r.played}</td><td>${r.wins}</td><td>${esc(r.sets)}</td></tr>`).join('')}</tbody></table></div></section>`).join('')}</div><p class="note">Les résultats contestés et les scores non confirmés sont exclus du classement officiel.</p>` : '<div class="empty">Le classement sera disponible après la validation des premières rencontres.</div>';
     document.querySelectorAll('[data-demo-score]').forEach(f => f.onsubmit = e => { e.preventDefault(); const m = sampleGroups.flatMap(g => g.matches).find(x => x.id === f.dataset.demoScore); if (!m) return; const a = +f.a.value, b = +f.b.value; if (a === b || Math.max(a, b) !== 3 || Math.min(a, b) > 2) { toast('Score invalide : le gagnant doit avoir 3 manches.'); return } m.score = `${a} – ${b}`; m.status = 'review'; m.detail = 'Score transmis · en attente de validation de l’adversaire'; showTab('validation'); renderShowcase(); toast('Score transmis dans la démo.'); });
     document.querySelectorAll('[data-demo-decision]').forEach(b => b.onclick = () => { const m = sampleGroups.flatMap(g => g.matches).find(x => x.id === b.dataset.id); if (!m) return; if (b.dataset.demoDecision === 'contest') { const reason = prompt('Motif de contestation :'); if (!reason || !reason.trim()) return; m.status = 'disputed'; m.detail = 'Contestation : ' + reason.trim() } else { m.status = 'confirmed'; m.detail = 'Résultat confirmé par l’adversaire direct' } showTab('validation'); renderShowcase(); toast(b.dataset.demoDecision === 'confirm' ? 'Résultat confirmé dans la démo.' : 'Résultat contesté dans la démo.'); });
     document.querySelectorAll('[data-demo-arbitrate]').forEach(b => b.onclick = () => {

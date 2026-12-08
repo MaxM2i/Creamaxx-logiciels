@@ -1168,3 +1168,63 @@ body .password-field .password-toggle:focus-visible {
     #showcase-groups .pool-score-group { padding: 16px 13px 14px 17px; }
     #showcase-groups .pool-score-group .panel-head h3 { font-size: 19px; }
 }
+
+
+/* Design harmonisé des panneaux de tournoi : poules, tableau final et classements. */
+#showcase-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+#showcase-groups .pool-panel, .standings-panel {
+  min-width:0; overflow:hidden; border:1px solid #dfe5e9; border-radius:7px;
+  background:#fff; box-shadow:0 1px 2px rgba(20,35,48,.04);
+}
+.pool-panel-head {
+  min-height:47px; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:0 16px; background:#192d40; color:#fff;
+}
+.pool-panel-head h3 { margin:0; color:#fff; font-size:14px; font-weight:700; }
+.pool-panel-head span { color:#b8c5d0; font:10px var(--mono); white-space:nowrap; }
+.pool-panel-head i { font-style:normal; padding:0 4px; color:#6f899b; }
+.pool-panel-body { padding:0 14px 12px; }
+.pool-section-label { padding:11px 0 7px; color:#87939d; font-size:9px; letter-spacing:.65px; text-transform:uppercase; }
+#showcase-groups .table-wrap, .standings-panel .table-wrap { overflow-x:auto; border:0; border-radius:0; }
+#showcase-groups .pool-ranking-table, .standings-panel .pool-ranking-table {
+  width:100%; min-width:0; border-collapse:collapse; font-size:11px;
+}
+#showcase-groups .pool-ranking-table th, .standings-panel .pool-ranking-table th {
+  padding:8px 9px; background:#f7f9fa; color:#89949d; font-size:8px; font-weight:600;
+  letter-spacing:.45px; text-transform:uppercase; white-space:nowrap;
+}
+#showcase-groups .pool-ranking-table td, .standings-panel .pool-ranking-table td {
+  padding:9px; border-bottom:1px solid #edf0f2; color:#40505d; text-align:left;
+}
+#showcase-groups .pool-ranking-table th:not(:nth-child(2)),
+#showcase-groups .pool-ranking-table td:not(:nth-child(2)),
+.standings-panel .pool-ranking-table th:not(:nth-child(2)),
+.standings-panel .pool-ranking-table td:not(:nth-child(2)) { text-align:center; }
+#showcase-groups .pool-ranking-table tbody tr:last-child td,
+.standings-panel .pool-ranking-table tbody tr:last-child td { border-bottom:0; }
+#showcase-groups .pool-ranking-table td:last-child { font-weight:800; color:#172d40; }
+.pool-fixtures { margin-top:5px; }
+.pool-fixture-row {
+  min-height:43px; display:grid; grid-template-columns:18px minmax(0,1fr) 52px minmax(0,1fr) auto;
+  align-items:center; gap:7px; border-top:1px solid #edf0f2; color:#40505d; font-size:10px;
+}
+.pool-fixture-number { color:#9aa5ae; font:9px var(--mono); }
+.pool-fixture-player { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pool-fixture-player:nth-of-type(4) { text-align:right; }
+.pool-fixture-score { padding:5px 4px; border:1px solid #e1e6e9; border-radius:3px; text-align:center; color:#172d40; font:700 11px var(--mono); }
+.pool-fixture-row .match-status { font-size:8px; white-space:nowrap; }
+.standings-panels { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; align-items:start; }
+.standings-panel .pool-panel-head { justify-content:flex-start; }
+#showcase-finals .finals-board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; }
+#showcase-finals .final-round { min-width:0; padding:16px; border:1px solid #dfe5e9; border-radius:7px; background:#fff; }
+#showcase-finals .final-round .eyebrow { margin-bottom:12px; color:#192d40; font-weight:750; }
+#showcase-finals .final-match { border:1px solid #edf0f2; border-radius:5px; padding:12px; background:#fff; }
+@media (max-width:850px) {
+  #showcase-groups, .standings-panels { grid-template-columns:1fr; }
+  #showcase-finals .finals-board { grid-template-columns:1fr; }
+}
+@media (max-width:520px) {
+  .pool-panel-head { align-items:flex-start; flex-direction:column; justify-content:center; padding:10px 13px; gap:4px; }
+  .pool-fixture-row { grid-template-columns:14px minmax(0,1fr) 46px minmax(0,1fr); gap:5px; }
+  .pool-fixture-row .match-status { grid-column:2 / -1; margin:0 0 7px; }
+}
