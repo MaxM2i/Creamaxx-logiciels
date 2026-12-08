@@ -1064,3 +1064,16 @@ body .password-field .password-toggle:focus-visible {
 @media (max-width: 640px) {
   .admin-list-row { align-items: flex-start; }
 }
+
+
+/* Étape 02 : affichage final des poules après validation complète */
+#showcaseHelp[hidden] { display: none !important; }
+.completed-group .pool-results-table { min-width: 720px; }
+.completed-group .pool-results-table th,
+.completed-group .pool-results-table td { vertical-align: middle; }
+.completed-group .pool-results-table td:nth-child(3) { text-align: center; white-space: nowrap; }
+.completed-group .pool-results-table td:last-child { white-space: nowrap; }
+.completed-group .match-status.confirmed { display: inline-flex; align-items: center; }
+@media (max-width: 720px) {
+  .completed-group .table-wrap { overflow-x: auto; }
+}
