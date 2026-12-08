@@ -1096,3 +1096,75 @@ body .password-field .password-toggle:focus-visible {
 #showcase-final-validation .matches-list { display: grid; gap: 14px; }
 .showcase-tabs { display:flex; flex-wrap:wrap; gap:8px; }
 @media (max-width: 720px) { .showcase-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Refonte visuelle des poules : cartes de groupe et feuille de résultats lisible. */
+#showcase-groups { display: grid; gap: 20px; }
+#showcase-groups .pool-score-group {
+    position: relative;
+    margin: 0;
+    padding: 22px;
+    overflow: hidden;
+    border: 1px solid #dfe7ed;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #ffffff 0%, #f7fafc 100%);
+    box-shadow: 0 8px 24px rgba(24, 45, 65, .055);
+}
+#showcase-groups .pool-score-group::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: linear-gradient(180deg, #16a394, #3478a8);
+}
+#showcase-groups .pool-score-group .panel-head {
+    margin: 0 0 16px;
+    align-items: center;
+}
+#showcase-groups .pool-score-group .eyebrow { color: #168b82; font-weight: 800; letter-spacing: 1.2px; }
+#showcase-groups .pool-score-group .panel-head h3 { margin: 5px 0; font-size: 22px; color: #172b3b; }
+#showcase-groups .pool-score-group .panel-head p { margin: 0; color: #728191; font-size: 12px; }
+#showcase-groups .pool-player-list { gap: 8px; margin: 0 0 17px; }
+#showcase-groups .pool-player-list span {
+    padding: 7px 12px;
+    border: 1px solid #dce8ee;
+    border-radius: 8px;
+    background: #eef5f7;
+    color: #385467;
+    font-size: 11px;
+    font-weight: 650;
+}
+#showcase-groups .table-wrap {
+    overflow-x: auto;
+    border: 1px solid #e3eaf0;
+    border-radius: 10px;
+    background: white;
+}
+#showcase-groups .pool-results-table { min-width: 650px; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+#showcase-groups .pool-results-table th {
+    padding: 12px 14px;
+    background: #f0f5f8;
+    color: #718292;
+    font-size: 9px;
+    letter-spacing: .9px;
+    text-transform: uppercase;
+}
+#showcase-groups .pool-results-table td { padding: 13px 14px; border-bottom: 1px solid #edf1f4; color: #34495a; }
+#showcase-groups .pool-results-table tbody tr:last-child td { border-bottom: 0; }
+#showcase-groups .pool-results-table tbody tr:hover { background: #f8fbfc; }
+#showcase-groups .pool-results-table td:first-child { width: 42px; color: #9aa8b4; font: 11px var(--mono); }
+#showcase-groups .pool-results-table td:nth-child(2),
+#showcase-groups .pool-results-table td:nth-child(4) { font-weight: 650; }
+#showcase-groups .pool-results-table .pool-score b {
+    display: inline-block;
+    min-width: 58px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: #edf7f5;
+    color: #087f72;
+    font: 700 12px var(--mono);
+}
+#showcase-groups .pool-results-table .match-status { white-space: nowrap; }
+@media (max-width: 720px) {
+    #showcase-groups .pool-score-group { padding: 16px 13px 14px 17px; }
+    #showcase-groups .pool-score-group .panel-head h3 { font-size: 19px; }
+}

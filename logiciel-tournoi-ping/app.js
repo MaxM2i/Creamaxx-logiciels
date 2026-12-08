@@ -181,7 +181,7 @@ function renderShowcase() {
     const date = real ? (data.latest_tournament.date || 'Date à définir') : '20 décembre 2026';
     $('#showcaseEyebrow').textContent = real ? 'VOTRE DERNIER TOURNOI' : 'APERÇU DU LOGICIEL';
     $('#showcaseTitle').textContent = real ? title : 'Découvrez un tournoi en conditions réelles';
-    $('#showcaseSubtitle').textContent = real ? `Votre dernière compétition validée · ${date} · ${data.latest_tournament.players_count || '—'} joueurs` : 'Explorez les cinq étapes du tournoi et testez la saisie, la validation et l’arbitrage des scores dans la démonstration.';
+    $('#showcaseSubtitle').textContent = real ? `Votre dernière compétition validée · ${date} · ${data.latest_tournament.players_count || '—'} joueurs` : 'Explorez les six étapes du tournoi : des poules jusqu’à la validation de la finale et au classement.';
     $('#showcaseStatus').textContent = real ? 'Tournoi joueur' : 'Démonstration interactive';
     $('#showcaseHelp').innerHTML = real ? '<b>Vos résultats, simplement.</b><span>Dans vos rencontres, transmettez le score des deux joueurs après le match. Votre adversaire direct pourra le confirmer ou le contester. Un résultat contesté est transmis à l’organisateur et reste exclu du classement officiel tant qu’il n’est pas arbitré.</span>' : '<b>Comment remplir ou valider un résultat ?</b><span>Le joueur qui saisit le résultat renseigne les manches gagnées par chacun, puis transmet le score. L’adversaire direct voit alors les boutons « Confirmer » et « Contester ». En cas de contestation, un motif est demandé et l’organisateur intervient. Les scores confirmés alimentent le classement.</span>';
     const matches = real ? (data.latest_matches || []) : sampleGroups.flatMap(g => g.matches.map(m => ({ ...m, group_name: g.name })));
@@ -205,13 +205,13 @@ function renderShowcase() {
             showcaseHelp.innerHTML = '<b>Poules faites</b><span>Les tableaux de poules sont prêts à partir des scores validés. Passez à la validation des rencontres du tableau final.</span><button class="btn primary" type="button" data-help-go="final-validation">Voir le tableau final</button>';
         } else if (showcaseStep === 'finals' && demoFinalMatches.every(m => m.status === 'confirmed') && demoChampionshipFinal.status !== 'confirmed') {
             showcaseHelp.hidden = false;
-            showcaseHelp.innerHTML = '<b>Dernière validation</b><span>La finale est affichée. Validez simplement son score pour débloquer le classement.</span>';
+            showcaseHelp.innerHTML = '<b>Dernière rencontre : la finale</b><span>Vérifiez le score proposé. Confirmez-le s’il est exact, ou contestez-le pour demander un arbitrage à l’organisateur. Une fois le résultat confirmé, le bouton d’accès au classement final apparaîtra dans le tableau.</span>';
         } else if (showcaseStep === 'finals' && demoChampionshipFinal.status === 'confirmed') {
             showcaseHelp.hidden = false;
-            showcaseHelp.innerHTML = '<b>Finale validée</b><span>Tous les résultats sont validés. Vous pouvez maintenant consulter le classement.</span><button class="btn primary" type="button" data-help-go="standings">Accéder au classement</button>';
+            showcaseHelp.innerHTML = '<b>Finale confirmée</b><span>Le score de la dernière rencontre est validé. Vous pouvez maintenant ouvrir le classement final depuis le tableau final.</span>'; 
         } else if (showcaseStep === 'final-validation' && demoFinalMatches.every(m => m.status === 'confirmed')) {
             showcaseHelp.hidden = false;
-            showcaseHelp.innerHTML = '<b>Validations effectuées</b><span>Les deux rencontres du tableau final sont validées ou arbitrées. Le tableau final et le classement sont maintenant accessibles.</span><button class="btn primary" type="button" data-help-go="finals">Afficher le tableau final</button><button class="btn secondary" type="button" data-help-go="standings">Accéder au classement</button>';
+            showcaseHelp.innerHTML = '<b>Demi-finales validées</b><span>Les deux demi-finales sont confirmées. Ouvrez le tableau final pour vérifier les finalistes et valider le score de la grande finale.</span><button class="btn primary" type="button" data-help-go="finals">Afficher le tableau final</button>';
         } else {
             showcaseHelp.hidden = false;
             showcaseHelp.innerHTML = '<b>Parcours de validation des résultats</b><span>Confirmez les scores en attente, arbitrez les contestations, puis saisissez et faites valider les rencontres restantes. Une fois toutes les poules validées, vous pourrez consulter les poules puis passer à la validation du tableau final.</span>';
@@ -252,7 +252,7 @@ function renderShowcase() {
         const finalValidationReady = allDemoResultsSettled;
         $('#showcase-final-validation').innerHTML = !finalValidationReady
           ? '<div class="empty">Terminez et validez toutes les rencontres des poules pour débloquer cette étape.</div>'
-          : `<div class="showcase-group"><div class="panel-head"><div><div class="eyebrow">CONTRÔLE AVANT PUBLICATION</div><h3>Validation du tableau final</h3><p>Une rencontre à confirmer et une rencontre à arbitrer sont nécessaires pour accéder au classement.</p></div></div><div class="matches-list">${demoFinalMatches.map(m => `<article class="match-card"><div class="match-head"><small>${esc(m.round)}</small><span class="match-status ${m.status}">${statusLabel(m.status)}</span></div><div class="match-versus"><div class="player-name">${esc(m.a)}</div><div class="vs">VS</div><div class="player-name">${esc(m.b)}</div></div><p class="note">Score proposé : <b>${esc(m.score)}</b> · ${esc(m.detail)}</p>${m.status === 'review' ? `<div class="actions"><button class="btn primary" data-final-decision="confirm" data-id="${m.id}">✓ Valider le score</button><button class="btn secondary" data-final-decision="contest" data-id="${m.id}">Contester</button></div>` : m.status === 'disputed' ? `<div class="actions"><button class="btn primary" data-final-arbitrate="confirm" data-id="${m.id}">Arbitrer : valider</button><button class="btn secondary" data-final-arbitrate="correct" data-id="${m.id}">Corriger le score</button></div>` : '<span class="tag good">Résultat officiel</span>'}</article>`).join('')}</div></div>`;
+          : `<div class="showcase-group"><div class="panel-head"><div><div class="eyebrow">CONTRÔLE AVANT PUBLICATION</div><h3>Validation du tableau final</h3><p>Confirmez les scores des deux demi-finales ou faites arbitrer toute contestation. La finale sera ensuite accessible à l’étape 05.</p></div></div><div class="matches-list">${demoFinalMatches.map(m => `<article class="match-card"><div class="match-head"><small>${esc(m.round)}</small><span class="match-status ${m.status}">${statusLabel(m.status)}</span></div><div class="match-versus"><div class="player-name">${esc(m.a)}</div><div class="vs">VS</div><div class="player-name">${esc(m.b)}</div></div><p class="note">Score proposé : <b>${esc(m.score)}</b> · ${esc(m.detail)}</p>${m.status === 'review' ? `<div class="actions"><button class="btn primary" data-final-decision="confirm" data-id="${m.id}">✓ Confirmer</button><button class="btn secondary" data-final-decision="contest" data-id="${m.id}">Contester</button></div>` : m.status === 'disputed' ? `<div class="actions"><button class="btn primary" data-final-arbitrate="confirm" data-id="${m.id}">Arbitrer : valider</button><button class="btn secondary" data-final-arbitrate="correct" data-id="${m.id}">Corriger le score</button></div>` : '<span class="tag good">Résultat officiel</span>'}</article>`).join('')}</div></div>`;
     }
     document.querySelectorAll('[data-final-decision]').forEach(button => button.onclick = () => {
         const match = demoFinalMatches.find(m => m.id === button.dataset.id);
@@ -266,7 +266,7 @@ function renderShowcase() {
         const match = demoFinalMatches.find(m => m.id === button.dataset.id);
         if (!match || match.status !== 'disputed') return;
         if (button.dataset.finalArbitrate === 'correct') {
-            const raw = prompt('Score arbitré (ex. 3-1 ou 2-3) :', match.score.replace(/\\s/g, '').replace('–','-'));
+            const raw = prompt('Score arbitré (ex. 3-1 ou 2-3) :', match.score.replace(/\s/g, '').replace('–','-'));
             if (!raw) return;
             const parts = raw.split('-').map(Number);
             if (parts.length !== 2 || parts.some(n => !Number.isInteger(n) || n < 0 || n > 3) || Math.max(...parts) !== 3 || Math.min(...parts) > 2) { toast('Score invalide. Exemple : 3-1.'); return; }
@@ -274,43 +274,6 @@ function renderShowcase() {
         }
         match.status = 'confirmed'; match.detail = 'Score arbitré et validé par l’organisateur';
         showTab('final-validation'); renderShowcase(); toast('Arbitrage du tableau final enregistré.');
-    });
-    document.querySelectorAll('[data-championship-decision]').forEach(button => button.onclick = () => {
-        if (!demoFinalMatches.every(m => m.status === 'confirmed')) {
-            toast('Validez d’abord les deux demi-finales.');
-            return;
-        }
-        if (button.dataset.championshipDecision === 'contest') {
-            demoChampionshipFinal.status = 'disputed';
-            demoChampionshipFinal.detail = 'Score contesté · arbitrage organisateur requis';
-            toast('Score de la finale contesté. Un arbitrage est nécessaire.');
-        } else {
-            demoChampionshipFinal.status = 'confirmed';
-            demoChampionshipFinal.detail = 'Score de la finale confirmé';
-            toast('Score de la finale confirmé.');
-        }
-        renderShowcase();
-        showTab('finals');
-    });
-    document.querySelectorAll('[data-championship-arbitrate]').forEach(button => button.onclick = () => {
-        if (demoChampionshipFinal.status !== 'disputed') return;
-        if (button.dataset.championshipArbitrate === 'correct') {
-            const raw = prompt('Score arbitré (ex. 3-1 ou 2-3) :', demoChampionshipFinal.score.replace(/\s/g, '').replace('–','-'));
-            if (!raw) return;
-            const parts = raw.split('-').map(Number);
-            if (parts.length !== 2 || parts.some(n => !Number.isInteger(n) || n < 0 || n > 3) || Math.max(...parts) !== 3 || Math.min(...parts) > 2) { toast('Score invalide. Exemple : 3-1.'); return; }
-            demoChampionshipFinal.score = `${parts[0]} – ${parts[1]}`;
-        }
-        demoChampionshipFinal.status = 'confirmed';
-        demoChampionshipFinal.detail = 'Score arbitré et confirmé par l’organisateur';
-        renderShowcase();
-        showTab('finals');
-        toast('Arbitrage de la finale enregistré.');
-    });
-    document.querySelectorAll('[data-access-final-standings]').forEach(button => button.onclick = () => {
-        if (demoChampionshipFinal.status !== 'confirmed') return;
-        showTab('standings');
-        renderShowcase();
     });
     if (real) bindMatchActions();
     if (real) {
@@ -327,7 +290,7 @@ function renderShowcase() {
           ? '<div class="empty">Le tableau final sera généré après validation de toutes les rencontres des poules.</div>'
           : (!semifinalsReady
             ? '<div class="empty">Validez ou arbitrez les deux demi-finales dans l’étape précédente pour afficher la finale.</div>'
-            : `<div class="finals-board"><section class="final-round"><div class="eyebrow">DEMI-FINALES VALIDÉES</div>${demoFinalMatches.map(m => `<article class="final-match"><div>${esc(m.a)}<b>${m.score.split(' – ')[0]}</b></div><div>${esc(m.b)}<b>${m.score.split(' – ')[1]}</b></div></article>`).join('')}</section><section class="final-round"><div class="eyebrow">FINALE</div><article class="final-match"><div>${esc(demoChampionshipFinal.a)}<b>${demoChampionshipFinal.score.split(' – ')[0]}</b></div><div>${esc(demoChampionshipFinal.b)}<b>${demoChampionshipFinal.score.split(' – ')[1]}</b></div><p class="note">${esc(demoChampionshipFinal.detail)}</p>${demoChampionshipFinal.status === 'confirmed' ? '<span class="tag good">Finale confirmée</span><div class="actions"><button class="btn primary" data-access-final-standings>Accéder au classement final</button></div>' : demoChampionshipFinal.status === 'disputed' ? '<span class="tag pending">Score contesté · arbitrage requis</span><div class="actions"><button class="btn primary" data-championship-arbitrate="confirm">Arbitrer : confirmer le score</button><button class="btn secondary" data-championship-arbitrate="correct">Corriger le score</button></div>' : '<div class="actions"><button class="btn primary" data-championship-decision="confirm">✓ Confirmer</button><button class="btn secondary" data-championship-decision="contest">Contester</button></div>'}</article></section></div><p class="note">Confirmez le score de la finale pour débloquer le bouton d’accès au classement final.</p>`);
+            : `<div class="finals-board"><section class="final-round"><div class="eyebrow">DEMI-FINALES VALIDÉES</div>${demoFinalMatches.map(m => `<article class="final-match"><div>${esc(m.a)}<b>${m.score.split(' – ')[0]}</b></div><div>${esc(m.b)}<b>${m.score.split(' – ')[1]}</b></div></article>`).join('')}</section><section class="final-round"><div class="eyebrow">FINALE</div><article class="final-match"><div>${esc(demoChampionshipFinal.a)}<b>${demoChampionshipFinal.score.split(' – ')[0]}</b></div><div>${esc(demoChampionshipFinal.b)}<b>${demoChampionshipFinal.score.split(' – ')[1]}</b></div><p class="note">${esc(demoChampionshipFinal.detail)}</p>${demoChampionshipFinal.status === 'confirmed' ? '<span class="tag good">Finale confirmée</span><div class="actions"><button class="btn primary" data-access-final-standings>Accéder au classement final</button></div>' : demoChampionshipFinal.status === 'disputed' ? '<span class="tag pending">Score contesté · arbitrage requis</span><div class="actions"><button class="btn primary" data-championship-arbitrate="confirm">Arbitrer : confirmer le score</button><button class="btn secondary" data-championship-arbitrate="correct">Corriger le score</button></div>' : '<div class="actions"><button class="btn primary" data-championship-decision="confirm">✓ Confirmer</button><button class="btn secondary" data-championship-decision="contest">Contester</button></div>'}</article></section></div><p class="note">Après confirmation du score, le bouton d’accès au classement final apparaît ici.</p>`);
 
     }
     const demoStandingMatches = sampleGroups.flatMap(g => g.matches.filter(m => m.status === 'confirmed' && m.score && m.score !== '—').map(m => { const s = m.score.split('–').map(x => +x.trim()); return { group_name: g.name, player_a: m.a, player_b: m.b, player_a_name: m.a, player_b_name: m.b, sets_a: s[0], sets_b: s[1], status: 'confirmed' } }));
@@ -353,6 +316,48 @@ function renderShowcase() {
         toast('Arbitrage enregistré dans la démonstration.');
     });
 }
+// Délégation d'événements : les commandes de l'étape 05 sont créées dynamiquement.
+if (!document.documentElement.dataset.finalActionsBound) {
+    document.documentElement.dataset.finalActionsBound = '1';
+    document.addEventListener('click', event => {
+        const decision = event.target.closest('[data-championship-decision]');
+        const arbitration = event.target.closest('[data-championship-arbitrate]');
+        const access = event.target.closest('[data-access-final-standings]');
+        if (!decision && !arbitration && !access) return;
+        if (access) {
+            if (demoChampionshipFinal.status !== 'confirmed') return;
+            showTab('standings'); renderShowcase();
+            return;
+        }
+        if (!demoFinalMatches.every(m => m.status === 'confirmed')) {
+            toast('Validez d’abord les deux demi-finales.'); return;
+        }
+        if (decision) {
+            if (decision.dataset.championshipDecision === 'contest') {
+                demoChampionshipFinal.status = 'disputed';
+                demoChampionshipFinal.detail = 'Score contesté · arbitrage organisateur requis';
+                toast('Score de la finale contesté. Un arbitrage est nécessaire.');
+            } else {
+                demoChampionshipFinal.status = 'confirmed';
+                demoChampionshipFinal.detail = 'Score de la finale confirmé';
+                toast('Score de la finale confirmé.');
+            }
+        } else if (arbitration && demoChampionshipFinal.status === 'disputed') {
+            if (arbitration.dataset.championshipArbitrate === 'correct') {
+                const raw = prompt('Score arbitré (ex. 3-1 ou 2-3) :', demoChampionshipFinal.score.replace(/\s/g, '').replace('–','-'));
+                if (!raw) return;
+                const parts = raw.split('-').map(Number);
+                if (parts.length !== 2 || parts.some(n => !Number.isInteger(n) || n < 0 || n > 3) || Math.max(...parts) !== 3 || Math.min(...parts) > 2) { toast('Score invalide. Exemple : 3-1.'); return; }
+                demoChampionshipFinal.score = `${parts[0]} – ${parts[1]}`;
+            }
+            demoChampionshipFinal.status = 'confirmed';
+            demoChampionshipFinal.detail = 'Score arbitré et confirmé par l’organisateur';
+            toast('Arbitrage de la finale enregistré.');
+        }
+        renderShowcase(); showTab('finals');
+    });
+}
+
 function computeStandings(matches) {
     const map = {};
     matches.filter(m => m.status === 'confirmed').forEach(m => {
