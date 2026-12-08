@@ -1252,3 +1252,27 @@ body .password-field .password-toggle:focus-visible {
     .player-profile-heading { align-items:flex-start; flex-direction:column; }
     .player-avatar-preview { width:64px; height:64px; flex-basis:64px; }
 }
+
+
+/* Console administrateur : hiérarchie des décisions en cours de tournoi */
+.admin-priority { margin:18px 0 24px; padding:20px; border:1px solid var(--line); border-radius:14px; background:#fff; }
+.admin-priority-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:15px; }
+.admin-priority-heading h3 { margin:4px 0 0; font-size:20px; }
+.admin-priority-caption { color:var(--muted); font-size:12px; }
+.priority-counters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+.priority-counters span { padding:11px 13px; border-radius:9px; background:var(--soft,#f3f6f8); color:var(--muted); font-size:12px; }
+.priority-counters b { display:block; color:var(--ink,#172b3b); font-size:22px; line-height:1.2; margin-bottom:3px; }
+.priority-tasks { display:grid; gap:9px; }
+.priority-task { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:13px 14px; border:1px solid var(--line); border-left:4px solid #aebbc5; border-radius:9px; background:#fff; }
+.priority-task.urgent { border-left-color:#d45a52; background:#fffafa; }
+.priority-task.attention { border-left-color:#d39a36; background:#fffdf7; }
+.priority-task.ready { border-left-color:#159e91; background:#f5fcfa; }
+.priority-task b { display:block; font-size:14px; }
+.priority-task small { display:block; color:var(--muted); font-size:12px; margin-top:4px; }
+#adminMatchesHeading, #adminEntriesHeading, #adminTournamentsHeading { scroll-margin-top:24px; }
+@media (max-width:760px) {
+  .priority-counters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .admin-priority-heading { align-items:flex-start; flex-direction:column; }
+  .priority-task { align-items:flex-start; flex-direction:column; }
+  .priority-task .btn { width:100%; }
+}

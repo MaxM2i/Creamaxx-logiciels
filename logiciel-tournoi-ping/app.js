@@ -86,6 +86,68 @@ async function api(action, opts={}) {
       groups.forEach((g,gi)=>{let arr=[...g];if(arr.length%2)arr.push(null);const n=arr.length;for(let round=0;round<n-1;round++){for(let i=0;i<n/2;i++){if(arr[i]&&arr[n-1-i])rows.push({tournament_id:tid,group_name:'Poule '+String.fromCharCode(65+gi),player_a:arr[i],player_b:arr[n-1-i]});}arr=[arr[0],arr[n-1],...arr.slice(1,n-1)];}});
       const ins=await supabase.from('matches').insert(rows);if(ins.error)fail(ins.error);const st=await supabase.from('tournaments').update({status:'ongoing'}).eq('id',tid);if(st.error)fail(st.error);return {ok:true};
     }
+    case 'admin_generate_final': {
+      const tid=Number(body.id);
+      const {data:poolMatches,error:poolErr}=await supabase.from('matches').select('*').eq('tournament_id',tid).ilike('group_name','Poule%');
+      if(poolErr)fail(poolErr);
+      if(!poolMatches?.length)throw new Error('Aucune rencontre de poule n’a été générée pour ce tournoi.');
+      const notValidated=poolMatches.filter(m=>m.status!=='confirmed');
+      if(notValidated.length)throw new Error(`${notValidated.length} rencontre(s) de poule restent à valider ou arbitrer. Le tableau final est bloqué.`);
+      const {data:existing,error:existingErr}=await supabase.from('matches').select('id').eq('tournament_id',tid).not('group_name','ilike','Poule%').limit(1);
+      if(existingErr)fail(existingErr);
+      if(existing?.length)throw new Error('Le tableau final existe déjà. Aucune génération supplémentaire n’a été effectuée.');
+      const {data:directory,error:dirErr}=await supabase.from('player_directory').select('id,display_name,rank');
+      if(dirErr)fail(dirErr);
+      const players=Object.fromEntries((directory||[]).map(p=>[p.id,p]));
+      const groups=[...new Set(poolMatches.map(m=>m.group_name))].sort((a,b)=>a.localeCompare(b,'fr'));
+      if(groups.length<2 || (groups.length & (groups.length-1))!==0) throw new Error(`Le nombre de poules doit être une puissance de 2 (2, 4 ou 8) pour former un tableau sans exemption. Nombre détecté : ${groups.length}.`);
+      const standings=groups.map(group=>{
+        const stats={};
+        poolMatches.filter(m=>m.group_name===group).forEach(m=>{
+          for(const id of [m.player_a,m.player_b]) if(!stats[id]) stats[id]={id,wins:0,setsFor:0,setsAgainst:0,rank:players[id]?.rank||500};
+          const a=stats[m.player_a],b=stats[m.player_b];
+          a.setsFor+=m.sets_a||0; a.setsAgainst+=m.sets_b||0;
+          b.setsFor+=m.sets_b||0; b.setsAgainst+=m.sets_a||0;
+          if(m.sets_a>m.sets_b)a.wins++; else if(m.sets_b>m.sets_a)b.wins++;
+        });
+        return Object.values(stats).sort((a,b)=>b.wins-a.wins||(b.setsFor-b.setsAgainst)-(a.setsFor-a.setsAgainst)||b.setsFor-a.setsFor||a.rank-b.rank);
+      });
+      if(standings.some(g=>g.length<2))throw new Error('Chaque poule doit contenir au moins deux joueurs classés.');
+      const firstRound=[];
+      for(let gi=0;gi<groups.length;gi+=2){
+        const left=standings[gi],right=standings[gi+1];
+        firstRound.push([left[0].id,right[1].id],[right[0].id,left[1].id]);
+      }
+      const roundLabel=firstRound.length>=8?'Huitième de finale':firstRound.length>=4?'Quart de finale':'Demi-finale';
+      const rows=firstRound.map((pair,index)=>({tournament_id:tid,group_name:`${roundLabel} ${index+1}`,player_a:pair[0],player_b:pair[1]}));
+      const {error:insertErr}=await supabase.from('matches').insert(rows);if(insertErr)fail(insertErr);
+      return {ok:true,qualified:standings.flatMap(g=>g.slice(0,2).map(p=>p.id))};
+    }
+    case 'admin_advance_final': {
+      const tid=Number(body.tournament_id); if(!tid) return {created:false};
+      const {data:knockout,error:koErr}=await supabase.from('matches').select('*').eq('tournament_id',tid).not('group_name','ilike','Poule%').order('id');
+      if(koErr)fail(koErr);
+      if(!knockout?.length) return {created:false};
+      const roundNames=['Huitième de finale','Quart de finale','Demi-finale','Finale'];
+      const currentName=[...roundNames].reverse().find(name=>knockout.some(m=>(m.group_name||'').startsWith(name)));
+      if(!currentName || currentName==='Finale') return {created:false};
+      const current=knockout.filter(m=>(m.group_name||'').startsWith(currentName));
+      if(current.length<2 || current.some(m=>m.status!=='confirmed')) return {created:false};
+      const nextCount=Math.ceil(current.length/2);
+      const nextName=nextCount>=8?'Huitième de finale':nextCount>=4?'Quart de finale':nextCount>=2?'Demi-finale':'Finale';
+      if(knockout.some(m=>(m.group_name||'').startsWith(nextName))) return {created:false};
+      const winners=current.map(m=>m.sets_a>m.sets_b?m.player_a:m.player_b);
+      const rows=[];
+      for(let i=0;i<winners.length;i+=2) rows.push({
+        tournament_id:tid,
+        group_name:`${nextName} ${rows.length+1}`,
+        player_a:winners[i],
+        player_b:winners[i+1]
+      });
+      if(!rows.length || rows.some(r=>!r.player_a||!r.player_b)) return {created:false};
+      const {error:insertErr}=await supabase.from('matches').insert(rows);if(insertErr)fail(insertErr);
+      return {created:true,round:nextName,count:rows.length};
+    }
     case 'score_submit': {const {error:e}=await supabase.rpc('submit_match_score',{p_match_id:body.id,p_sets_a:body.sets_a,p_sets_b:body.sets_b});if(e)fail(e);return {ok:true};}
     case 'score_decision': {const {error:e}=await supabase.rpc('decide_match_score',{p_match_id:body.id,p_decision:body.decision,p_reason:body.reason||''});if(e)fail(e);return {ok:true};}
     case 'admin_score_submit': {const {error:e}=await supabase.rpc('admin_set_match_score',{p_match_id:body.id,p_sets_a:body.sets_a,p_sets_b:body.sets_b});if(e)fail(e);return {ok:true};}
@@ -434,6 +496,27 @@ function renderAdmin() {
     $('#adminTournaments').innerHTML = ownedTournaments.length ? ownedTournaments.map(t => `<article class="match-card"><div class="entry-row"><div><b>${esc(t.name)}</b><p class="note">${t.players_count} joueur(s) validé(s) · ${t.date || 'Date non définie'}</p>${statusTag(t.status)}</div><div class="actions"><button class="btn secondary" data-state="${t.id}" data-value="registration">Ouvrir inscriptions</button><button class="btn secondary" data-state="${t.id}" data-value="closed">Clôturer</button><button class="btn primary" data-generate="${t.id}">Générer poules</button></div></div></article>`).join('') : '<div class="empty">Vous n’avez pas encore créé de tournoi.</div>';
     $('#adminEntries').innerHTML = (data.entries || []).length ? data.entries.map(e => `<article class="match-card entry-row"><div class="entry-person">${e.avatar ? `<img class="avatar" src="${esc(e.avatar)}">` : `<div class="avatar">${esc(e.name.slice(0, 1).toUpperCase())}</div>`}<div><b>${esc(e.name)}</b><small>${esc(e.email)} · ${esc(e.club || 'Sans club')} · ${e.rank} pts · ${esc(e.tournament_name)}</small>${statusTag(e.entry_status)}</div></div><div class="actions">${e.entry_status === 'pending' ? `<button class="btn primary" data-entry="${e.entry_id}" data-value="approved">Approuver</button><button class="btn secondary" data-entry="${e.entry_id}" data-value="rejected">Refuser</button>` : ''}</div></article>`).join('') : '<div class="empty">Aucune demande en attente.</div>';
     $('#adminMatches').innerHTML = (data.all_matches || []).length ? data.all_matches.map(m => matchCard(m, 'admin')).join('') : '<div class="empty">Aucune rencontre générée.</div>';
+    const allMatches=data.all_matches||[], activeTournaments=(data.tournaments||[]).filter(t=>t.status==='ongoing');
+    const pendingEntries=(data.entries||[]).filter(e=>e.entry_status==='pending').length;
+    const disputed=allMatches.filter(m=>m.status==='disputed').length;
+    const review=allMatches.filter(m=>m.status==='review').length;
+    const todo=allMatches.filter(m=>m.status==='todo').length;
+    const priorityParts=[];
+    if(disputed) priorityParts.push(`<div class="priority-task urgent"><div><b>${disputed} score(s) contesté(s)</b><small>Arbitrage nécessaire avant de publier des résultats officiels.</small></div><button class="btn secondary" data-scroll-target="adminMatches">Traiter les contestations</button></div>`);
+    if(review) priorityParts.push(`<div class="priority-task attention"><div><b>${review} score(s) à confirmer</b><small>Une validation des joueurs ou de l’organisateur est encore attendue.</small></div><button class="btn secondary" data-scroll-target="adminMatches">Voir les scores</button></div>`);
+    if(todo) priorityParts.push(`<div class="priority-task"><div><b>${todo} rencontre(s) sans score</b><small>L’administrateur peut saisir les résultats à la place des joueurs.</small></div><button class="btn secondary" data-scroll-target="adminMatches">Saisir les scores</button></div>`);
+    if(pendingEntries) priorityParts.push(`<div class="priority-task"><div><b>${pendingEntries} demande(s) d’inscription</b><small>Les joueurs doivent être approuvés avant la génération des poules.</small></div><button class="btn secondary" data-scroll-target="adminEntriesHeading">Valider les inscriptions</button></div>`);
+    activeTournaments.forEach(t=>{
+      const tm=allMatches.filter(m=>+m.tournament_id===+t.id), pools=tm.filter(m=>/^Poule/i.test(m.group_name||'')), knockout=tm.filter(m=>!/^Poule/i.test(m.group_name||''));
+      if(pools.length && pools.every(m=>m.status==='confirmed') && !knockout.length)
+        priorityParts.push(`<div class="priority-task ready"><div><b>${esc(t.name)} · Tableau final prêt</b><small>Toutes les rencontres de poule sont validées. Les deux premiers de chaque poule seront qualifiés.</small></div><button class="btn primary" data-final-generate="${t.id}">Générer le tableau final</button></div>`);
+      else if(knockout.length)
+        priorityParts.push(`<div class="priority-task"><div><b>${esc(t.name)} · Phase finale en cours</b><small>${knockout.filter(m=>m.status==='confirmed').length}/${knockout.length} rencontre(s) finale(s) validée(s).</small></div><button class="btn secondary" data-scroll-target="adminMatches">Suivre la phase finale</button></div>`);
+    });
+    if(!priorityParts.length) priorityParts.push('<div class="empty">Aucune décision urgente. Les actions importantes apparaîtront ici au fur et à mesure du tournoi.</div>');
+    $('#adminPriorityContent').innerHTML=`<div class="priority-counters"><span><b>${disputed}</b> contestation(s)</span><span><b>${review}</b> score(s) à confirmer</span><span><b>${todo}</b> score(s) à saisir</span><span><b>${pendingEntries}</b> inscription(s) en attente</span></div><div class="priority-tasks">${priorityParts.join('')}</div>`;
+    $$('[data-final-generate]').forEach(b=>b.onclick=async()=>{if(!confirm('Générer les demi-finales à partir des deux premiers de chaque poule ? Cette action est définitive.'))return;await act('admin_generate_final',{id:+b.dataset.finalGenerate});});
+    $$('[data-scroll-target]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.scrollTarget)?.scrollIntoView({behavior:'smooth',block:'start'}));
     $$('[data-state]').forEach(b => b.onclick = async () => act('admin_tournament_status', { id: +b.dataset.state, status: b.dataset.value }));
     $$('[data-generate]').forEach(b => b.onclick = async () => act('admin_generate', { id: +b.dataset.generate }));
     $$('[data-entry]').forEach(b => b.onclick = async () => act('admin_entry', { entry_id: +b.dataset.entry, status: b.dataset.value }));
@@ -451,7 +534,18 @@ async function act(action, obj) {
         else if (action === 'score_decision' && m) { if (obj.decision === 'confirm') { m.status = 'confirmed'; m.confirmed_by = data.me.id } else if (obj.decision === 'contest') { m.status = 'disputed'; m.dispute = obj.reason } else if (obj.decision === 'reopen') { m.status = 'todo'; m.sets_a = m.sets_b = null } }
         renderAll(); toast('Action simulée dans la démo. Aucune donnée enregistrée.'); return;
     }
-    try { await post(action, obj); toast('Action enregistrée.'); await refresh() } catch (e) { toast(e.message) }
+    try {
+        await post(action, obj);
+        if (action === 'score_decision' && obj.decision === 'confirm' && data.admin) {
+            const match=(data.all_matches||[]).find(m=>+m.id===+obj.id);
+            if(match && !/^Poule/i.test(match.group_name||'')) {
+                const advanced=await post('admin_advance_final',{tournament_id:match.tournament_id});
+                if(advanced?.created) toast(`${advanced.round} généré automatiquement après validation de la phase précédente.`);
+                else toast('Action enregistrée.');
+            } else toast('Action enregistrée.');
+        } else toast('Action enregistrée.');
+        await refresh()
+    } catch (e) { toast(e.message) }
 }
 
 function enhancePasswordFields() {

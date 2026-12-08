@@ -202,6 +202,14 @@
                     </div>
                 </div>
 
+                <section class="admin-priority admin-box" id="adminPriority" aria-live="polite">
+                    <div class="admin-priority-heading">
+                        <div><div class="eyebrow">PILOTAGE DU TOURNOI</div><h3>À traiter en priorité</h3></div>
+                        <span class="admin-priority-caption">Actions qui conditionnent la suite</span>
+                    </div>
+                    <div id="adminPriorityContent"></div>
+                </section>
+
                 <div class="admin-box" id="adminUsersBox" hidden style="margin:18px 0">
                     <h3>Gestion des administrateurs</h3>
                     <p class="note">Les administrateurs peuvent créer d’autres comptes administrateurs. Mot de passe temporaire : Ping1max (à changer à la première connexion).</p>
@@ -238,12 +246,12 @@
                                 class="btn secondary">Modifier le mot de passe</button></form>
                     </div>
                 </div>
-                <h3 class="subheading">Tournois & inscriptions</h3>
-                <div id="adminTournaments" class="matches-list"></div>
-                <h3 class="subheading">Demandes de participation</h3>
-                <div id="adminEntries" class="matches-list"></div>
-                <h3 class="subheading">Rencontres & arbitrage</h3>
+                <h3 class="subheading" id="adminMatchesHeading">Rencontres & arbitrage</h3>
                 <div id="adminMatches" class="matches-list"></div>
+                <h3 class="subheading" id="adminEntriesHeading">Demandes de participation</h3>
+                <div id="adminEntries" class="matches-list"></div>
+                <h3 class="subheading" id="adminTournamentsHeading">Tournois & inscriptions</h3>
+                <div id="adminTournaments" class="matches-list"></div>
             </div>
         </section>
         <footer><span>TOURNOI TT · PORTAIL INDÉPENDANT</span><span>Les scores contestés sont exclus du classement
