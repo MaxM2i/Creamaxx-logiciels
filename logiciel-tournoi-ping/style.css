@@ -1228,7 +1228,7 @@ body .password-field .password-toggle:focus-visible {
   .pool-fixture-row { grid-template-columns:14px minmax(0,1fr) 46px minmax(0,1fr); gap:5px; }
   .pool-fixture-row .match-status { grid-column:2 / -1; margin:0 0 7px; }
 }
-\n\n/* Séparation stricte des contenus : un seul onglet de tournoi visible à la fois. */\n.showcase-panel[hidden] { display: none !important; }\n
+/* Séparation stricte des contenus : un seul onglet de tournoi visible à la fois. */.showcase-panel[hidden] { display: none !important; }
 
 /* Profil joueur : photo réutilisable dans les rencontres et les tableaux */
 .player-profile-heading { align-items: center; }
