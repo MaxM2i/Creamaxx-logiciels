@@ -1077,3 +1077,17 @@ body .password-field .password-toggle:focus-visible {
 @media (max-width: 720px) {
   .completed-group .table-wrap { overflow-x: auto; }
 }
+
+
+/* Parcours tournoi en cinq étapes : navigation stable et tableaux de poules. */
+.showcase-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.showcase-tabs .tab { white-space: nowrap; }
+.pool-score-group { margin-bottom: 22px; }
+.pool-score-group .table-wrap { overflow-x: auto; }
+.pool-results-table { min-width: 680px; }
+.pool-results-table .pool-score { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pool-player-list { margin: 10px 0 14px; }
+@media (max-width: 720px) {
+  .showcase-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .showcase-tabs .tab { white-space: normal; min-height: 42px; }
+}

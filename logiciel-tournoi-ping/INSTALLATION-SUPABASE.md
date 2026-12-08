@@ -98,3 +98,13 @@ La démonstration permet désormais l'arbitrage : après contestation, l'organis
 valider le score signalé ou saisir un score corrigé. Lorsque toutes les rencontres de
 démonstration sont confirmées, l'intitulé de l'étape 02 devient automatiquement
 « 02 · Poules & scores ».
+
+
+## Parcours tournoi en cinq étapes
+
+L'interface sépare désormais les étapes 02 « Validation des scores » et 03
+« Poules & scores ». L'étape 02 conserve les actions de saisie, confirmation,
+contestation et arbitrage. L'étape 03 présente les rencontres sous forme de
+tableaux récapitulatifs sans commandes de validation. Les étapes suivantes sont
+04 « Tableau final » et 05 « Classements ». Cette organisation est commune à la
+démonstration et à l'affichage des tournois réels.

@@ -176,17 +176,15 @@ function renderShowcase() {
     const date = real ? (data.latest_tournament.date || 'Date à définir') : '20 décembre 2026';
     $('#showcaseEyebrow').textContent = real ? 'VOTRE DERNIER TOURNOI' : 'APERÇU DU LOGICIEL';
     $('#showcaseTitle').textContent = real ? title : 'Découvrez un tournoi en conditions réelles';
-    $('#showcaseSubtitle').textContent = real ? `Votre dernière compétition validée · ${date} · ${data.latest_tournament.players_count || '—'} joueurs` : 'Explorez les quatre étapes du tournoi et testez la saisie des scores dans la démonstration.';
+    $('#showcaseSubtitle').textContent = real ? `Votre dernière compétition validée · ${date} · ${data.latest_tournament.players_count || '—'} joueurs` : 'Explorez les cinq étapes du tournoi et testez la saisie, la validation et l’arbitrage des scores dans la démonstration.';
     $('#showcaseStatus').textContent = real ? 'Tournoi joueur' : 'Démonstration interactive';
     $('#showcaseHelp').innerHTML = real ? '<b>Vos résultats, simplement.</b><span>Dans vos rencontres, transmettez le score des deux joueurs après le match. Votre adversaire direct pourra le confirmer ou le contester. Un résultat contesté est transmis à l’organisateur et reste exclu du classement officiel tant qu’il n’est pas arbitré.</span>' : '<b>Comment remplir ou valider un résultat ?</b><span>Le joueur qui saisit le résultat renseigne les manches gagnées par chacun, puis transmet le score. L’adversaire direct voit alors les boutons « Confirmer » et « Contester ». En cas de contestation, un motif est demandé et l’organisateur intervient. Les scores confirmés alimentent le classement.</span>';
-    $('#showcaseFootnote').textContent = real ? 'Affichage de votre dernier tournoi avec les rencontres disponibles.' : (allDemoResultsSettled ? 'Toutes les rencontres sont validées ou arbitrées. Les tableaux affichent les scores officiels de la démonstration.' : 'Démonstration fictive : validation, arbitrage, saisie des matchs restants puis confirmation des résultats.');
-    $('#showcaseReload').hidden = real;
-    if (!real) $('#showcaseReload').textContent = allDemoResultsSettled ? 'Recommencer la démonstration ↻' : 'Réinitialiser la démo ↻';
     const matches = real ? (data.latest_matches || []) : sampleGroups.flatMap(g => g.matches.map(m => ({ ...m, group_name: g.name })));
     const groups = real ? [...new Set(matches.map(m => m.group_name))].map(name => ({ name, matches: matches.filter(m => m.group_name === name) })) : sampleGroups;
     const allDemoResultsSettled = !real && sampleGroups.flatMap(g => g.matches).length > 0 && sampleGroups.flatMap(g => g.matches).every(m => m.status === 'confirmed');
-    const scoreTab = document.querySelector('[data-showcase="groups"]');
-    if (scoreTab) scoreTab.textContent = allDemoResultsSettled ? '02 · Poules & scores' : '02 · Validation des scores';
+    $('#showcaseFootnote').textContent = real ? 'Affichage de votre tournoi et des rencontres disponibles.' : (allDemoResultsSettled ? 'Toutes les rencontres sont validées ou arbitrées. Les tableaux de poules présentent les scores officiels.' : 'Démonstration fictive : validation, arbitrage, saisie des matchs restants puis confirmation des résultats.');
+    $('#showcaseReload').hidden = real;
+    if (!real) $('#showcaseReload').textContent = allDemoResultsSettled ? 'Recommencer la démonstration ↻' : 'Réinitialiser la démo ↻';
 
     $('#showcase-setup').innerHTML = `<div class="showcase-grid"><article class="admin-box"><div class="eyebrow">01 / PRÉPARATION</div><h3>${esc(title)}</h3><p class="muted">${real ? esc(date) : '20 décembre 2026'} · ${real ? 'Tournoi publié' : 'Format : poules de 4 puis tableau final'}</p><ul class="showcase-list"><li>Inscriptions des joueurs et validation par l’organisateur</li><li>Constitution des poules et génération des rencontres</li><li>Saisie des scores par les joueurs</li><li>Confirmation par l’adversaire direct ou contestation</li></ul></article><article class="admin-box"><div class="eyebrow">INSCRIPTIONS</div><h3>${real ? 'Votre participation' : 'Exemple de liste joueurs'}</h3><p>${real ? 'Vous êtes inscrit à cette compétition.' : '8 joueurs répartis dans 2 poules.'}</p><div class="player-chips">${(real ? [data.me.name] : sampleGroups.flatMap(g => g.players)).map(n => `<span>${esc(n)}</span>`).join('')}</div><p class="note">${real ? 'Les inscriptions et validations sont gérées par l’organisateur.' : 'Un compte joueur permet de retrouver ses matchs et ses demandes de validation.'}</p></article></div>`;
     const showcaseHelp = $('#showcaseHelp');
@@ -196,14 +194,26 @@ function renderShowcase() {
             showcaseHelp.innerHTML = '<b>Parcours de validation des résultats</b><span>1. Confirmez le score en attente. 2. Arbitrez la rencontre contestée. 3. Saisissez les scores des rencontres restantes. 4. Faites confirmer chaque résultat par l’adversaire direct. Lorsque toutes les rencontres sont validées, les tableaux de poules et les scores officiels prennent le relais.</span>';
         }
     }
+    // Étape 02 : traitement et validation des scores.
+    $('#showcase-validation').innerHTML = groups.length ? groups.map(g => {
+        const confirmedCount = g.matches.filter(m => m.status === 'confirmed').length;
+        const heading = `<div class="panel-head"><div><div class="eyebrow">VALIDATION DES RÉSULTATS</div><h3>${esc(g.name)}</h3><p>${g.matches.length} rencontre(s) · ${confirmedCount} validée(s)</p></div><span class="status ${confirmedCount === g.matches.length ? 'good' : 'pending'}">${confirmedCount}/${g.matches.length}</span></div>`;
+        return `<section class="showcase-group">${heading}<div class="matches-list">${g.matches.map(m => real ? matchCard(m, 'player') : demoMatchCard(m)).join('')}</div></section>`;
+    }).join('') : '<div class="empty">Aucune rencontre à valider pour le moment.</div>';
+
+    // Étape 03 : vue synthétique des poules et des scores, sans commandes de validation.
     $('#showcase-groups').innerHTML = groups.length ? groups.map(g => {
         const confirmedCount = g.matches.filter(m => m.status === 'confirmed').length;
-        const heading = `<div class="panel-head"><div><div class="eyebrow">PHASE DE QUALIFICATION</div><h3>${esc(g.name)}</h3><p>${g.players ? g.players.length + ' joueurs · ' : ''}${allDemoResultsSettled ? 'Résultats officiels de la poule' : 'Rencontres et suivi des résultats'}</p></div><span class="status good">${confirmedCount}/${g.matches.length} résultat(s) validé(s)</span></div>`;
-        if (!real && allDemoResultsSettled) {
-            return `<section class="showcase-group completed-group">${heading}<div class="table-wrap"><table class="standings-table pool-results-table"><thead><tr><th>Rencontre</th><th>Joueur 1</th><th>Score</th><th>Joueur 2</th><th>Résultat</th></tr></thead><tbody>${g.matches.map(m => `<tr><td>${esc(m.id.toUpperCase())}</td><td>${esc(m.a)}</td><td><b>${esc(m.score)}</b></td><td>${esc(m.b)}</td><td><span class="match-status confirmed">Validé</span></td></tr>`).join('')}</tbody></table></div></section>`;
-        }
-        return `<section class="showcase-group">${heading}<div class="matches-list">${g.matches.map(m => real ? matchCard(m, 'player') : demoMatchCard(m)).join('')}</div></section>`;
-    }).join('') : '<div class="empty">Les poules et rencontres apparaîtront lorsque l’organisateur aura généré les matchs de votre tournoi.</div>';
+        const players = g.players || [];
+        const rows = g.matches.map((m, index) => {
+            const a = m.a || m.player_a_name || 'Joueur 1';
+            const b = m.b || m.player_b_name || 'Joueur 2';
+            const score = m.score && m.score !== '—' ? m.score : (m.sets_a != null && m.sets_b != null ? `${m.sets_a} – ${m.sets_b}` : '—');
+            const state = m.status || 'todo';
+            return `<tr><td>${index + 1}</td><td>${esc(a)}</td><td class="pool-score"><b>${esc(score)}</b></td><td>${esc(b)}</td><td><span class="match-status ${esc(state)}">${esc(statusLabel(state))}</span></td></tr>`;
+        }).join('');
+        return `<section class="showcase-group pool-score-group"><div class="panel-head"><div><div class="eyebrow">PHASE DE QUALIFICATION</div><h3>${esc(g.name)}</h3><p>${players.length ? players.length + ' joueurs · ' : ''}${confirmedCount}/${g.matches.length} résultat(s) confirmé(s)</p></div></div>${players.length ? `<div class="player-chips pool-player-list">${players.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : ''}<div class="table-wrap"><table class="standings-table pool-results-table"><thead><tr><th>#</th><th>Joueur 1</th><th>Score</th><th>Joueur 2</th><th>État</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    }).join('') : '<div class="empty">Les tableaux de poules apparaîtront lorsque les rencontres seront générées par l’organisateur.</div>';
     if (real) bindMatchActions();
     if (real) {
         $('#showcase-finals').innerHTML = '<div class="empty"><b>Tableau final</b><br>Le tableau final de ce tournoi n’est pas disponible dans les données actuellement publiées. Il apparaîtra ici lorsqu’il sera généré par l’organisateur.</div>';
@@ -213,8 +223,8 @@ function renderShowcase() {
     const demoStandingMatches = sampleGroups.flatMap(g => g.matches.filter(m => m.status === 'confirmed' && m.score && m.score !== '—').map(m => { const s = m.score.split('–').map(x => +x.trim()); return { group_name: g.name, player_a: m.a, player_b: m.b, player_a_name: m.a, player_b_name: m.b, sets_a: s[0], sets_b: s[1], status: 'confirmed' } }));
     const standingRows = real ? computeStandings(matches) : computeStandings(demoStandingMatches);
     $('#showcase-standings').innerHTML = standingRows.length ? `<div class="table-wrap"><table class="standings-table"><thead><tr><th>Poule</th><th>Joueur</th><th>Joués</th><th>Victoires</th><th>Diff. manches</th></tr></thead><tbody>${standingRows.map((r, i) => `<tr><td>${esc(r.group)}</td><td><b>${esc(r.name)}</b></td><td>${r.played}</td><td>${r.wins}</td><td>${esc(r.sets)}</td></tr>`).join('')}</tbody></table></div><p class="note">Les résultats contestés et les scores non confirmés sont exclus du classement officiel.</p>` : '<div class="empty">Le classement sera disponible après la validation des premières rencontres.</div>';
-    document.querySelectorAll('[data-demo-score]').forEach(f => f.onsubmit = e => { e.preventDefault(); const m = sampleGroups.flatMap(g => g.matches).find(x => x.id === f.dataset.demoScore); if (!m) return; const a = +f.a.value, b = +f.b.value; if (a === b || Math.max(a, b) !== 3 || Math.min(a, b) > 2) { toast('Score invalide : le gagnant doit avoir 3 manches.'); return } m.score = `${a} – ${b}`; m.status = 'review'; m.detail = 'Score transmis · en attente de validation de l’adversaire'; renderShowcase(); showTab('groups'); toast('Score transmis dans la démo.'); });
-    document.querySelectorAll('[data-demo-decision]').forEach(b => b.onclick = () => { const m = sampleGroups.flatMap(g => g.matches).find(x => x.id === b.dataset.id); if (!m) return; if (b.dataset.demoDecision === 'contest') { const reason = prompt('Motif de contestation :'); if (!reason || !reason.trim()) return; m.status = 'disputed'; m.detail = 'Contestation : ' + reason.trim() } else { m.status = 'confirmed'; m.detail = 'Résultat confirmé par l’adversaire direct' } renderShowcase(); showTab('groups'); toast(b.dataset.demoDecision === 'confirm' ? 'Résultat confirmé dans la démo.' : 'Résultat contesté dans la démo.'); });
+    document.querySelectorAll('[data-demo-score]').forEach(f => f.onsubmit = e => { e.preventDefault(); const m = sampleGroups.flatMap(g => g.matches).find(x => x.id === f.dataset.demoScore); if (!m) return; const a = +f.a.value, b = +f.b.value; if (a === b || Math.max(a, b) !== 3 || Math.min(a, b) > 2) { toast('Score invalide : le gagnant doit avoir 3 manches.'); return } m.score = `${a} – ${b}`; m.status = 'review'; m.detail = 'Score transmis · en attente de validation de l’adversaire'; renderShowcase(); showTab('validation'); toast('Score transmis dans la démo.'); });
+    document.querySelectorAll('[data-demo-decision]').forEach(b => b.onclick = () => { const m = sampleGroups.flatMap(g => g.matches).find(x => x.id === b.dataset.id); if (!m) return; if (b.dataset.demoDecision === 'contest') { const reason = prompt('Motif de contestation :'); if (!reason || !reason.trim()) return; m.status = 'disputed'; m.detail = 'Contestation : ' + reason.trim() } else { m.status = 'confirmed'; m.detail = 'Résultat confirmé par l’adversaire direct' } renderShowcase(); showTab('validation'); toast(b.dataset.demoDecision === 'confirm' ? 'Résultat confirmé dans la démo.' : 'Résultat contesté dans la démo.'); });
     document.querySelectorAll('[data-demo-arbitrate]').forEach(b => b.onclick = () => {
         const m = sampleGroups.flatMap(g => g.matches).find(x => x.id === b.dataset.id);
         if (!m || m.status !== 'disputed') return;
@@ -227,7 +237,7 @@ function renderShowcase() {
         }
         m.status = 'confirmed';
         m.detail = 'Score arbitré et validé par l’organisateur';
-        renderShowcase(); showTab('groups');
+        renderShowcase(); showTab('validation');
         toast('Arbitrage enregistré dans la démonstration.');
     });
 }
@@ -349,16 +359,36 @@ $('#changePassword').onsubmit = async e => { e.preventDefault(); try { await pos
 $('#forcePasswordForm').onsubmit = async e => { e.preventDefault(); try { await post('admin_change_password',{new:new FormData(e.target).get('password')}); toast('Mot de passe personnel enregistré.'); e.target.reset(); await refresh(); } catch(err){toast(err.message)} };
 $('#createAdminForm').onsubmit = async e => { e.preventDefault(); const f=Object.fromEntries(new FormData(e.target)); try { const r=await post('create_admin',f); $('#adminCreateResult').textContent=`Compte créé : ${r.email}. Mot de passe temporaire : ${r.temporary_password}. À transmettre de façon sécurisée.`; e.target.reset(); } catch(err){$('#adminCreateResult').textContent=err.message;} };
 
+function resetDemoMatches() {
+    sampleGroups.forEach(g => g.matches.forEach(m => {
+        m.score = '—';
+        m.detail = '';
+        m.status = 'todo';
+    }));
+    const first = sampleGroups.flatMap(g => g.matches).find(m => m.id === 'd1');
+    const disputed = sampleGroups.flatMap(g => g.matches).find(m => m.id === 'd6');
+    if (first) {
+        first.score = '3 – 1';
+        first.status = 'review';
+        first.detail = 'Score transmis par Alex · en attente de Camille';
+    }
+    if (disputed) {
+        disputed.score = '2 – 3';
+        disputed.status = 'disputed';
+        disputed.detail = 'Écart signalé · arbitrage organisateur requis';
+    }
+}
 function loadDemo() {
+    resetDemoMatches();
     const csrf = data.csrf; demo = true; data = {
         csrf, admin: false, me: { id: 2, name: 'Camille Martin', email: 'camille@example.test' }, tournaments: [{ id: 1, name: 'Open de démonstration — Tennis de table', date: '2026-12-20', group_size: 4, status: 'registration', players_count: 8 }], my_entries: [{ tournament_id: 1, entry_status: 'approved', tournament_name: 'Open de démonstration — Tennis de table' }], my_matches: [
             { id: 1, tournament_name: 'Open de démonstration', group_name: 'Poule A', player_a: 2, player_b: 3, player_a_name: 'Camille Martin', player_b_name: 'Alex Bernard', status: 'review', sets_a: 3, sets_b: 1, submitted_by: 3, submitted_by_name: 'Alex Bernard' },
             { id: 2, tournament_name: 'Open de démonstration', group_name: 'Poule A', player_a: 2, player_b: 4, player_a_name: 'Camille Martin', player_b_name: 'Léa Dubois', status: 'todo' },
             { id: 3, tournament_name: 'Open de démonstration', group_name: 'Poule A', player_a: 2, player_b: 5, player_a_name: 'Camille Martin', player_b_name: 'Hugo Petit', status: 'confirmed', sets_a: 3, sets_b: 2 }
         ]
-    }; $('#demoBanner').hidden = false; $('#demoBtn').textContent = 'Démo chargée'; renderAll(); tab('home'); showTab('groups'); toast('Démo chargée avec des données fictives.')
+    }; $('#demoBanner').hidden = false; $('#demoBtn').textContent = 'Démo chargée'; renderAll(); tab('home'); showTab('validation'); toast('Démo chargée avec des données fictives.')
 }
-$('#demoBtn').onclick = () => { loadDemo(); }; $('#showcaseReload').onclick = () => { sampleGroups.forEach(g => g.matches.forEach(m => { if (m.id === 'd1') { m.status = 'review'; m.score = '3 – 1'; m.detail = 'Score transmis par Alex · en attente de Camille' } else if (m.id === 'd6') { m.status = 'disputed'; m.score = '2 – 3'; m.detail = 'Écart signalé · arbitrage organisateur requis' } else if (m.id === 'd2' || m.id === 'd5' || m.id === 'd8' || m.id === 'd10' || m.id === 'd12') { m.status = 'todo'; m.score = '—'; m.detail = '' } })); renderShowcase(); showTab('groups') }; $('#exitDemo').onclick = async () => { demo = false; $('#demoBanner').hidden = true; $('#demoBtn').textContent = 'Voir la démo'; await refresh(); tab('home') };
+$('#demoBtn').onclick = () => { loadDemo(); }; $('#showcaseReload').onclick = () => { resetDemoMatches(); renderShowcase(); showTab('validation'); toast('La démonstration a été réinitialisée.'); }; $('#exitDemo').onclick = async () => { demo = false; $('#demoBanner').hidden = true; $('#demoBtn').textContent = 'Voir la démo'; await refresh(); tab('home') };
 enhancePasswordFields();
 renderAll();
 refresh();
