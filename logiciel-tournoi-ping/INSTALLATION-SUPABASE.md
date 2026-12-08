@@ -108,3 +108,21 @@ contestation et arbitrage. L'étape 03 présente les rencontres sous forme de
 tableaux récapitulatifs sans commandes de validation. Les étapes suivantes sont
 04 « Tableau final » et 05 « Classements ». Cette organisation est commune à la
 démonstration et à l'affichage des tournois réels.
+
+
+## Parcours en six étapes et validation du tableau final
+
+L'interface du tournoi comprend maintenant :
+01 Préparation, 02 Validation des scores, 03 Poules & scores,
+04 Validation du tableau final, 05 Tableau final et 06 Classements.
+
+Dans la démonstration, une fois tous les scores des poules confirmés ou arbitrés,
+l'encart `showcaseHelp` affiche « Validations effectuées » et le bouton
+« Afficher les poules ». Dans l'étape Poules & scores, il affiche « Poules faites »
+et le bouton « Voir le tableau final », qui ouvre l'étape de validation du tableau.
+Les deux rencontres de démonstration du tableau final comportent une validation
+à confirmer et un arbitrage à effectuer. Le tableau final et le classement sont
+débloqués après ces deux opérations.
+
+Les qualifiés de démonstration sont calculés à partir des résultats confirmés des
+poules. Les données de démonstration restent locales et ne modifient pas Supabase.

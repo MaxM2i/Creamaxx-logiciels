@@ -1091,3 +1091,8 @@ body .password-field .password-toggle:focus-visible {
   .showcase-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .showcase-tabs .tab { white-space: normal; min-height: 42px; }
 }
+
+#showcaseHelp [data-help-go] { margin: 12px 8px 0 0; }
+#showcase-final-validation .matches-list { display: grid; gap: 14px; }
+.showcase-tabs { display:flex; flex-wrap:wrap; gap:8px; }
+@media (max-width: 720px) { .showcase-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
