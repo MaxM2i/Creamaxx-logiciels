@@ -1228,4 +1228,27 @@ body .password-field .password-toggle:focus-visible {
   .pool-fixture-row { grid-template-columns:14px minmax(0,1fr) 46px minmax(0,1fr); gap:5px; }
   .pool-fixture-row .match-status { grid-column:2 / -1; margin:0 0 7px; }
 }
-/* Séparation stricte des contenus : un seul onglet de tournoi visible à la fois. */.showcase-panel[hidden] { display: none !important; }
+\n\n/* Séparation stricte des contenus : un seul onglet de tournoi visible à la fois. */\n.showcase-panel[hidden] { display: none !important; }\n
+
+/* Profil joueur : photo réutilisable dans les rencontres et les tableaux */
+.player-profile-heading { align-items: center; }
+.player-profile-identity { display:flex; align-items:center; gap:16px; min-width:0; }
+.player-profile-identity .muted { margin:5px 0 0; font-size:12px; }
+.player-avatar-preview {
+    width:76px; height:76px; flex:0 0 76px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden; background:var(--soft, #edf2f5); color:var(--muted);
+    border:2px solid var(--line); font-size:30px;
+}
+.player-avatar-preview img { width:100%; height:100%; object-fit:cover; display:block; }
+.player-avatar-preview.has-photo { background:#fff; }
+.player-identity { display:flex; align-items:center; gap:9px; }
+.match-avatar, .match-avatar-placeholder {
+    width:32px; height:32px; flex:0 0 32px; border-radius:50%;
+    object-fit:cover; display:inline-flex; align-items:center; justify-content:center;
+    background:var(--soft, #edf2f5); font-size:15px;
+}
+@media (max-width:640px) {
+    .player-profile-heading { align-items:flex-start; flex-direction:column; }
+    .player-avatar-preview { width:64px; height:64px; flex-basis:64px; }
+}
