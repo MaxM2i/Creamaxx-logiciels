@@ -140,8 +140,18 @@ const demoFinals = [
 ];
 function showTab(step) {
     showcaseStep = step;
-    document.querySelectorAll('[data-showcase]').forEach(b => b.classList.toggle('active', b.dataset.showcase === step));
-    document.querySelectorAll('.showcase-panel').forEach(p => p.classList.toggle('active', p.id === 'showcase-' + step));
+    document.querySelectorAll('[data-showcase]').forEach(b => {
+        const selected = b.dataset.showcase === step;
+        b.classList.toggle('active', selected);
+        b.setAttribute('aria-selected', selected ? 'true' : 'false');
+    });
+    // Un seul panneau est visible à la fois : chaque onglet possède son propre contenu.
+    document.querySelectorAll('.showcase-panel').forEach(p => {
+        const selected = p.id === 'showcase-' + step;
+        p.classList.toggle('active', selected);
+        p.hidden = !selected;
+        p.setAttribute('aria-hidden', selected ? 'false' : 'true');
+    });
 }
 document.querySelectorAll('[data-showcase]').forEach(b => b.addEventListener('click', () => { showTab(b.dataset.showcase); renderShowcase(); }));
 function statusLabel(s) { return ({ todo: 'À jouer', review: 'À valider', confirmed: 'Validé', disputed: 'Contesté' })[s] || s }
