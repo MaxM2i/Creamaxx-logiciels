@@ -333,8 +333,21 @@ function renderShowcase() {
     demoFinalMatches[1].b = rankedA[1] || '2e Poule A';
     // Étape 04 : validation des rencontres du tableau final avant publication du tableau.
 
+    const knockoutMatches = real ? matches.filter(m => !/^Poule/i.test(m.group_name || '')) : [];
+    const roundOrder = ['Huitième de finale', 'Quart de finale', 'Demi-finale', 'Finale'];
+    const roundRank = name => {
+        const label = roundOrder.find((round) => String(name || '').startsWith(round));
+        return label ? roundOrder.indexOf(label) : 99;
+    };
+    const sortedKnockout = [...knockoutMatches].sort((a,b) => roundRank(a.group_name)-roundRank(b.group_name) || String(a.group_name).localeCompare(String(b.group_name),'fr',{numeric:true}) || Number(a.id)-Number(b.id));
     if (real) {
-        $('#showcase-final-validation').innerHTML = '<div class="empty"><b>Validation du tableau final</b><br>Cette étape sera disponible lorsque l’organisateur aura généré les rencontres finales pour votre tournoi.</div>';
+        $('#showcase-final-validation').innerHTML = sortedKnockout.length
+          ? `<div class="knockout-validation"><div class="panel-head"><div><div class="eyebrow">PHASE À ÉLIMINATION DIRECTE</div><h3>Validation des scores du tableau final</h3><p>Les rencontres sont présentées dans l’ordre : quarts de finale, demi-finales, puis finale. Saisissez les scores manquants, confirmez les résultats proposés ou contestez-les.</p></div></div>${roundOrder.map(round => {
+              const roundMatches=sortedKnockout.filter(m=>String(m.group_name||'').startsWith(round));
+              const roundTitle=round==='Quart de finale'?'Quarts de finale':round==='Demi-finale'?'Demi-finales':round==='Finale'?'Finale':'Huitièmes de finale';
+              return roundMatches.length ? `<section class="knockout-validation-round"><h4>${roundTitle} <span>${roundMatches.filter(m=>m.status==='confirmed').length}/${roundMatches.length} validée(s)</span></h4><div class="matches-list">${roundMatches.map(m=>matchCard(m,data.admin?'admin':'player')).join('')}</div></section>` : '';
+            }).join('')}${sortedKnockout.some(m=>roundRank(m.group_name)===99) ? `<section class="knockout-validation-round"><h4>Autres rencontres</h4><div class="matches-list">${sortedKnockout.filter(m=>roundRank(m.group_name)===99).map(m=>matchCard(m,data.admin?'admin':'player')).join('')}</div></section>` : ''}</div>`
+          : '<div class="empty"><b>Validation du tableau final</b><br>Les quarts de finale, demi-finales et la finale apparaîtront ici dès que l’organisateur aura généré les rencontres correspondantes.</div>';
     } else {
         const finalValidationReady = allDemoResultsSettled;
         $('#showcase-final-validation').innerHTML = !finalValidationReady
@@ -364,7 +377,12 @@ function renderShowcase() {
     });
     if (real) bindMatchActions();
     if (real) {
-        $('#showcase-finals').innerHTML = '<div class="empty"><b>Tableau final</b><br>Le tableau final de ce tournoi n’est pas disponible dans les données actuellement publiées. Il apparaîtra ici lorsqu’il sera généré par l’organisateur.</div>';
+        const pendingKnockout=sortedKnockout.filter(m=>m.status!=='confirmed');
+        const validatedKnockout=sortedKnockout.filter(m=>m.status==='confirmed');
+        const scoreTableRows=list=>list.map(m=>`<tr><td>${esc(m.group_name||'Phase finale')}</td><td>${esc(m.player_a_name||'À déterminer')}</td><td class="score-cell">${m.sets_a??'—'} – ${m.sets_b??'—'}</td><td>${esc(m.player_b_name||'À déterminer')}</td><td><span class="match-status ${esc(m.status||'todo')}">${statusLabel(m.status||'todo')}</span></td></tr>`).join('');
+        $('#showcase-finals').innerHTML = sortedKnockout.length
+          ? `<div class="finals-results"><div class="panel-head"><div><div class="eyebrow">SUIVI DES RÉSULTATS</div><h3>Tableau final · scores et validations</h3><p>Retrouvez ici tous les scores des rencontres à élimination directe, avec leur état de validation.</p></div></div><div class="finals-score-summary"><div><b>${sortedKnockout.length}</b><span>rencontre(s)</span></div><div><b>${pendingKnockout.length}</b><span>en attente / à valider</span></div><div><b>${validatedKnockout.length}</b><span>validée(s)</span></div></div><section class="finals-score-section"><h4>Scores en attente ou à valider <span>${pendingKnockout.length}</span></h4>${pendingKnockout.length?`<div class="table-wrap"><table class="standings-table finals-score-table"><thead><tr><th>Tour</th><th>Joueur 1</th><th>Score</th><th>Joueur 2</th><th>État</th></tr></thead><tbody>${scoreTableRows(pendingKnockout)}</tbody></table></div>`:'<p class="empty compact">Aucun score en attente.</p>'}</section><section class="finals-score-section"><h4>Scores validés <span>${validatedKnockout.length}</span></h4>${validatedKnockout.length?`<div class="table-wrap"><table class="standings-table finals-score-table"><thead><tr><th>Tour</th><th>Joueur 1</th><th>Score</th><th>Joueur 2</th><th>État</th></tr></thead><tbody>${scoreTableRows(validatedKnockout)}</tbody></table></div>`:'<p class="empty compact">Aucun score validé pour le moment.</p>'}</section></div>`
+          : '<div class="empty"><b>Tableau final</b><br>Les scores des quarts, des demi-finales et de la finale apparaîtront ici au fur et à mesure de la génération du tableau.</div>';
     } else {
         const semifinalsReady = demoFinalMatches.every(m => m.status === 'confirmed');
         const semiWinner = m => {
@@ -379,6 +397,18 @@ function renderShowcase() {
             ? '<div class="empty">Validez ou arbitrez les deux demi-finales dans l’étape précédente pour afficher la finale.</div>'
             : `<div class="finals-board"><section class="final-round"><div class="eyebrow">DEMI-FINALES VALIDÉES</div>${demoFinalMatches.map(m => `<article class="final-match"><div>${esc(m.a)}<b>${m.score.split(' – ')[0]}</b></div><div>${esc(m.b)}<b>${m.score.split(' – ')[1]}</b></div></article>`).join('')}</section><section class="final-round"><div class="eyebrow">FINALE</div><article class="final-match"><div>${esc(demoChampionshipFinal.a)}<b>${demoChampionshipFinal.score.split(' – ')[0]}</b></div><div>${esc(demoChampionshipFinal.b)}<b>${demoChampionshipFinal.score.split(' – ')[1]}</b></div><p class="note">${esc(demoChampionshipFinal.detail)}</p>${demoChampionshipFinal.status === 'confirmed' ? '<span class="tag good">Finale confirmée</span><div class="actions"><button class="btn primary" data-access-final-standings>Accéder au classement final</button></div>' : demoChampionshipFinal.status === 'disputed' ? '<span class="tag pending">Score contesté · arbitrage requis</span><div class="actions"><button class="btn primary" data-championship-arbitrate="confirm">Arbitrer : confirmer le score</button><button class="btn secondary" data-championship-arbitrate="correct">Corriger le score</button></div>' : '<div class="actions"><button class="btn primary" data-championship-decision="confirm">✓ Confirmer</button><button class="btn secondary" data-championship-decision="contest">Contester</button></div>'}</article></section></div><p class="note">Après confirmation du score, le bouton d’accès au classement final apparaît ici.</p>`);
 
+    }
+    if (!real) {
+        const demoKnockoutScores = [
+            ...demoFinalMatches.map(m => ({round:m.round, a:m.a, b:m.b, score:m.score, status:m.status})),
+            ...(semifinalsReady ? [{round:'Finale',a:demoChampionshipFinal.a,b:demoChampionshipFinal.b,score:demoChampionshipFinal.score,status:demoChampionshipFinal.status}] : [])
+        ];
+        const demoPendingScores=demoKnockoutScores.filter(m=>m.status!=='confirmed');
+        const demoValidatedScores=demoKnockoutScores.filter(m=>m.status==='confirmed');
+        const demoScoreRows=list=>list.map(m=>{const parts=String(m.score||'—').split('–');return `<tr><td>${esc(m.round)}</td><td>${esc(m.a)}</td><td class="score-cell">${esc(parts[0]?.trim()||'—')} – ${esc(parts[1]?.trim()||'—')}</td><td>${esc(m.b)}</td><td><span class="match-status ${esc(m.status)}">${statusLabel(m.status)}</span></td></tr>`;}).join('');
+        const scoreTable=(list)=>list.length?`<div class="table-wrap"><table class="standings-table finals-score-table"><thead><tr><th>Tour</th><th>Joueur 1</th><th>Score</th><th>Joueur 2</th><th>État</th></tr></thead><tbody>${demoScoreRows(list)}</tbody></table></div>`:'<p class="empty compact">Aucun score dans cette catégorie.</p>';
+        const scoreboard=`<div class="finals-results demo-finals-results"><div class="panel-head"><div><div class="eyebrow">SUIVI DES RÉSULTATS</div><h3>Scores du tableau final</h3><p>Consultez les scores en attente de validation et les résultats déjà confirmés.</p></div></div><div class="finals-score-summary"><div><b>${demoKnockoutScores.length}</b><span>rencontre(s)</span></div><div><b>${demoPendingScores.length}</b><span>en attente / à valider</span></div><div><b>${demoValidatedScores.length}</b><span>validée(s)</span></div></div><section class="finals-score-section"><h4>Scores en attente ou à valider <span>${demoPendingScores.length}</span></h4>${scoreTable(demoPendingScores)}</section><section class="finals-score-section"><h4>Scores validés <span>${demoValidatedScores.length}</span></h4>${scoreTable(demoValidatedScores)}</section></div>`;
+        $('#showcase-finals').innerHTML += scoreboard;
     }
     const demoStandingMatches = sampleGroups.flatMap(g => g.matches.filter(m => m.status === 'confirmed' && m.score && m.score !== '—').map(m => { const s = m.score.split('–').map(x => +x.trim()); return { group_name: g.name, player_a: m.a, player_b: m.b, player_a_name: m.a, player_b_name: m.b, sets_a: s[0], sets_b: s[1], status: 'confirmed' } }));
     const standingRows = real ? computeStandings(matches) : computeStandings(demoStandingMatches);

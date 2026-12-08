@@ -1292,3 +1292,25 @@ body .password-field .password-toggle:focus-visible {
 .tournament-card-actions { justify-content:flex-end; flex-wrap:wrap; }
 .admin-list-row { gap:12px; }
 @media(max-width:720px){.tournament-card-main{align-items:flex-start;flex-direction:column}.tournament-card-actions{width:100%;justify-content:flex-start}}
+
+
+/* Étapes 04 et 05 : validation progressive et suivi des scores du tableau final */
+.knockout-validation, .finals-results { display:flex; flex-direction:column; gap:18px; }
+.knockout-validation-round, .finals-score-section { background:#fff; border:1px solid var(--line,#e3e8ec); border-radius:12px; padding:16px; }
+.knockout-validation-round h4, .finals-score-section h4 { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; color:var(--ink,#172b3d); font-size:14px; }
+.knockout-validation-round h4 span, .finals-score-section h4 span { color:var(--muted,#71808d); font-size:11px; font-weight:500; }
+.knockout-validation-round .matches-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+.knockout-validation-round .match-card { margin:0; }
+.finals-score-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.finals-score-summary>div { display:flex; flex-direction:column; gap:3px; padding:14px 16px; background:#f4f7f8; border:1px solid var(--line,#e3e8ec); border-radius:10px; }
+.finals-score-summary b { color:var(--ink,#172b3d); font-size:22px; line-height:1.2; }
+.finals-score-summary span { color:var(--muted,#71808d); font-size:11px; }
+.finals-score-table { min-width:660px; }
+.finals-score-table td { vertical-align:middle; }
+.finals-score-table .score-cell { text-align:center; font-weight:700; white-space:nowrap; color:var(--ink,#172b3d); }
+.finals-score-table .match-status { display:inline-flex; white-space:nowrap; }
+.empty.compact { padding:14px; margin:0; }
+@media(max-width:640px) {
+  .finals-score-summary { grid-template-columns:1fr; }
+  .knockout-validation-round, .finals-score-section { padding:12px; }
+}
