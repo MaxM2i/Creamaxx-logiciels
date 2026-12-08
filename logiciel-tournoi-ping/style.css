@@ -1277,3 +1277,18 @@ body .password-field .password-toggle:focus-visible {
   .priority-task { align-items:flex-start; flex-direction:column; }
   .priority-task .btn { width:100%; }
 }
+
+
+/* Pilotage prioritaire puis liste des tournois */
+.admin-tournaments-panel { margin:0 0 24px; padding:18px 20px; border:1px solid var(--line); border-radius:14px; background:#fff; }
+.admin-tournaments-panel .subheading { margin:0 0 14px; }
+.tournament-lifecycle-card { margin:0 0 10px; }
+.tournament-card-main { display:flex; align-items:center; justify-content:space-between; gap:18px; }
+.tournament-card-info { min-width:0; }
+.tournament-card-info>b { display:block; font-size:15px; }
+.lifecycle-note { display:inline-block; margin:8px 0 0; padding:5px 8px; border-radius:5px; background:#f1f4f6; color:#657481; font-size:11px; }
+.lifecycle-note.ready { background:#e8f7f3; color:#137f72; }
+.lifecycle-note.ongoing { background:#edf3fa; color:#385d80; }
+.tournament-card-actions { justify-content:flex-end; flex-wrap:wrap; }
+.admin-list-row { gap:12px; }
+@media(max-width:720px){.tournament-card-main{align-items:flex-start;flex-direction:column}.tournament-card-actions{width:100%;justify-content:flex-start}}

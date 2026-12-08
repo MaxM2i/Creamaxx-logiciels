@@ -102,6 +102,41 @@ Deno.serve(async (req) => {
       return json({ error: 'Corps JSON invalide.' }, 400);
     }
 
+    const operation = String((payload as any).operation ?? 'create');
+    if (operation === 'update' || operation === 'delete') {
+      if (callerProfile.role !== 'super_admin') {
+        return json({ error: 'Seul le super-administrateur peut modifier ou supprimer les administrateurs.' }, 403);
+      }
+      const targetId = String((payload as any).id ?? '');
+      if (!targetId || targetId === userData.user.id) {
+        return json({ error: 'Compte cible invalide.' }, 400);
+      }
+      const { data: target, error: targetError } = await adminClient
+        .from('profiles').select('id,role').eq('id', targetId).maybeSingle();
+      if (targetError || !target || target.role !== 'admin') {
+        return json({ error: 'Seul un compte administrateur standard peut être modifié ou supprimé.' }, 404);
+      }
+      if (operation === 'delete') {
+        const { error: deleteError } = await adminClient.auth.admin.deleteUser(targetId);
+        if (deleteError) return json({ error: deleteError.message }, 400);
+        return json({ ok: true, message: 'Compte administrateur supprimé.' });
+      }
+      const email = String((payload as any).email ?? '').trim().toLowerCase();
+      const displayName = String((payload as any).display_name ?? '').trim().slice(0, 100);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return json({ error: 'Adresse e-mail invalide.' }, 400);
+      }
+      const { error: authUpdateError } = await adminClient.auth.admin.updateUserById(targetId, {
+        email,
+        user_metadata: { display_name: displayName || null },
+      });
+      if (authUpdateError) return json({ error: authUpdateError.message }, 400);
+      const { error: profileUpdateError } = await adminClient.from('profiles')
+        .update({ email, display_name: displayName || null }).eq('id', targetId);
+      if (profileUpdateError) return json({ error: 'Compte Auth modifié, mais profil non synchronisé : ' + profileUpdateError.message }, 500);
+      return json({ ok: true, message: 'Compte administrateur modifié.' });
+    }
+
     const email = String(payload.email ?? '').trim().toLowerCase();
     const displayName = String(payload.display_name ?? '').trim().slice(0, 100);
 

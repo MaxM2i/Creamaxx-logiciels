@@ -37,11 +37,13 @@ async function bootstrapData() {
     const approved=myEntries.filter(e=>e.entry_status==='approved').sort((a,b)=>String(b.tournaments?.date||'').localeCompare(String(a.tournaments?.date||''))||b.tournament_id-a.tournament_id);
     if(approved.length){ latest=tournaments.find(t=>t.id===approved[0].tournament_id)||null; if(latest){latest.players_count=0; latestMatches=matches.filter(m=>m.tournament_id===latest.id).map(m=>mapMatch(m,directory,tournaments));} }
     if(admin){
-      const {data:allEnt,error:entErr}=await supabase.from('entries').select('*').order('id',{ascending:false}); if(entErr) fail(entErr);
+      const visibleTournamentIds=tournaments.filter(t=>role==='super_admin'||t.created_by===user.id).map(t=>t.id);
+      const {data:allEnt,error:entErr}=await supabase.from('entries').select('*').in('tournament_id',visibleTournamentIds.length?visibleTournamentIds:[-1]).order('id',{ascending:false}); if(entErr) fail(entErr);
       const {data:allProfiles,error:profErr}=await supabase.from('profiles').select('id,email,display_name,club,rank,avatar_url,role,created_at').in('role',['admin','super_admin']).order('created_at',{ascending:true}); if(profErr) fail(profErr); adminProfiles=allProfiles||[];
       const profMap=Object.fromEntries((allProfiles||[]).map(x=>[x.id,x]));
       entries=(allEnt||[]).map(e=>{const pl=profMap[e.player_id]||directory[e.player_id]||{};const t=tournaments.find(t=>t.id===e.tournament_id)||{};return {...e,entry_id:e.id,entry_status:e.status,name:pl.display_name||'Joueur',email:pl.email||'',club:pl.club||'',rank:pl.rank||500,avatar:pl.avatar_url||'',tournament_name:t.name||''};});
-      allMatches=matches.map(m=>mapMatch(m,directory,tournaments));
+      const visibleMatches=matches.filter(m=>visibleTournamentIds.includes(m.tournament_id));
+      allMatches=visibleMatches.map(m=>mapMatch(m,directory,tournaments));
     }
   }
   const {data:entryCounts,error:countErr}=await supabase.from('entries').select('tournament_id,status');
@@ -153,6 +155,7 @@ async function api(action, opts={}) {
     case 'admin_score_submit': {const {error:e}=await supabase.rpc('admin_set_match_score',{p_match_id:body.id,p_sets_a:body.sets_a,p_sets_b:body.sets_b});if(e)fail(e);return {ok:true};}
     case 'admin_change_password': {const user=await currentUser();if(!user)throw new Error('Connexion requise.');if(body.old){const reauth=await supabase.auth.signInWithPassword({email:user.email,password:body.old});if(reauth.error)fail(new Error('Mot de passe actuel incorrect.'));}if(String(body.new||'').length<10)throw new Error('Le nouveau mot de passe doit contenir au moins 10 caractères.');const {error:e}=await supabase.auth.updateUser({password:body.new});if(e)fail(e);const done=await supabase.rpc('complete_password_setup');if(done.error)fail(done.error);return {ok:true};}
     case 'create_admin': {const {data:result,error:e}=await supabase.functions.invoke('create-admin',{body:{email:body.email,display_name:body.display_name}});if(e)fail(e);if(result?.error)throw new Error(result.error);return result;}
+    case 'manage_admin': {const {data:result,error:e}=await supabase.functions.invoke('create-admin',{body:{operation:body.operation,id:body.id,email:body.email,display_name:body.display_name}});if(e)fail(e);if(result?.error)throw new Error(result.error);return result;}
     default: throw new Error('Action Supabase inconnue : '+action);
   }
 }
@@ -491,9 +494,27 @@ function renderAdmin() {
     $('#adminWelcomeTitle').textContent = `Bienvenue, ${displayName}`;
     $('#adminWelcomeDetail').textContent = `${data.role === 'super_admin' ? 'Super-administrateur' : 'Administrateur'} · ${data.me?.email || ''}`;
     const mustChange=!!data.must_change_password; $('#forcePasswordBox').hidden=!mustChange; $('#adminUsersBox').hidden=mustChange; if(mustChange) return;
-    const ownedTournaments = (data.tournaments || []).filter(t => t.created_by === data.me?.id);
-    $('#adminUsersList').innerHTML = (data.adminProfiles || []).length ? data.adminProfiles.map(p => `<article class="admin-list-row"><div><b>${esc(p.display_name || p.email || 'Administrateur')}</b><small>${esc(p.email || '')}</small></div><span class="tag ${p.role === 'super_admin' ? 'good' : ''}">${p.role === 'super_admin' ? 'Super-admin' : 'Admin'}</span></article>`).join('') : '<div class="empty">Aucun autre administrateur.</div>';
-    $('#adminTournaments').innerHTML = ownedTournaments.length ? ownedTournaments.map(t => `<article class="match-card"><div class="entry-row"><div><b>${esc(t.name)}</b><p class="note">${t.players_count} joueur(s) validé(s) · ${t.date || 'Date non définie'}</p>${statusTag(t.status)}</div><div class="actions"><button class="btn secondary" data-state="${t.id}" data-value="registration">Ouvrir inscriptions</button><button class="btn secondary" data-state="${t.id}" data-value="closed">Clôturer</button><button class="btn primary" data-generate="${t.id}">Générer poules</button></div></div></article>`).join('') : '<div class="empty">Vous n’avez pas encore créé de tournoi.</div>';
+    const ownedTournaments = (data.tournaments || []).filter(t => data.role === 'super_admin' || t.created_by === data.me?.id);
+    $('#adminUsersList').innerHTML = (data.adminProfiles || []).length ? data.adminProfiles.map(p => `<article class="admin-list-row"><div><b>${esc(p.display_name || p.email || 'Administrateur')}</b><small>${esc(p.email || '')}</small></div><span class="tag ${p.role === 'super_admin' ? 'good' : ''}">${p.role === 'super_admin' ? 'Super-admin' : 'Admin'}</span>${data.role==='super_admin' && p.role!=='super_admin' && p.id!==data.me?.id ? `<div class="actions"><button class="btn secondary" data-admin-edit="${p.id}">Modifier</button><button class="btn danger" data-admin-delete="${p.id}">Supprimer</button></div>`:''}</article>`).join('') : '<div class="empty">Aucun autre administrateur.</div>';
+    const tournamentMatches=data.all_matches||[];
+    $('#adminTournaments').innerHTML = ownedTournaments.length ? ownedTournaments.map(t => {
+      const tm=tournamentMatches.filter(m=>+m.tournament_id===+t.id);
+      const pools=tm.filter(m=>/^Poule/i.test(m.group_name||''));
+      const knockout=tm.filter(m=>!/^Poule/i.test(m.group_name||''));
+      const poolsReady=pools.length>0 && pools.every(m=>m.status==='confirmed');
+      const finalConfirmed=knockout.some(m=>(m.group_name||'').startsWith('Finale') && m.status==='confirmed');
+      const registrationOpen=t.status==='registration' && tm.length===0;
+      const registrationClosed=t.status==='closed' && tm.length===0;
+      let stateText='',actions='';
+      if(registrationOpen){stateText='Inscriptions ouvertes';actions=`<button class="btn secondary" data-state="${t.id}" data-value="closed">Clôturer les inscriptions</button>`;}
+      else if(registrationClosed){stateText='Inscriptions clôturées · prêt à générer les poules';actions=`<button class="btn secondary" data-state="${t.id}" data-value="registration">Réouvrir les inscriptions</button><button class="btn primary" data-generate="${t.id}">Générer les poules</button>`;}
+      else if(!pools.length){stateText='Tournoi configuré · poules à générer';actions=`<button class="btn primary" data-generate="${t.id}">Générer les poules</button>`;}
+      else if(poolsReady && !knockout.length){stateText='Toutes les rencontres de poule sont validées · tableau final disponible';actions=`<button class="btn primary" data-final-generate="${t.id}">Générer le tableau final</button><button class="btn secondary" data-scroll-target="adminMatchesHeading">Voir les rencontres</button>`;}
+      else if(finalConfirmed){stateText='Tournoi terminé · classement final disponible';actions=`<button class="btn secondary" data-scroll-target="adminMatchesHeading">Consulter les résultats</button>`;}
+      else if(knockout.length){stateText='Phase finale en cours';actions=`<button class="btn secondary" data-scroll-target="adminMatchesHeading">Voir le tableau final & arbitrage</button>`;}
+      else{const pending=pools.filter(m=>m.status!=='confirmed').length;stateText=`Phase de poules · ${pending} rencontre(s) à terminer`;actions=`<button class="btn secondary" data-scroll-target="adminMatchesHeading">Voir les rencontres & arbitrage</button>`;}
+      return `<article class="match-card tournament-lifecycle-card"><div class="tournament-card-main"><div class="tournament-card-info"><b>${esc(t.name)}</b><p class="note">${t.players_count} joueur(s) validé(s) · ${t.date||'Date non définie'}</p>${statusTag(t.status)}<span class="lifecycle-note ${poolsReady?'ready':knockout.length?'ongoing':''}">${esc(stateText)}</span></div><div class="actions tournament-card-actions">${actions}</div></div></article>`;
+    }).join('') : '<div class="empty">Vous n’avez pas encore créé de tournoi.</div>';
     $('#adminEntries').innerHTML = (data.entries || []).length ? data.entries.map(e => `<article class="match-card entry-row"><div class="entry-person">${e.avatar ? `<img class="avatar" src="${esc(e.avatar)}">` : `<div class="avatar">${esc(e.name.slice(0, 1).toUpperCase())}</div>`}<div><b>${esc(e.name)}</b><small>${esc(e.email)} · ${esc(e.club || 'Sans club')} · ${e.rank} pts · ${esc(e.tournament_name)}</small>${statusTag(e.entry_status)}</div></div><div class="actions">${e.entry_status === 'pending' ? `<button class="btn primary" data-entry="${e.entry_id}" data-value="approved">Approuver</button><button class="btn secondary" data-entry="${e.entry_id}" data-value="rejected">Refuser</button>` : ''}</div></article>`).join('') : '<div class="empty">Aucune demande en attente.</div>';
     $('#adminMatches').innerHTML = (data.all_matches || []).length ? data.all_matches.map(m => matchCard(m, 'admin')).join('') : '<div class="empty">Aucune rencontre générée.</div>';
     const allMatches=data.all_matches||[], activeTournaments=(data.tournaments||[]).filter(t=>t.status==='ongoing');
@@ -515,7 +536,7 @@ function renderAdmin() {
     });
     if(!priorityParts.length) priorityParts.push('<div class="empty">Aucune décision urgente. Les actions importantes apparaîtront ici au fur et à mesure du tournoi.</div>');
     $('#adminPriorityContent').innerHTML=`<div class="priority-counters"><span><b>${disputed}</b> contestation(s)</span><span><b>${review}</b> score(s) à confirmer</span><span><b>${todo}</b> score(s) à saisir</span><span><b>${pendingEntries}</b> inscription(s) en attente</span></div><div class="priority-tasks">${priorityParts.join('')}</div>`;
-    $$('[data-final-generate]').forEach(b=>b.onclick=async()=>{if(!confirm('Générer les demi-finales à partir des deux premiers de chaque poule ? Cette action est définitive.'))return;await act('admin_generate_final',{id:+b.dataset.finalGenerate});});
+    $$('[data-final-generate]').forEach(b=>b.onclick=async()=>{if(!confirm('Générer le tableau à élimination directe à partir des classements de poule ? Cette action est définitive.'))return;await act('admin_generate_final',{id:+b.dataset.finalGenerate});});
     $$('[data-scroll-target]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.scrollTarget)?.scrollIntoView({behavior:'smooth',block:'start'}));
     $$('[data-state]').forEach(b => b.onclick = async () => act('admin_tournament_status', { id: +b.dataset.state, status: b.dataset.value }));
     $$('[data-generate]').forEach(b => b.onclick = async () => act('admin_generate', { id: +b.dataset.generate }));
@@ -591,6 +612,18 @@ $('#createTournament').onsubmit = async e => { e.preventDefault(); const f = Obj
 $('#changePassword').onsubmit = async e => { e.preventDefault(); try { await post('admin_change_password', Object.fromEntries(new FormData(e.target))); toast('Mot de passe modifié.'); e.target.reset() } catch (err) { toast(err.message) } };
 $('#forcePasswordForm').onsubmit = async e => { e.preventDefault(); try { await post('admin_change_password',{new:new FormData(e.target).get('password')}); toast('Mot de passe personnel enregistré.'); e.target.reset(); await refresh(); } catch(err){toast(err.message)} };
 $('#createAdminForm').onsubmit = async e => { e.preventDefault(); const f=Object.fromEntries(new FormData(e.target)); try { const r=await post('create_admin',f); $('#adminCreateResult').textContent=`Compte créé : ${r.email}. Mot de passe temporaire : ${r.temporary_password}. À transmettre de façon sécurisée.`; e.target.reset(); } catch(err){$('#adminCreateResult').textContent=err.message;} };
+$('#adminUsersList').addEventListener('click',async e=>{
+ const edit=e.target.closest('[data-admin-edit]'),del=e.target.closest('[data-admin-delete]');
+ if(edit){const p=(data.adminProfiles||[]).find(x=>x.id===edit.dataset.adminEdit);if(!p)return;
+   const display_name=prompt('Nom affiché :',p.display_name||'');if(display_name===null)return;
+   const email=prompt('Adresse e-mail :',p.email||'');if(email===null)return;
+   try{await post('manage_admin',{operation:'update',id:p.id,display_name,email});toast('Compte administrateur modifié.');await refresh();}catch(err){toast(err.message);}
+ }
+ if(del){const p=(data.adminProfiles||[]).find(x=>x.id===del.dataset.adminDelete);if(!p)return;
+   if(!confirm(`Supprimer définitivement le compte administrateur ${p.email} ?`))return;
+   try{await post('manage_admin',{operation:'delete',id:p.id});toast('Compte administrateur supprimé.');await refresh();}catch(err){toast(err.message);}
+ }
+});
 
 function resetDemoMatches() {
     demoFinalMatches[0].status = 'review'; demoFinalMatches[0].score = '3 – 1'; demoFinalMatches[0].detail = 'Score transmis · en attente de confirmation';
