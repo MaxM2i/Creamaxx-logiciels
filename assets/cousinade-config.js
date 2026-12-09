@@ -1,14 +1,9 @@
   /* ═════════ CONFIGURATION SUPABASE ═════════
        Renseigner l'URL et la clé publishable/anon du projet Supabase.
        Ne jamais placer la clé service_role dans le navigateur. */
-    const SUPABASE_URL = 'https://ypzhlreiytyblbiwndoo.supabase.co';
-    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bp8cv2cUF3vizamMePJ57Q_46ZC4H1c';
-    const COUSINADE_SLUG = new URLSearchParams(window.location.search).get('cousinade') || 'cousinade-2027';
-    const supabaseReady = !!(window.supabase && SUPABASE_URL.startsWith('https://')
-      && !SUPABASE_URL.includes('ypzhlreiytyblbiwndoo') && !SUPABASE_ANON_KEY.includes('sb_publishable_bp8cv2cUF3vizamMePJ57Q_46ZC4H1c'));
-    const supabaseClient = supabaseReady
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
+    window.SUPABASE_URL = 'https://ypzhlreiytyblbiwndoo.supabase.co';
+    window.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bp8cv2cUF3vizamMePJ57Q_46ZC4H1c';
+    const supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
     let adminHouseholds = [];
 
     /* ═════════ BASE DE DONNÉES (localStorage + synchronisation Supabase des foyers) ═════════ */
