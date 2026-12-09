@@ -524,6 +524,9 @@
     }
 
     @media(max-width:640px) {
+      .foyer-layout { grid-template-columns:1fr !important; }
+      .foyer-layout > .card:first-child { order:2; }
+      .foyer-layout > .card:nth-child(2) { order:1; }
       .navlink {
         padding: 8px 10px;
         font-size: 13px
@@ -625,7 +628,7 @@
         <h2 style="margin:14px 0 6px">Mon foyer 👨‍👩‍👧</h2>
         <p class="lead">Déclarez les membres de votre foyer : ces informations seront reportées automatiquement dans le
           sondage et les menus (et restent modifiables partout).</p>
-        <div class="grid" style="grid-template-columns:1fr 2fr; margin-top:22px">
+        <div class="grid foyer-layout" style="grid-template-columns:1fr 2fr; margin-top:22px">
           <div class="card" style="text-align:center">
             <h3>Photo du foyer</h3>
             <div id="foyerPhotoBox" style="margin:14px 0"></div>
@@ -637,7 +640,7 @@
           <div class="card">
             <div class="grid" style="grid-template-columns:1fr 1fr">
               <div><label>Votre prénom</label><input id="foPrenom" placeholder="Ex : Marie" /></div>
-              <div><label>Nom de famille</label><input id="foNom" value="Grandclement" /></div>
+              <div><label>Nom de famille</label><input id="foNom" value="Granclement" /></div>
             </div>
             <div id="dupWarn"></div>
             <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
@@ -656,13 +659,17 @@
 <!-- SONDAGE DATE -->
 <section class=" view" id="v-sondage">
               <div class="wrap">
-                <span class="chip"><span class="dot"></span> Sondage en cours</span>
+                <span class="chip" id="dateModeChip"><span class="dot"></span> Sondage en cours</span>
                 <h2 style="margin:14px 0 6px">Quand aura lieu la prochaine cousinade ? 🗓</h2>
-                <p class="lead">Été 2027 — sélectionnez <b>tous les week-ends</b> qui conviennent à votre foyer, puis
-                  validez. Le reste du site s'ouvrira après votre vote !</p>
+                <p class="lead" id="pollIntro">Sélectionnez <b>toutes les dates</b> qui conviennent à votre foyer, puis validez.</p>
+                <div id="fixedDateNotice" class="card" style="display:none;margin:20px 0">
+                  <h3>📅 Date retenue pour la cousinade</h3>
+                  <p id="fixedDateText" class="lead" style="margin-top:8px"></p>
+                </div>
+                <div id="pollVotingArea">
                 <div class="grid" style="grid-template-columns:1fr 1fr; margin:20px 0">
                   <div><label>Votre prénom</label><input id="pollPrenom" placeholder="Ex : Marie" /></div>
-                  <div><label>Nom de famille</label><input id="pollNom" value="Grandclement" /></div>
+                  <div><label>Nom de famille</label><input id="pollNom" value="Granclement" /></div>
                   <div><label>Conjoint(e) — facultatif</label><input id="pollConjoint" placeholder="Ex : Paul" /></div>
                   <div><label>E-mail — facultatif, pour être notifié(e) des changements importants (date définitive,
                       validation des menus…)</label>
@@ -678,7 +685,8 @@
                 <label style="margin-top:22px">Week-ends possibles (plusieurs choix possibles)</label>
                 <div id="pollList" style="display:grid; gap:12px"></div>
                 <button class="btn" style="margin-top:20px" onclick="confirmPoll()">✓ Voter</button>
-                <div class="card" style="margin-top:28px">
+                </div>
+                <div class="card" style="margin-top:28px" id="pollResultsCard">
                   <h3>📊 Résultats en direct</h3>
                   <div id="pollResults" style="margin-top:12px"></div>
                 </div>
@@ -739,7 +747,7 @@
         <div class="card" style="margin:20px 0">
           <div class="grid" style="grid-template-columns:1fr 1fr">
             <div><label>Votre prénom</label><input id="inPrenom" placeholder="Ex : Marie" /></div>
-            <div><label>Nom de famille</label><input id="inNom" value="Grandclement" /></div>
+            <div><label>Nom de famille</label><input id="inNom" value="Granclement" /></div>
           </div>
           <label style="margin-top:14px">Pour qui choisissez-vous ?</label>
           <div class="persoSel" id="memberSel"></div>
@@ -889,8 +897,27 @@
         <label for="newCousinadeName">Nom de la cousinade</label>
         <input id="newCousinadeName" type="text" maxlength="120" placeholder="Ex. Cousinade des Martin 2027" required />
         <label for="newCousinadeSlug">Identifiant URL</label>
-        <input id="newCousinadeSlug" type="text" maxlength="80" pattern="[a-z0-9]+([\-][a-z0-9]+)*" placeholder="cousinade-martin-2027" required />
+        <input id="newCousinadeSlug" type="text" maxlength="80" pattern="[a-z0-9]+([\\-][a-z0-9]+)*" placeholder="cousinade-martin-2027" required />
         <p class="admin-modal-help">Utilisé dans l’adresse du site. Lettres minuscules, chiffres et tirets uniquement.</p>
+
+        <label for="newCousinadeFamilies">Nom(s) de famille par défaut</label>
+        <textarea id="newCousinadeFamilies" rows="2" placeholder="Granclement&#10;Dupont">Granclement</textarea>
+        <p class="admin-modal-help">Un nom par ligne ou séparé par une virgule. Ils seront proposés par défaut dans les formulaires des foyers et des votes.</p>
+
+        <label for="newCousinadeDateMode">Définition de la date</label>
+        <select id="newCousinadeDateMode">
+          <option value="fixed">Fixer une date définitive</option>
+          <option value="poll" selected>Organiser un sondage entre plusieurs dates</option>
+        </select>
+        <div id="newCousinadeFixedDateBox">
+          <label for="newCousinadeFixedDate">Date de la cousinade</label>
+          <input id="newCousinadeFixedDate" type="date" />
+        </div>
+        <div id="newCousinadePollDatesBox">
+          <label for="newCousinadePollDates">Dates proposées au sondage</label>
+          <textarea id="newCousinadePollDates" rows="4" placeholder="2027-06-05&#10;2027-06-12&#10;2027-06-19"></textarea>
+          <p class="admin-modal-help">Une date par ligne au format JJ/MM/AAAA ou AAAA-MM-JJ. Les familles pourront sélectionner toutes les dates qui leur conviennent.</p>
+        </div>
         <div id="createCousinadeError" class="admin-modal-help" role="alert"></div>
         <div class="admin-modal-actions">
           <button class="btn ghost" type="button" onclick="closeAdminModal('createCousinadeModal')">Annuler</button>

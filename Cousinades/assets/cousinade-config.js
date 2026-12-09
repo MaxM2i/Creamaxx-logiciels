@@ -62,10 +62,10 @@
       if (!db.poll.votes || typeof db.poll.votes !== 'object') db.poll.votes = {};
       /* normalise les anciens votes (chaînes) vers le format foyer */
       for (const k in db.poll.votes) {
-        db.poll.votes[k] = (db.poll.votes[k] || []).map(v => typeof v === 'string' ? { prenom: v, nom: 'Grandclement', membres: [], email: '' } : v);
+        db.poll.votes[k] = (db.poll.votes[k] || []).map(v => typeof v === 'string' ? { prenom: v, nom: 'Granclement', membres: [], email: '' } : v);
       }
       ['families', 'options', 'photos'].forEach(k => { if (!Array.isArray(db[k])) db[k] = d[k]; });
-      db.families.forEach(f => { f.enfants = Array.isArray(f.enfants) ? f.enfants : []; f.choix = f.choix || {}; f.nom = f.nom || 'Grandclement'; f.conjoint = f.conjoint || ''; f.email = f.email || ''; });
+      db.families.forEach(f => { f.enfants = Array.isArray(f.enfants) ? f.enfants : []; f.choix = f.choix || {}; f.nom = f.nom || 'Granclement'; f.conjoint = f.conjoint || ''; f.email = f.email || ''; });
       if (!db.votes || typeof db.votes !== 'object') db.votes = {};
       if (!db.payments || typeof db.payments !== 'object') db.payments = {};
       return db;
@@ -84,6 +84,61 @@
     let activeCousinadeId = null;
     let activeCousinadeSlug = COUSINADE_SLUG;
     let availableCousinades = [];
+let activeCousinadeSettings = { family_names: ['Granclement'], date_mode: 'poll', fixed_date: null, date_options: [] };
+
+function normalizeFamilyNames(value) {
+  const values = Array.isArray(value) ? value : String(value || '').split(/[\n,;]+/);
+  const clean = [...new Set(values.map(v => String(v || '').trim()).filter(Boolean))];
+  return clean.length ? clean : ['Granclement'];
+}
+function parseDateOptions(value) {
+  return String(value || '').split(/[\n,;,]+/).map(v => v.trim()).filter(Boolean).map(v => {
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(v)) {
+      const [d,m,y] = v.split('/'); return `${y}-${m}-${d}`;
+    }
+    return v;
+  }).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)));
+}
+function applyCousinadeSettings(settings) {
+  activeCousinadeSettings = {
+    family_names: normalizeFamilyNames(settings?.family_names),
+    date_mode: settings?.date_mode === 'fixed' ? 'fixed' : 'poll',
+    fixed_date: settings?.fixed_date || null,
+    date_options: Array.isArray(settings?.date_options) ? settings.date_options : []
+  };
+  const names = activeCousinadeSettings.family_names;
+  ['foNom','pollNom','inNom'].forEach(id => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    let listId = id + 'FamilyNames';
+    let list = document.getElementById(listId);
+    if (!list) { list = document.createElement('datalist'); list.id = listId; input.insertAdjacentElement('afterend', list); input.setAttribute('list', listId); }
+    list.innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
+    if (!input.value || ['Granclement','Granclement'].includes(input.value)) input.value = names[0];
+  });
+  const fixed = activeCousinadeSettings.date_mode === 'fixed' && activeCousinadeSettings.fixed_date;
+  const voting = document.getElementById('pollVotingArea');
+  const notice = document.getElementById('fixedDateNotice');
+  const text = document.getElementById('fixedDateText');
+  const intro = document.getElementById('pollIntro');
+  const results = document.getElementById('pollResultsCard');
+  if (voting) voting.style.display = fixed ? 'none' : '';
+  if (notice) notice.style.display = fixed ? 'block' : 'none';
+  if (results) results.style.display = fixed ? 'none' : '';
+  if (text && fixed) text.textContent = fmtDate(activeCousinadeSettings.fixed_date);
+  if (intro) intro.textContent = fixed ? 'La date de cette cousinade a été fixée par les organisateurs.' : 'Sélectionnez toutes les dates qui conviennent à votre foyer, puis validez.';
+  const chip = document.getElementById('dateModeChip');
+  if (chip) chip.innerHTML = `<span class="dot"></span> ${fixed ? 'Date définitive' : 'Sondage en cours'}`;
+  if (!fixed && activeCousinadeSettings.date_options.length) DB.poll.dates = activeCousinadeSettings.date_options.slice();
+  if (fixed) DB.event.date = activeCousinadeSettings.fixed_date;
+}
+async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
+  if (!supabaseReady || !supabaseClient) return;
+  const { data, error } = await supabaseClient.from('Couz_cousinades')
+    .select('family_names,date_mode,fixed_date,date_options').eq('slug', slug).maybeSingle();
+  if (error) { console.warn('Paramètres de cousinade indisponibles :', error.message); return; }
+  if (data) { applyCousinadeSettings(data); renderAll(); }
+}
 
     async function ensureAdminAccess() {
       requireSupabase();
@@ -108,7 +163,7 @@
       if (globalRole) {
         currentAdminRole = 'global';
         const { data: events, error } = await supabaseClient
-          .from('Couz_cousinades').select('id,name,slug').order('name');
+          .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options').order('name');
         if (error) throw error;
         availableCousinades = events || [];
         if (!availableCousinades.length) throw new Error('Aucune cousinade créée. Créez-en une depuis la console globale.');
@@ -119,7 +174,7 @@
       }
 
       const { data: event, error: eventError } = await supabaseClient
-        .from('Couz_cousinades').select('id,name,slug').eq('slug', COUSINADE_SLUG).single();
+        .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options').eq('slug', COUSINADE_SLUG).single();
       if (eventError || !event) throw new Error('Cousinade introuvable dans Supabase.');
       const { data: membership, error } = await supabaseClient
         .from('Couz_admins_famille').select('id')
@@ -140,6 +195,13 @@
       if (!event) return;
       activeCousinadeId = event.id;
       activeCousinadeSlug = event.slug;
+      const { data: savedEventData, error: savedEventError } = await supabaseClient
+        .from('Couz_contenus').select('payload').eq('cousinade_id', event.id).maybeSingle();
+      if (savedEventError) throw savedEventError;
+      DB = savedEventData?.payload ? migrate(savedEventData.payload) : migrate(null);
+      applyCousinadeSettings(event);
+      localStorage.setItem('cousinade_db', JSON.stringify(DB));
+      renderAll();
       await loadAdminHouseholds();
       const label = document.getElementById('adminCousinadeName');
       if (label) label.textContent = event.name;
@@ -168,10 +230,22 @@
       const errorBox = document.getElementById('createCousinadeError');
       nameInput.value = '';
       slugInput.value = '';
+      const familyInput = document.getElementById('newCousinadeFamilies'); if (familyInput) familyInput.value = 'Martin';
+      const modeInput = document.getElementById('newCousinadeDateMode'); if (modeInput) modeInput.value = 'poll';
+      const fixedInput = document.getElementById('newCousinadeFixedDate'); if (fixedInput) fixedInput.value = '';
+      const datesInput = document.getElementById('newCousinadePollDates'); if (datesInput) datesInput.value = '';
+      updateNewCousinadeDateFields();
       errorBox.textContent = '';
       openAdminModal('createCousinadeModal');
     }
-    async function submitCreateCousinade(event) {
+    function updateNewCousinadeDateFields() {
+  const mode = document.getElementById('newCousinadeDateMode')?.value || 'poll';
+  const fixedBox = document.getElementById('newCousinadeFixedDateBox');
+  const pollBox = document.getElementById('newCousinadePollDatesBox');
+  if (fixedBox) fixedBox.style.display = mode === 'fixed' ? 'block' : 'none';
+  if (pollBox) pollBox.style.display = mode === 'poll' ? 'block' : 'none';
+}
+async function submitCreateCousinade(event) {
       event.preventDefault();
       if (currentAdminRole !== 'global') return;
       const name = document.getElementById('newCousinadeName').value.trim();
@@ -182,18 +256,39 @@
         errorBox.textContent = 'Vérifiez le nom et le format de l’identifiant URL.';
         return;
       }
+      const dateMode = document.getElementById('newCousinadeDateMode')?.value || 'poll';
+      const fixedDate = document.getElementById('newCousinadeFixedDate')?.value || '';
+      const dateOptions = parseDateOptions(document.getElementById('newCousinadePollDates')?.value || '');
+      if (dateMode === 'fixed' && !fixedDate) { errorBox.textContent = 'Choisissez la date définitive de la cousinade.'; return; }
+      if (dateMode === 'poll' && dateOptions.length < 2) { errorBox.textContent = 'Ajoutez au moins deux dates valides pour le sondage.'; return; }
       submit.disabled = true;
       submit.textContent = 'Création…';
       errorBox.textContent = '';
       try {
         const { data, error } = await supabaseClient.from('Couz_cousinades')
-          .insert({ name, slug }).select('id,name,slug').single();
+          .insert({
+          name, slug,
+          family_names: normalizeFamilyNames(document.getElementById('newCousinadeFamilies')?.value),
+          date_mode: document.getElementById('newCousinadeDateMode')?.value || 'poll',
+          fixed_date: document.getElementById('newCousinadeDateMode')?.value === 'fixed'
+            ? (document.getElementById('newCousinadeFixedDate')?.value || null) : null,
+          date_options: document.getElementById('newCousinadeDateMode')?.value === 'poll'
+            ? parseDateOptions(document.getElementById('newCousinadePollDates')?.value) : []
+        }).select('id,name,slug,family_names,date_mode,fixed_date,date_options').single();
         if (error) throw error;
         availableCousinades.push(data);
         activeCousinadeId = data.id;
         activeCousinadeSlug = data.slug;
+        DB = migrate(null);
+        DB.event.title = name;
+        if (data.date_mode === 'fixed' && data.fixed_date) DB.event.date = data.fixed_date;
+        if (data.date_mode === 'poll' && Array.isArray(data.date_options)) DB.poll.dates = data.date_options.slice();
+        applyCousinadeSettings(data);
+        localStorage.setItem('cousinade_db', JSON.stringify(DB));
+        save();
         closeAdminModal('createCousinadeModal');
         renderAdminCousinadeControls();
+        renderAll();
         await loadAdminHouseholds();
         toast('Cousinade créée.');
       } catch (error) {
@@ -409,7 +504,7 @@
     /* ═════════ MON FOYER ═════════ */
     function renderFoyer() {
       const f = myFamily();
-      foPrenom.value = f?.prenom || ''; foNom.value = f?.nom || 'Grandclement';
+      foPrenom.value = f?.prenom || ''; foNom.value = f?.nom || 'Granclement';
       foConjoint.value = f?.conjoint || ''; foEmail.value = f?.email || '';
       foKids.innerHTML = (f?.enfants || []).map((k, i) => `
     <div class="admin-row"><input data-fokid="${i}" value="${esc(k)}" placeholder="Prénom de l'enfant"/>
@@ -443,7 +538,7 @@
     /* avertit si un autre foyer porte déjà le même prénom + nom */
     function checkDup() {
       const w = document.getElementById('dupWarn');
-      const prenom = foPrenom.value.trim().toLowerCase(), nom = (foNom.value.trim() || 'grandclement').toLowerCase();
+      const prenom = foPrenom.value.trim().toLowerCase(), nom = (foNom.value.trim() || 'granclement').toLowerCase();
       const me = sessionStorage.getItem('cousinade_prenom') || '';
       const dup = DB.families.find(f => f.prenom.toLowerCase() === prenom && f.nom.toLowerCase() === nom && f.prenom !== me);
       w.innerHTML = dup
@@ -452,7 +547,7 @@
     }
     document.addEventListener('input', e => { if (e.target.id === 'foPrenom' || e.target.id === 'foNom') checkDup(); });
     function saveFoyer() {
-      const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Grandclement';
+      const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
       if (!prenom) return toast('Indiquez votre prénom 🙂');
       const dup = DB.families.find(f => f.prenom.toLowerCase() === prenom.toLowerCase() && f.nom.toLowerCase() === nom.toLowerCase() && f.prenom !== sessionStorage.getItem('cousinade_prenom'));
       if (dup && !confirm(`Un foyer « ${dup.prenom} ${dup.nom} » existe déjà. Enregistrer quand même ?`)) return;
@@ -474,7 +569,7 @@
       const list = document.getElementById('pollList'); if (!list) return;
       const my = DB.families.find(f => f.prenom === sessionStorage.getItem('cousinade_prenom'));
       document.getElementById('pollPrenom').value = my?.prenom || '';
-      document.getElementById('pollNom').value = my?.nom || 'Grandclement';
+      document.getElementById('pollNom').value = my?.nom || 'Granclement';
       document.getElementById('pollConjoint').value = my?.conjoint || '';
       document.getElementById('pollEmail').value = my?.email || '';
       const kids = my?.enfants || [];
@@ -511,7 +606,7 @@
     }
     function confirmPoll() {
       const prenom = document.getElementById('pollPrenom').value.trim();
-      const nom = document.getElementById('pollNom').value.trim() || 'Grandclement';
+      const nom = document.getElementById('pollNom').value.trim() || 'Granclement';
       if (!prenom) return toast('Indiquez votre prénom 🙂');
       const selDates = [...document.querySelectorAll('#pollList .opt.sel')].map(b => b.dataset.date);
       if (!selDates.length) return toast('Sélectionnez au moins un week-end 📅');
@@ -571,7 +666,7 @@
     function renderMenu() {
       const f = myFamily();
       document.getElementById('inPrenom').value = f?.prenom || '';
-      document.getElementById('inNom').value = f?.nom || 'Grandclement';
+      document.getElementById('inNom').value = f?.nom || 'Granclement';
       const members = membersOf(f);
       if (!currentMember && members.length) currentMember = members[0].name;
       if (currentMember && !members.some(m => m.name === currentMember)) currentMember = members[0]?.name || null;
@@ -623,7 +718,7 @@
     function confirmMenu() {
       if (deadlinePassed()) return toast('⏰ Date butoir dépassée — contactez les organisateurs.');
       const prenom = document.getElementById('inPrenom').value.trim();
-      const nom = document.getElementById('inNom').value.trim() || 'Grandclement';
+      const nom = document.getElementById('inNom').value.trim() || 'Granclement';
       if (!prenom) return toast("Indiquez d'abord votre prénom 🙂");
       let f = DB.families.find(f => f.prenom === prenom);
       if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
@@ -850,24 +945,25 @@ async function ensureAdminAccess() {
   if (globalError) throw globalError;
   if (globalRole) {
     currentAdminRole = 'global';
-    const { data: events, error } = await supabaseClient.from('Couz_cousinades').select('id,name,slug').order('name');
+    const { data: events, error } = await supabaseClient.from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options').order('name');
     if (error) throw error;
     availableCousinades = events || [];
     if (!availableCousinades.length) throw new Error('Aucune cousinade créée.');
     const selected = availableCousinades.find(x => x.slug === COUSINADE_SLUG) || availableCousinades[0];
-    activeCousinadeId = selected.id; activeCousinadeSlug = selected.slug;
+    activeCousinadeId = selected.id; activeCousinadeSlug = selected.slug; applyCousinadeSettings(selected);
   } else {
     const { data: event, error: eventError } = await supabaseClient.from('Couz_cousinades')
-      .select('id,name,slug').eq('slug', COUSINADE_SLUG).single();
+      .select('id,name,slug,family_names,date_mode,fixed_date,date_options').eq('slug', COUSINADE_SLUG).single();
     if (eventError || !event) throw new Error('Cousinade introuvable.');
     const { data: membership, error } = await supabaseClient.from('Couz_admins_famille')
       .select('id').eq('user_id', user.id).eq('cousinade_id', event.id).maybeSingle();
     if (error || !membership) { await supabaseClient.auth.signOut(); throw new Error('Ce compte n’est pas administrateur de cette cousinade.'); }
-    currentAdminRole = 'family'; activeCousinadeId = event.id; activeCousinadeSlug = event.slug; availableCousinades = [event];
+    currentAdminRole = 'family'; activeCousinadeId = event.id; activeCousinadeSlug = event.slug; availableCousinades = [event]; applyCousinadeSettings(event);
   }
   const { data: saved } = await supabaseClient.from('Couz_contenus').select('payload')
     .eq('cousinade_id', activeCousinadeId).maybeSingle();
   if (saved?.payload) { DB = migrate(saved.payload); localStorage.setItem('cousinade_db', JSON.stringify(DB)); }
+  applyCousinadeSettings(availableCousinades.find(x => x.id === activeCousinadeId) || {});
   const bar = document.getElementById('adminSessionBar');
   if (bar) {
     bar.style.display = 'block';
@@ -966,7 +1062,7 @@ async function syncHouseholdToSupabase(f) {
   f.supabase_id = data; f.access_code = code; save();
 }
 function saveFoyer() {
-  const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Grandclement';
+  const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
   const code = document.getElementById('foCode').value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG);
   if (!prenom) return toast('Indiquez votre prénom 🙂');
   if (!code || code.length < 4) return toast('Choisissez un code de connexion d’au moins 4 caractères.');
@@ -1011,6 +1107,7 @@ async function initializeHouseholdSync() {
     const { data, error } = await supabaseClient.from('Couz_cousinades')
       .select('id').eq('slug', COUSINADE_SLUG).single();
     if (!error && data) activeCousinadeId = data.id;
+    await loadCousinadeSettings(COUSINADE_SLUG);
   } catch (e) { console.warn('Initialisation Supabase foyer différée :', e.message || e); }
 }
 initializeHouseholdSync();
@@ -1029,6 +1126,9 @@ initializeHouseholdSync();
     slug.addEventListener('input', () => { slug.dataset.manual = '1'; });
   }
   if (createForm) createForm.addEventListener('submit', submitCreateCousinade);
+  const dateModeSelect = document.getElementById('newCousinadeDateMode');
+  if (dateModeSelect) dateModeSelect.addEventListener('change', updateNewCousinadeDateFields);
+  updateNewCousinadeDateFields();
   if (assignForm) assignForm.addEventListener('submit', submitAssignFamilyAdmin);
   ['createCousinadeModal', 'assignFamilyAdminModal'].forEach(id => {
     const modal = document.getElementById(id);

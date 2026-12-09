@@ -32,3 +32,16 @@ Toutes les nouvelles tables et fonctions portent le préfixe `Couz_`. Aucune tab
 ## Gestion des cousinades et des administrateurs
 
 L’administration globale dispose de formulaires intégrés à l’interface pour créer une cousinade (nom + identifiant URL) et attribuer un administrateur familial (e-mail du compte Supabase existant). Les formulaires affichent les erreurs de validation et de Supabase sans utiliser de fenêtres `prompt()`.
+
+
+## Paramètres de création d'une cousinade
+
+La version actuelle ajoute sur `Couz_cousinades` les colonnes suivantes :
+- `family_names` : noms de famille proposés par défaut dans les formulaires (un ou plusieurs).
+- `date_mode` : `fixed` pour une date définitive ou `poll` pour un sondage.
+- `fixed_date` : date définitive lorsque le mode `fixed` est choisi.
+- `date_options` : liste des dates proposées lorsque le mode `poll` est choisi.
+
+**Important :** exécutez à nouveau le fichier `supabase.sql` dans le SQL Editor de Supabase avant d'utiliser la création de cousinade. Les instructions `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` ajoutent uniquement les nouvelles colonnes `Couz_` et ne modifient aucune table Creamaxx existante.
+
+Sur mobile, le formulaire du foyer passe en premier et le panneau « Photo du foyer » s'affiche en dessous.

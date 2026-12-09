@@ -9,6 +9,13 @@ create table if not exists public."Couz_cousinades" (
   name text not null,
   created_at timestamptz not null default now()
 );
+-- Paramètres propres à chaque cousinade : noms de familles et mode de choix de la date.
+alter table public."Couz_cousinades"
+  add column if not exists family_names text[] not null default array['Granclement']::text[],
+  add column if not exists date_mode text not null default 'poll',
+  add column if not exists fixed_date date,
+  add column if not exists date_options jsonb not null default '[]'::jsonb;
+
 create table if not exists public."Couz_admins_global" (
   user_id uuid primary key references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
