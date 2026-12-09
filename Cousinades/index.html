@@ -529,6 +529,48 @@
         font-size: 13px
       }
     }
+
+    .admin-actions {
+      display:flex; flex-wrap:wrap; gap:12px; align-items:stretch;
+      margin:16px 0; padding:16px; border:1px solid var(--line);
+      border-radius:14px; background:var(--bg2);
+    }
+    .admin-action {
+      display:flex; align-items:center; gap:12px; min-width:220px;
+      flex:1; padding:13px 15px; border:1px solid var(--line);
+      border-radius:11px; background:var(--panel); color:var(--txt);
+      text-align:left; cursor:pointer; transition:.18s;
+    }
+    .admin-action:hover { border-color:var(--acc); background:var(--panel2); }
+    .admin-action-icon {
+      display:grid; place-items:center; width:38px; height:38px; flex:none;
+      border-radius:10px; background:rgba(79,209,197,.12); color:var(--acc);
+      font-size:20px;
+    }
+    .admin-action-copy { display:flex; flex-direction:column; gap:3px; }
+    .admin-action-copy strong { font-size:14px; }
+    .admin-action-copy small { color:var(--muted); font-size:12px; }
+    .admin-modal {
+      display:none; position:fixed; inset:0; z-index:10000; padding:20px;
+      background:rgba(0,0,0,.72); align-items:center; justify-content:center;
+    }
+    .admin-modal.open { display:flex; }
+    .admin-modal-card {
+      width:min(480px,100%); max-height:90vh; overflow:auto;
+      padding:24px; background:var(--panel); border:1px solid var(--line);
+      border-radius:16px; box-shadow:0 24px 80px #0008;
+    }
+    .admin-modal-head { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
+    .admin-modal-head h2 { font-size:21px; }
+    .admin-modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:22px; }
+    .admin-modal-help { color:var(--muted); font-size:13px; line-height:1.5; margin-top:7px; }
+    @media(max-width:560px) {
+      .admin-action { min-width:100%; }
+      .admin-modal-card { padding:19px; }
+      .admin-modal-actions { flex-direction:column-reverse; }
+      .admin-modal-actions .btn { justify-content:center; width:100%; }
+    }
+
   </style>
 </head>
 
@@ -835,6 +877,51 @@
   </div>
 
   <div class="toast" id="toast"></div>
+
+
+  <div id="createCousinadeModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="createCousinadeTitle">
+    <div class="admin-modal-card">
+      <div class="admin-modal-head">
+        <div><h2 id="createCousinadeTitle">Créer une cousinade</h2><p class="admin-modal-help">Renseignez le nom affiché et son identifiant d’accès.</p></div>
+        <button class="btn ghost small" type="button" onclick="closeAdminModal('createCousinadeModal')" aria-label="Fermer">✕</button>
+      </div>
+      <form id="createCousinadeForm">
+        <label for="newCousinadeName">Nom de la cousinade</label>
+        <input id="newCousinadeName" type="text" maxlength="120" placeholder="Ex. Cousinade des Martin 2027" required />
+        <label for="newCousinadeSlug">Identifiant URL</label>
+        <input id="newCousinadeSlug" type="text" maxlength="80" pattern="[a-z0-9]+([\-][a-z0-9]+)*" placeholder="cousinade-martin-2027" required />
+        <p class="admin-modal-help">Utilisé dans l’adresse du site. Lettres minuscules, chiffres et tirets uniquement.</p>
+        <div id="createCousinadeError" class="admin-modal-help" role="alert"></div>
+        <div class="admin-modal-actions">
+          <button class="btn ghost" type="button" onclick="closeAdminModal('createCousinadeModal')">Annuler</button>
+          <button class="btn" type="submit">Créer la cousinade</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="assignFamilyAdminModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="assignFamilyAdminTitle">
+    <div class="admin-modal-card">
+      <div class="admin-modal-head">
+        <div><h2 id="assignFamilyAdminTitle">Ajouter un administrateur familial</h2><p class="admin-modal-help">Attribuez les droits d’administration pour la cousinade sélectionnée.</p></div>
+        <button class="btn ghost small" type="button" onclick="closeAdminModal('assignFamilyAdminModal')" aria-label="Fermer">✕</button>
+      </div>
+      <form id="assignFamilyAdminForm">
+        <div class="card" style="padding:12px;margin:16px 0;background:var(--bg2)">
+          <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">Cousinade concernée</div>
+          <strong id="assignFamilyAdminCousinade">—</strong>
+        </div>
+        <label for="familyAdminEmail">Adresse e-mail du compte</label>
+        <input id="familyAdminEmail" type="email" autocomplete="email" placeholder="prenom@exemple.fr" required />
+        <p class="admin-modal-help">La personne doit déjà disposer d’un compte sur cette plateforme (Supabase Auth).</p>
+        <div id="assignFamilyAdminError" class="admin-modal-help" role="alert"></div>
+        <div class="admin-modal-actions">
+          <button class="btn ghost" type="button" onclick="closeAdminModal('assignFamilyAdminModal')">Annuler</button>
+          <button class="btn" type="submit">Attribuer les droits</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <div id="adminAuthModal" style="display:none;position:fixed;inset:0;background:#000b;z-index:9999;align-items:center;justify-content:center;padding:20px">
     <div class="card" style="width:min(420px,100%);padding:24px">

@@ -145,45 +145,117 @@
       if (label) label.textContent = event.name;
     }
 
-    async function createCousinadeFromAdmin() {
+    function openAdminModal(id) {
+      const modal = document.getElementById(id);
+      if (!modal) return;
+      modal.classList.add('open');
+      const firstInput = modal.querySelector('input');
+      if (firstInput) setTimeout(() => firstInput.focus(), 0);
+    }
+    function closeAdminModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) modal.classList.remove('open');
+    }
+    function slugifyCousinade(value) {
+      return String(value || '').toLowerCase().normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+    }
+    function createCousinadeFromAdmin() {
       if (currentAdminRole !== 'global') return;
-      const name = prompt('Nom de la nouvelle cousinade :');
-      if (!name || !name.trim()) return;
-      const slug = (prompt('Identifiant URL (ex. famille-dupont-2028) :', name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) || '').trim();
-      if (!slug) return;
-      const { data, error } = await supabaseClient.from('Couz_cousinades')
-        .insert({ name: name.trim(), slug }).select('id,name,slug').single();
-      if (error) return toast('Création impossible : ' + error.message);
-      availableCousinades.push(data);
-      activeCousinadeId = data.id;
-      activeCousinadeSlug = data.slug;
-      renderAdminCousinadeControls();
-      await loadAdminHouseholds();
-      toast('Cousinade créée.');
+      const nameInput = document.getElementById('newCousinadeName');
+      const slugInput = document.getElementById('newCousinadeSlug');
+      const errorBox = document.getElementById('createCousinadeError');
+      nameInput.value = '';
+      slugInput.value = '';
+      errorBox.textContent = '';
+      openAdminModal('createCousinadeModal');
+    }
+    async function submitCreateCousinade(event) {
+      event.preventDefault();
+      if (currentAdminRole !== 'global') return;
+      const name = document.getElementById('newCousinadeName').value.trim();
+      const slug = document.getElementById('newCousinadeSlug').value.trim();
+      const errorBox = document.getElementById('createCousinadeError');
+      const submit = document.querySelector('#createCousinadeForm button[type="submit"]');
+      if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+        errorBox.textContent = 'Vérifiez le nom et le format de l’identifiant URL.';
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = 'Création…';
+      errorBox.textContent = '';
+      try {
+        const { data, error } = await supabaseClient.from('Couz_cousinades')
+          .insert({ name, slug }).select('id,name,slug').single();
+        if (error) throw error;
+        availableCousinades.push(data);
+        activeCousinadeId = data.id;
+        activeCousinadeSlug = data.slug;
+        closeAdminModal('createCousinadeModal');
+        renderAdminCousinadeControls();
+        await loadAdminHouseholds();
+        toast('Cousinade créée.');
+      } catch (error) {
+        errorBox.textContent = 'Création impossible : ' + (error.message || error);
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Créer la cousinade';
+      }
     }
 
-    async function assignFamilyAdmin() {
+    function assignFamilyAdmin() {
       if (currentAdminRole !== 'global' || !activeCousinadeId) return;
-      const email = prompt('Adresse e-mail du compte Supabase à nommer administrateur familial :');
+      const selected = availableCousinades.find(c => c.id === activeCousinadeId);
+      document.getElementById('assignFamilyAdminCousinade').textContent = selected?.name || activeCousinadeSlug;
+      document.getElementById('familyAdminEmail').value = '';
+      document.getElementById('assignFamilyAdminError').textContent = '';
+      openAdminModal('assignFamilyAdminModal');
+    }
+    async function submitAssignFamilyAdmin(event) {
+      event.preventDefault();
+      if (currentAdminRole !== 'global' || !activeCousinadeId) return;
+      const email = document.getElementById('familyAdminEmail').value.trim();
+      const errorBox = document.getElementById('assignFamilyAdminError');
+      const submit = document.querySelector('#assignFamilyAdminForm button[type="submit"]');
       if (!email) return;
-      const { data, error } = await supabaseClient.rpc('Couz_attribuer_admin_famille', {
-        p_email: email.trim(), p_cousinade_id: activeCousinadeId
-      });
-      if (error) return toast('Attribution impossible : ' + error.message);
-      toast('Administrateur familial ajouté.');
+      submit.disabled = true;
+      submit.textContent = 'Attribution…';
+      errorBox.textContent = '';
+      try {
+        const { error } = await supabaseClient.rpc('Couz_attribuer_admin_famille', {
+          p_email: email, p_cousinade_id: activeCousinadeId
+        });
+        if (error) throw error;
+        closeAdminModal('assignFamilyAdminModal');
+        toast('Administrateur familial ajouté.');
+      } catch (error) {
+        errorBox.textContent = 'Attribution impossible : ' + (error.message || error);
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Attribuer les droits';
+      }
     }
 
     function renderAdminCousinadeControls() {
       const host = document.getElementById('adminCousinadeControls');
       if (!host) return;
       if (currentAdminRole === 'global') {
-        host.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0">
-          <label style="margin:0">Cousinade</label>
-          <select id="adminCousinadeSelect" onchange="switchAdminCousinade(this.value)" style="max-width:320px">
-            ${availableCousinades.map(c => `<option value="${esc(c.slug)}" ${c.slug===activeCousinadeSlug?'selected':''}>${esc(c.name)}</option>`).join('')}
-          </select>
-          <button class="btn ghost small" onclick="createCousinadeFromAdmin()">＋ Nouvelle cousinade</button>
-          <button class="btn ghost small" onclick="assignFamilyAdmin()">＋ Administrateur familial</button>
+        host.innerHTML = `<div class="admin-actions">
+          <div style="display:flex;flex-direction:column;gap:7px;min-width:min(100%,260px);flex:1">
+            <label for="adminCousinadeSelect" style="margin:0">Cousinade active</label>
+            <select id="adminCousinadeSelect" onchange="switchAdminCousinade(this.value)">
+              ${availableCousinades.map(c => `<option value="${esc(c.slug)}" ${c.slug===activeCousinadeSlug?'selected':''}>${esc(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          <button class="admin-action" type="button" onclick="createCousinadeFromAdmin()">
+            <span class="admin-action-icon">＋</span>
+            <span class="admin-action-copy"><strong>Créer une cousinade</strong><small>Ajouter un nouvel événement familial</small></span>
+          </button>
+          <button class="admin-action" type="button" onclick="assignFamilyAdmin()">
+            <span class="admin-action-icon">♙</span>
+            <span class="admin-action-copy"><strong>Ajouter un administrateur</strong><small>Donner accès à cette cousinade</small></span>
+          </button>
         </div>`;
       } else {
         const c = availableCousinades[0];
@@ -942,3 +1014,32 @@ async function initializeHouseholdSync() {
   } catch (e) { console.warn('Initialisation Supabase foyer différée :', e.message || e); }
 }
 initializeHouseholdSync();
+
+
+// Formulaires d’administration : interactions et génération automatique du slug.
+(function initAdminManagementForms() {
+  const name = document.getElementById('newCousinadeName');
+  const slug = document.getElementById('newCousinadeSlug');
+  const createForm = document.getElementById('createCousinadeForm');
+  const assignForm = document.getElementById('assignFamilyAdminForm');
+  if (name && slug) {
+    name.addEventListener('input', () => {
+      if (!slug.dataset.manual) slug.value = slugifyCousinade(name.value);
+    });
+    slug.addEventListener('input', () => { slug.dataset.manual = '1'; });
+  }
+  if (createForm) createForm.addEventListener('submit', submitCreateCousinade);
+  if (assignForm) assignForm.addEventListener('submit', submitAssignFamilyAdmin);
+  ['createCousinadeModal', 'assignFamilyAdminModal'].forEach(id => {
+    const modal = document.getElementById(id);
+    if (modal) modal.addEventListener('click', event => {
+      if (event.target === modal) closeAdminModal(id);
+    });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      closeAdminModal('createCousinadeModal');
+      closeAdminModal('assignFamilyAdminModal');
+    }
+  });
+})();

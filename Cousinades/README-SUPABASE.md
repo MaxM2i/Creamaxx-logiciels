@@ -28,3 +28,7 @@ Toutes les nouvelles tables et fonctions portent le préfixe `Couz_`. Aucune tab
 - La première version des données est enregistrée depuis le navigateur lors de l'inscription/connexion du foyer ou après une modification administrateur.
 - Les photos importées en base64 sont enregistrées dans le JSONB. Pour une galerie volumineuse, un bucket Supabase Storage dédié sera préférable.
 - Tester les comptes global/familial et le parcours foyer sur un projet de préproduction avant la mise en production.
+
+## Gestion des cousinades et des administrateurs
+
+L’administration globale dispose de formulaires intégrés à l’interface pour créer une cousinade (nom + identifiant URL) et attribuer un administrateur familial (e-mail du compte Supabase existant). Les formulaires affichent les erreurs de validation et de Supabase sans utiliser de fenêtres `prompt()`.
