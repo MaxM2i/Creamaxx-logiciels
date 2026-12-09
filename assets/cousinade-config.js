@@ -5,10 +5,15 @@
     window.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bp8cv2cUF3vizamMePJ57Q_46ZC4H1c';
     const supabase2 = window.supabase2.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);*/
     const COUSINADE_SLUG = new URLSearchParams(window.location.search).get('cousinade') || 'cousinade-2027';
-    const supabaseReady = !!(window.supabase && window.SUPABASE_URL.startsWith('https://')
-      && !window.SUPABASE_URL.includes('VOTRE-PROJET') && !window.SUPABASE_ANON_KEY.includes('VOTRE_CLE'));
+    const supabaseReady = !!(window.supabase && typeof window.supabase.createClient === 'function'
+      && typeof window.SUPABASE_URL === 'string' && window.SUPABASE_URL.startsWith('https://')
+      && !window.SUPABASE_URL.includes('VOTRE-PROJET')
+      && typeof window.SUPABASE_PUBLISHABLE_KEY === 'string'
+      && window.SUPABASE_PUBLISHABLE_KEY.length > 0
+      && !window.SUPABASE_PUBLISHABLE_KEY.includes('VOTRE_CLE'));
     const supabaseClient = supabaseReady
-    window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+      ? window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY)
+      : null;
     
     let adminHouseholds = []; 
 
