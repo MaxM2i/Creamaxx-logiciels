@@ -82,6 +82,16 @@
       color: var(--warn)
     }
 
+    a {
+      color: var(--acc);
+      text-decoration: none;
+      transition: .2s
+    }
+
+    a:hover {
+      color: var(--acc2)
+    }
+
     h1 {
       font-size: clamp(30px, 5vw, 52px);
       line-height: 1.1;
@@ -646,8 +656,8 @@
             <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
             <label>E-mail — facultatif, pour les notifications importantes</label>
             <input id="foEmail" type="email" placeholder="Ex : marie@exemple.fr" />
-            <label>Code de connexion du foyer (à conserver pour vous reconnecter)</label>
-            <input id="foCode" type="password" minlength="4" placeholder="Choisissez un code personnel" />
+            <label>Code de connexion du foyer (à conserver Précieusement - 4 caractères minimum) </label>
+            <input id="foCode" type="password" minlength="4" placeholder="Choisissez un code personnel " />
             <label>Enfants — un champ par enfant</label>
             <div id="foKids" style="display:grid; gap:10px"></div>
             <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
@@ -881,7 +891,7 @@
       </div>
     </section>
 
-    <footer>Cousinade 2027 · Plateforme familiale privée · Accessible à tous les âges ❤<br><small>Copyright © Créamaxx · <a href="https://maxm2i.github.io/Creamaxx-logiciels/" target="_blank" rel="noopener noreferrer">https://maxm2i.github.io/Creamaxx-logiciels/</a></small></footer>
+    <footer>Cousinade 2027 · Plateforme familiale privée · Accessible à tous les âges ❤<br><small>Copyright © · <a href="https://maxm2i.github.io/Creamaxx-logiciels/" target="_blank" rel="noopener noreferrer">Créamaxx</a></small></footer>
   </div>
 
   <div class="toast" id="toast"></div>
