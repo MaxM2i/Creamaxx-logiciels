@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cousinade — Plateforme Familiale</title>
+  
+  <link href="assets/favicon.png" rel="icon">
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --bg2: #11161d;
+      --panel: #151c25;
+      --panel2: #1b2430;
+      --line: #243040;
+      --txt: #e8eef5;
+      --muted: #8fa0b3;
+      --acc: #4fd1c5;
+      --acc2: #63b3ed;
+      --warn: #f6ad55;
+      --ok: #68d391;
+      --bad: #fc8181;
+      --radius: 14px;
+      font-family: "Segoe UI", Inter, system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--txt);
+      min-height: 100vh
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(900px 400px at 80% -10%, rgba(79, 209, 197, .08), transparent),
+        radial-gradient(700px 400px at 0% 100%, rgba(99, 179, 237, .07), transparent);
+    }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--acc);
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 999px;
+      padding: 5px 12px
+    }
+
+    .chip .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok)
+    }
+
+    .chip.blue {
+      color: var(--acc2)
+    }
+
+    .chip.orange {
+      color: var(--warn)
+    }
+
+    h1 {
+      font-size: clamp(30px, 5vw, 52px);
+      line-height: 1.1;
+      font-weight: 700
+    }
+
+    h2 {
+      font-size: clamp(22px, 3vw, 30px);
+      font-weight: 700
+    }
+
+    h3 {
+      font-size: 17px;
+      font-weight: 600
+    }
+
+    p.lead {
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.6
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      background: linear-gradient(135deg, var(--acc), var(--acc2));
+      color: #06201f;
+      transition: .2s
+    }
+
+    .btn:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px)
+    }
+
+    .btn.ghost {
+      background: var(--panel);
+      color: var(--txt);
+      border: 1px solid var(--line)
+    }
+
+    .btn.small {
+      padding: 8px 14px;
+      font-size: 13px
+    }
+
+    .btn.danger {
+      background: var(--panel);
+      color: var(--bad);
+      border: 1px solid var(--line)
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg2);
+      border: 1px solid var(--line);
+      color: var(--txt);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 15px;
+      outline: none
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--acc)
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+      margin: 14px 0 6px
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 15, 20, .85);
+      border-bottom: 1px solid var(--line)
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 0;
+      flex-wrap: wrap
+    }
+
+    .logo {
+      font-weight: 800;
+      font-size: 18px;
+      margin-right: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .logo span {
+      color: var(--acc)
+    }
+
+    .navlink {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: none;
+      background: none;
+      font-weight: 500
+    }
+
+    .navlink:hover {
+      color: var(--txt);
+      background: var(--panel)
+    }
+
+    .navlink.active {
+      color: var(--acc);
+      background: var(--panel)
+    }
+
+    .view {
+      display: none;
+      padding: 36px 0 80px;
+      animation: fade .3s
+    }
+
+    .view.active {
+      display: block
+    }
+
+    @keyframes fade {
+      from {
+        opacity: 0;
+        transform: translateY(8px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    #login {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px
+    }
+
+    #login .card {
+      max-width: 420px;
+      width: 100%;
+      text-align: center
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px;
+      margin: 26px 0
+    }
+
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px
+    }
+
+    .stat b {
+      font-size: 26px;
+      color: var(--acc);
+      display: block
+    }
+
+    .stat span {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .08em
+    }
+
+    .opt {
+      background: var(--bg2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: .15s;
+      font-size: 14px;
+      line-height: 1.45;
+      text-align: left;
+      color: var(--txt)
+    }
+
+    .opt:hover {
+      border-color: var(--acc2)
+    }
+
+    .opt.sel {
+      border-color: var(--acc);
+      background: rgba(79, 209, 197, .1);
+      box-shadow: 0 0 0 1px var(--acc)
+    }
+
+    .optgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-top: 10px
+    }
+
+    .section {
+      margin-bottom: 26px
+    }
+
+    .section .head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 4px;
+      flex-wrap: wrap
+    }
+
+    .tag {
+      font-size: 10px;
+      letter-spacing: .12em;
+      color: var(--muted);
+      text-transform: uppercase;
+      border: 1px solid var(--line);
+      padding: 3px 8px;
+      border-radius: 6px
+    }
+
+    .tag.kid {
+      color: var(--warn);
+      border-color: var(--warn)
+    }
+
+    .phgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px
+    }
+
+    .ph {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      aspect-ratio: 4/3;
+      background: var(--bg2);
+      display: flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    .ph img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover
+    }
+
+    .ph .who {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 8px 10px;
+      font-size: 12px;
+      background: linear-gradient(transparent, rgba(0, 0, 0, .8))
+    }
+
+    .admin-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap
+    }
+
+    .admin-row input {
+      flex: 1;
+      min-width: 140px
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel2);
+      border: 1px solid var(--acc);
+      color: var(--txt);
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-size: 14px;
+      opacity: 0;
+      transition: .3s;
+      z-index: 100;
+      pointer-events: none;
+      max-width: 90vw
+    }
+
+    .toast.show {
+      opacity: 1
+    }
+
+    .bar {
+      height: 8px;
+      background: var(--bg2);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 6px
+    }
+
+    .bar i {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, var(--acc), var(--acc2))
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-top: 20px
+    }
+
+    .step {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px
+    }
+
+    .step .n {
+      font-size: 12px;
+      color: var(--acc);
+      letter-spacing: .15em
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line)
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .1em
+    }
+
+    .banner {
+      border: 1px solid var(--warn);
+      background: rgba(246, 173, 85, .08);
+      color: var(--warn);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14px;
+      margin: 16px 0
+    }
+
+    .banner.ok {
+      border-color: var(--ok);
+      background: rgba(104, 211, 145, .08);
+      color: var(--ok)
+    }
+
+    .persoSel {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 12px 0
+    }
+
+    .persoSel button {
+      background: var(--bg2);
+      border: 1px solid var(--line);
+      color: var(--txt);
+      border-radius: 999px;
+      padding: 8px 16px;
+      cursor: pointer;
+      font-size: 13px
+    }
+
+    .persoSel button.sel {
+      border-color: var(--acc);
+      color: var(--acc);
+      background: rgba(79, 209, 197, .1)
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 24px 0;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center
+    }
+
+    @media(max-width:640px) {
+      .navlink {
+        padding: 8px 10px;
+        font-size: 13px
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ══════════ LOGIN ══════════ -->
+  <div id="login">
+    <div class="card">
+      <span class="chip"><span class="dot"></span> Accès privé</span>
+      <h1 style="margin:16px 0 8px">Cousinade <span style="color:var(--acc)">2027</span></h1>
+      <p class="lead" id="loginSub">Bienvenue sur la plateforme familiale. Entrez le mot de passe fourni par les
+        organisateurs.</p>
+      <label for="pwd">Mot de passe</label>
+      <input type="password" id="pwd" placeholder="••••••••"
+        style="text-align:center; font-size:18px; letter-spacing:.2em" />
+      <div style="display:flex; gap:16px; justify-content:center; margin-top:12px; font-size:13px; color:var(--muted)">
+        <label
+          style="display:flex; align-items:center; gap:6px; margin:0; text-transform:none; letter-spacing:0; font-size:13px">
+          <input type="checkbox" id="rememberPwd" style="width:auto" /> Se souvenir du mot de passe</label>
+        <label
+          style="display:flex; align-items:center; gap:6px; margin:0; text-transform:none; letter-spacing:0; font-size:13px">
+          <input type="checkbox" id="showPwd" style="width:auto"
+            onchange="document.getElementById('pwd').type=this.checked?'text':'password'" /> Afficher</label>
+      </div>
+      <button class="btn" style="width:100%; margin-top:18px; justify-content:center" onclick="doLogin()">Entrer
+        →</button>
+      <p id="loginErr" style="color:var(--bad); font-size:13px; margin-top:10px; display:none">Mot de passe incorrect,
+        réessayez.</p>
+    </div>
+  </div>
+
+  <!-- ══════════ APP ══════════ -->
+  <div id="app" style="display:none">
+    <header>
+      <div class="wrap nav">
+        <div class="logo">🔗 Cousinade<span>Granclement</span></div>
+        <button class="navlink active" data-v="foyer" onclick="go('foyer')">👨‍👩‍👧 Mon foyer</button>
+        <button class="navlink" data-v="sondage" onclick="go('sondage')">🗓 Sondage date</button>
+        <button class="navlink" data-v="accueil" onclick="go('accueil')">Accueil</button>
+        <button class="navlink" data-v="menu" onclick="go('menu')">Menu</button>
+        <button class="navlink" data-v="photos" onclick="go('photos')">Photos</button>
+        <button class="navlink" data-v="options" onclick="go('options')">Animations</button>
+        <button class="navlink" data-v="admin" onclick="go('admin')">⚙ Admin</button>
+        <button class="navlink" onclick="logout()">Déconnexion</button>
+      </div>
+    </header>
+
+    <!-- MON FOYER -->
+    <section class="view active" id="v-foyer">
+      <div class="wrap">
+        <span class="chip blue">Module · Foyer</span>
+        <h2 style="margin:14px 0 6px">Mon foyer 👨‍👩‍👧</h2>
+        <p class="lead">Déclarez les membres de votre foyer : ces informations seront reportées automatiquement dans le
+          sondage et les menus (et restent modifiables partout).</p>
+        <div class="grid" style="grid-template-columns:1fr 2fr; margin-top:22px">
+          <div class="card" style="text-align:center">
+            <h3>Photo du foyer</h3>
+            <div id="foyerPhotoBox" style="margin:14px 0"></div>
+            <label style="margin-top:0">Ou importer depuis l'appareil</label>
+            <input type="file" id="foyerPhotoFile" accept="image/*" onchange="importFoyerPhoto(event)" />
+            <button class="btn ghost small" style="margin-top:10px" onclick="removeFoyerPhoto()">Supprimer la
+              photo</button>
+          </div>
+          <div class="card">
+            <div class="grid" style="grid-template-columns:1fr 1fr">
+              <div><label>Votre prénom</label><input id="foPrenom" placeholder="Ex : Marie" /></div>
+              <div><label>Nom de famille</label><input id="foNom" value="Grandclement" /></div>
+            </div>
+            <div id="dupWarn"></div>
+            <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
+            <label>E-mail — facultatif, pour les notifications importantes</label>
+            <input id="foEmail" type="email" placeholder="Ex : marie@exemple.fr" />
+            <label>Enfants — un champ par enfant</label>
+            <div id="foKids" style="display:grid; gap:10px"></div>
+            <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
+            <button class="btn" style="margin-top:18px" onclick="saveFoyer();go('sondage')"">💾 Enregistrer mon foyer</button>
+    </div>
+  </div>
+</div></section>
+
+<!-- SONDAGE DATE -->
+<section class=" view" id="v-sondage">
+              <div class="wrap">
+                <span class="chip"><span class="dot"></span> Sondage en cours</span>
+                <h2 style="margin:14px 0 6px">Quand aura lieu la prochaine cousinade ? 🗓</h2>
+                <p class="lead">Été 2027 — sélectionnez <b>tous les week-ends</b> qui conviennent à votre foyer, puis
+                  validez. Le reste du site s'ouvrira après votre vote !</p>
+                <div class="grid" style="grid-template-columns:1fr 1fr; margin:20px 0">
+                  <div><label>Votre prénom</label><input id="pollPrenom" placeholder="Ex : Marie" /></div>
+                  <div><label>Nom de famille</label><input id="pollNom" value="Grandclement" /></div>
+                  <div><label>Conjoint(e) — facultatif</label><input id="pollConjoint" placeholder="Ex : Paul" /></div>
+                  <div><label>E-mail — facultatif, pour être notifié(e) des changements importants (date définitive,
+                      validation des menus…)</label>
+                    <input id="pollEmail" type="email" placeholder="Ex : marie@exemple.fr" />
+                  </div>
+                </div>
+                <div id="kidsBox">
+                  <label>Enfants — ajoutez un champ par enfant</label>
+                  <div id="kidsList" style="display:grid; gap:10px"></div>
+                  <button class="btn ghost small" style="margin-top:10px" onclick="addKid()">+ Ajouter un
+                    enfant</button>
+                </div>
+                <label style="margin-top:22px">Week-ends possibles (plusieurs choix possibles)</label>
+                <div id="pollList" style="display:grid; gap:12px"></div>
+                <button class="btn" style="margin-top:20px" onclick="confirmPoll()">✓ Voter</button>
+                <div class="card" style="margin-top:28px">
+                  <h3>📊 Résultats en direct</h3>
+                  <div id="pollResults" style="margin-top:12px"></div>
+                </div>
+              </div>
+    </section>
+
+    <!-- ACCUEIL -->
+    <section class="view" id="v-accueil">
+      <div class="wrap">
+        <span class="chip blue" id="chipDate">ÉVÉNEMENT</span>
+        <h1 style="margin:14px 0 10px" id="titleHome">Cousinade 2027</h1>
+        <p class="lead" style="max-width:640px" id="leadHome"></p>
+        <div style="display:flex; gap:12px; margin-top:22px; flex-wrap:wrap">
+          <button class="btn" onclick="go('menu')">Choisir mon menu →</button>
+          <button class="btn ghost" onclick="go('photos')">Voir les photos</button>
+        </div>
+        <div class="stats" id="statsHome"></div>
+        <div class="card">
+          <div class="head" style="display:flex; gap:10px; align-items:center; margin-bottom:8px">
+            <span class="tag">infos pratiques</span>
+          </div>
+          <table id="tblInfos"></table>
+        </div>
+        <h2 style="margin:40px 0 6px">Comment ça marche</h2>
+        <div class="steps">
+          <div class="step">
+            <div class="n">01</div>
+            <h3>Connectez-vous</h3>
+            <p class="lead" style="font-size:13px">Avec le mot de passe communiqué par les organisateurs.</p>
+          </div>
+          <div class="step">
+            <div class="n">02</div>
+            <h3>Votez pour la date</h3>
+            <p class="lead" style="font-size:13px">Indiquez les week-ends qui conviennent à votre foyer.</p>
+          </div>
+          <div class="step">
+            <div class="n">03</div>
+            <h3>Choisissez les menus</h3>
+            <p class="lead" style="font-size:13px">Un menu par personne, y compris les enfants.</p>
+          </div>
+          <div class="step">
+            <div class="n">04</div>
+            <h3>Votez & partagez</h3>
+            <p class="lead" style="font-size:13px">Babyfoot, fléchettes, tireuse à bière… et vos photos !</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MENU -->
+    <section class="view" id="v-menu">
+      <div class="wrap">
+        <span class="chip">Module · Restauration</span>
+        <h2 style="margin:14px 0 6px">Choix du menu</h2>
+        <p class="lead">Sélectionnez une personne du foyer, puis ses choix. Répétez pour chaque membre — les enfants ont
+          un menu enfant mis en avant.</p>
+        <div id="deadlineBanner"></div>
+        <div class="card" style="margin:20px 0">
+          <div class="grid" style="grid-template-columns:1fr 1fr">
+            <div><label>Votre prénom</label><input id="inPrenom" placeholder="Ex : Marie" /></div>
+            <div><label>Nom de famille</label><input id="inNom" value="Grandclement" /></div>
+          </div>
+          <label style="margin-top:14px">Pour qui choisissez-vous ?</label>
+          <div class="persoSel" id="memberSel"></div>
+        </div>
+        <div id="menuSections"></div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap">
+          <button class="btn" onclick="confirmMenu()">✓ Enregistrer les choix de cette personne</button>
+          <button class="btn ghost" onclick="resetMenu()">Réinitialiser</button>
+        </div>
+        <div class="card" style="margin-top:30px">
+          <h3>📊 Réponses des familles</h3>
+          <div id="recapMenu" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PHOTOS -->
+    <section class="view" id="v-photos">
+      <div class="wrap">
+        <span class="chip">Module · Souvenirs</span>
+        <h2 style="margin:14px 0 6px">Photos partagées</h2>
+        <p class="lead">Ajoutez vos photos de la cousinade, visibles par toute la famille.</p>
+        <div class="card" style="margin:20px 0">
+          <div class="grid" style="grid-template-columns:2fr 1fr auto; align-items:end">
+            <div><label>URL de la photo</label><input id="phUrl" placeholder="https://… (ou data:image après import)" />
+            </div>
+            <div><label>Votre prénom</label><input id="phWho" placeholder="Ex : Paul" /></div>
+            <button class="btn" onclick="addPhoto()">+ Ajouter</button>
+          </div>
+          <div style="margin-top:12px"><label>Ou importer depuis l'appareil</label>
+            <input type="file" id="phFile" accept="image/*" onchange="importPhoto(event)" />
+          </div>
+        </div>
+        <div class="phgrid" id="phGrid"></div>
+      </div>
+    </section>
+
+    <!-- OPTIONS / ANIMATIONS -->
+    <section class="view" id="v-options">
+      <div class="wrap">
+        <span class="chip orange">Module · Animations</span>
+        <h2 style="margin:14px 0 6px">Animations & options</h2>
+        <p class="lead">Dites si votre foyer est intéressé. Les coûts sont répartis entre les participants intéressés.
+        </p>
+        <div id="optsList" style="margin-top:22px; display:grid; gap:14px"></div>
+      </div>
+    </section>
+
+    <!-- ADMIN -->
+    <section class="view" id="v-admin">
+      <div class="wrap">
+        <span class="chip"><span class="dot"></span> Console d'administration</span>
+        <div class="card" style="margin:18px 0">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div><h3>🏠 Foyers et membres inscrits</h3>
+              <p class="lead" style="font-size:13px">Vue globale issue de Supabase. L’administrateur peut consulter, modifier et supprimer chaque foyer.</p></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn ghost small" onclick="migrateLocalHouseholdsToSupabase()">⇧ Importer les foyers de cet appareil</button>
+              <button class="btn ghost small" onclick="loadAdminHouseholds()">↻ Actualiser</button>
+            </div>
+          </div>
+          <div id="adminCousinadeControls"></div><div id="adminHouseholds" style="margin-top:14px"><p class="lead">Connectez-vous avec un compte administrateur Supabase pour afficher les foyers.</p></div>
+        </div>
+        <h2 style="margin:14px 0 6px">Paramètres de l'événement</h2>
+        <p class="lead">Modifiez les informations, le menu, les options et la date butoir. Les paramètres de cet écran sont encore conservés localement ; les foyers inscrits sont synchronisés dans Supabase.</p>
+
+        <div class="grid" style="grid-template-columns:1fr 1fr; margin-top:22px">
+          <div class="card">
+            <h3>📍 Événement</h3>
+            <label>Titre</label><input id="adTitle" />
+            <label>Date</label><input id="adDate" type="date" />
+            <label>Horaires</label><input id="adHours" placeholder="12:00 → 23:00" />
+            <label>Lieu</label><input id="adPlace" />
+            <label>Organisateur</label><input id="adHost" />
+            <label>🗓 Dates du sondage (une par ligne, format AAAA-MM-JJ)</label>
+            <textarea id="adPollDates" rows="4"></textarea>
+            <label>⏰ Date butoir de validation des menus</label><input id="adDeadline" type="date" />
+            <label>Mot de passe du site</label><input id="adPwd" />
+            <label>🍽 Prix par adulte (€)</label><input id="adPrixAdulte" type="number" min="0" step="0.5" />
+            <label>🧒 Prix par enfant (€)</label><input id="adPrixEnfant" type="number" min="0" step="0.5" />
+          </div>
+          <div class="card">
+            <h3>🏠 Restaurant / Guinguette</h3>
+            <label>Nom</label><input id="adRestoNom" />
+            <label>Adresse</label><input id="adRestoAdresse" />
+            <label>Site web</label><input id="adRestoSite" placeholder="https://…" />
+            <label>💳 RIB pour les virements (communiqué aux familles)</label>
+            <textarea id="adRib" rows="3" placeholder="IBAN — BIC — Titulaire du compte"></textarea>
+            <h3 style="margin-top:18px">💰 Paiements par foyer</h3>
+            <p class="lead" style="font-size:13px">Validez les virements déclarés par les foyers.</p>
+            <div id="adPayments" style="margin-top:10px"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3>🍽 Éléments du menu</h3>
+          <p class="lead" style="font-size:13px">Modifiez librement les propositions. Une ligne vide sera ignorée.</p>
+          <div id="adMenuLists"></div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3>🎯 Options supplémentaires (vin, babyfoot, tireuse…)</h3>
+          <p class="lead" style="font-size:13px">Chaque option : nom, description / coût, et type (vin ou animation).
+          </p>
+          <div id="adOpts"></div>
+          <button class="btn ghost small" onclick="addAdminOpt()">+ Ajouter une option</button>
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:18px; flex-wrap:wrap">
+          <button class="btn" onclick="saveAdmin()">💾 Enregistrer</button>
+          <button class="btn ghost" onclick="exportDB()">⬇ Exporter la base (JSON)</button>
+          <button class="btn ghost" onclick="document.getElementById('importDB').click()">⬆ Importer</button>
+          <input type="file" id="importDB" accept=".json" style="display:none" onchange="importDB(event)" />
+          <button class="btn danger" onclick="resetDB()">Réinitialiser tout</button>
+        </div>
+
+        <div class="card" style="margin-top:24px">
+          <h3>🧩 Schéma de la base de données</h3>
+          <pre style="color:var(--muted); font-size:12.5px; overflow:auto; margin-top:10px">{
+  "event":   { "title", "date", "hours", "place", "host",
+               "password", "deadline" },
+  "poll":    { "dates": [], "votes": { "date": [ { "prenom","nom","membres","email" } ] } },
+  "menu":    { "entrees":[], "plats":[], "desserts":[], "fromages":[], "enfants":[] },
+  "options": [ { "id", "name", "desc", "type" } ],
+  "families":[ { "id", "prenom", "nom", "conjoint", "enfants": [], "email",
+                 "choix": { "personne": { "entree","plat","dessert","fromage" } } } ],
+  "votes":   { "optionId": [ "prénom du foyer", … ] },
+  "photos":  [ { "id", "url", "who" } ]
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <footer>Cousinade 2027 · Plateforme familiale privée · Accessible à tous les âges ❤</footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../assets/supabase-config.js"></script>
+  <script src="../assets/cousinade-config.js"></script>
+  <script>
+  
+  </script>
+</body>
+</html>
