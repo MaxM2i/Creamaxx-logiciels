@@ -230,7 +230,7 @@ async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
       const errorBox = document.getElementById('createCousinadeError');
       nameInput.value = '';
       slugInput.value = '';
-      const familyInput = document.getElementById('newCousinadeFamilies'); if (familyInput) familyInput.value = 'Martin';
+      const familyInput = document.getElementById('newCousinadeFamilies'); if (familyInput) familyInput.value = 'Granclement';
       const modeInput = document.getElementById('newCousinadeDateMode'); if (modeInput) modeInput.value = 'poll';
       const fixedInput = document.getElementById('newCousinadeFixedDate'); if (fixedInput) fixedInput.value = '';
       const datesInput = document.getElementById('newCousinadePollDates'); if (datesInput) datesInput.value = '';
@@ -971,6 +971,67 @@ async function ensureAdminAccess() {
   }
   if (!saved?.payload) save(); // Première migration automatique des données locales vers les tables Couz_.
 }
+function updateAdminDateFields() {
+  const mode = document.getElementById('adminDateMode')?.value || 'poll';
+  const fixedBox = document.getElementById('adminFixedDateBox');
+  const pollBox = document.getElementById('adminPollDatesBox');
+  if (fixedBox) fixedBox.style.display = mode === 'fixed' ? 'block' : 'none';
+  if (pollBox) pollBox.style.display = mode === 'poll' ? 'block' : 'none';
+}
+function openAdminDateSettings() {
+  if (!activeCousinadeId || !currentAdminRole) return;
+  const settings = activeCousinadeSettings || {};
+  const mode = document.getElementById('adminDateMode');
+  const fixed = document.getElementById('adminFixedDate');
+  const dates = document.getElementById('adminPollDates');
+  const error = document.getElementById('adminDateSettingsError');
+  if (mode) mode.value = settings.date_mode || 'poll';
+  if (fixed) fixed.value = settings.fixed_date || '';
+  if (dates) dates.value = (settings.date_options || []).join('\\n');
+  if (error) error.textContent = '';
+  updateAdminDateFields();
+  openAdminModal('adminDateSettingsModal');
+}
+async function submitAdminDateSettings(event) {
+  event.preventDefault();
+  const errorBox = document.getElementById('adminDateSettingsError');
+  const submit = document.querySelector('#adminDateSettingsForm button[type="submit"]');
+  const mode = document.getElementById('adminDateMode')?.value || 'poll';
+  const fixedDate = document.getElementById('adminFixedDate')?.value || null;
+  const dates = parseDateOptions(document.getElementById('adminPollDates')?.value || '');
+  if (mode === 'fixed' && !fixedDate) { errorBox.textContent = 'Choisissez une date définitive.'; return; }
+  if (mode === 'poll' && dates.length < 2) { errorBox.textContent = 'Ajoutez au moins deux dates valides au sondage.'; return; }
+  if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+  errorBox.textContent = '';
+  try {
+    requireSupabase();
+    const { error } = await supabaseClient.rpc('Couz_modifier_choix_date', {
+      p_cousinade_id: activeCousinadeId,
+      p_date_mode: mode,
+      p_fixed_date: mode === 'fixed' ? fixedDate : null,
+      p_date_options: mode === 'poll' ? dates : []
+    });
+    if (error) throw error;
+    activeCousinadeSettings = {
+      ...activeCousinadeSettings,
+      date_mode: mode,
+      fixed_date: mode === 'fixed' ? fixedDate : null,
+      date_options: mode === 'poll' ? dates : []
+    };
+    applyCousinadeSettings(activeCousinadeSettings);
+    if (mode === 'fixed') DB.event.date = fixedDate;
+    else DB.poll.dates = dates.slice();
+    save();
+    renderAll();
+    closeAdminModal('adminDateSettingsModal');
+    toast(mode === 'fixed' ? 'Date définitive enregistrée.' : 'Sondage de dates enregistré.');
+  } catch (e) {
+    errorBox.textContent = 'Enregistrement impossible : ' + (e.message || e);
+  } finally {
+    if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer les paramètres'; }
+  }
+}
+
 async function logoutAdmin() {
   if (supabaseClient) await supabaseClient.auth.signOut();
   currentAdminRole = null; activeCousinadeId = null; adminPreviewMode = false;
@@ -1001,7 +1062,10 @@ function renderAdminCousinadeControls() {
     </div>`;
   } else {
     const c = availableCousinades[0] || { name: activeCousinadeSlug };
-    host.innerHTML = `<p class="lead" style="font-size:13px;margin:12px 0">Administration familiale : ${esc(c.name || activeCousinadeSlug)}</p>`;
+    host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
+      <p class="lead" style="font-size:13px;margin:0">Administration familiale : ${esc(c.name || activeCousinadeSlug)}</p>
+      <button class="btn ghost small" type="button" onclick="openAdminDateSettings()">📅 Modifier le choix de la date</button>
+    </div>`;
   }
 }
 function save() {
@@ -1119,6 +1183,11 @@ initializeHouseholdSync();
   const slug = document.getElementById('newCousinadeSlug');
   const createForm = document.getElementById('createCousinadeForm');
   const assignForm = document.getElementById('assignFamilyAdminForm');
+  const dateSettingsForm = document.getElementById('adminDateSettingsForm');
+  const adminDateMode = document.getElementById('adminDateMode');
+  if (dateSettingsForm) dateSettingsForm.addEventListener('submit', submitAdminDateSettings);
+  if (adminDateMode) adminDateMode.addEventListener('change', updateAdminDateFields);
+  updateAdminDateFields();
   if (name && slug) {
     name.addEventListener('input', () => {
       if (!slug.dataset.manual) slug.value = slugifyCousinade(name.value);

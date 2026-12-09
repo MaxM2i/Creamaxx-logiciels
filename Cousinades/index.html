@@ -881,11 +881,41 @@
       </div>
     </section>
 
-    <footer>Cousinade 2027 · Plateforme familiale privée · Accessible à tous les âges ❤</footer>
+    <footer>Cousinade 2027 · Plateforme familiale privée · Accessible à tous les âges ❤<br><small>Copyright © Créamaxx · <a href="https://maxm2i.github.io/Creamaxx-logiciels/" target="_blank" rel="noopener noreferrer">https://maxm2i.github.io/Creamaxx-logiciels/</a></small></footer>
   </div>
 
   <div class="toast" id="toast"></div>
 
+
+  <div id="adminDateSettingsModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="adminDateSettingsTitle">
+    <div class="admin-modal-card">
+      <div class="admin-modal-head">
+        <div><h2 id="adminDateSettingsTitle">Définir la date de la cousinade</h2><p class="admin-modal-help">Choisissez une date définitive ou proposez plusieurs dates au vote des familles.</p></div>
+        <button class="btn ghost small" type="button" onclick="closeAdminModal('adminDateSettingsModal')">Fermer</button>
+      </div>
+      <form id="adminDateSettingsForm">
+        <label for="adminDateMode">Mode de choix</label>
+        <select id="adminDateMode">
+          <option value="fixed">Date fixe</option>
+          <option value="poll">Sondage entre plusieurs dates</option>
+        </select>
+        <div id="adminFixedDateBox">
+          <label for="adminFixedDate">Date définitive</label>
+          <input id="adminFixedDate" type="date" />
+        </div>
+        <div id="adminPollDatesBox">
+          <label for="adminPollDates">Dates proposées</label>
+          <textarea id="adminPollDates" rows="5" placeholder="2027-06-05&#10;2027-06-12"></textarea>
+          <p class="admin-modal-help">Une date par ligne (AAAA-MM-JJ ou JJ/MM/AAAA). Au moins deux dates sont nécessaires.</p>
+        </div>
+        <div id="adminDateSettingsError" class="admin-modal-help" role="alert"></div>
+        <div class="admin-modal-actions">
+          <button class="btn ghost" type="button" onclick="closeAdminModal('adminDateSettingsModal')">Annuler</button>
+          <button class="btn" type="submit">Enregistrer les paramètres</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <div id="createCousinadeModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="createCousinadeTitle">
     <div class="admin-modal-card">

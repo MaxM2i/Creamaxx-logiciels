@@ -45,3 +45,14 @@ La version actuelle ajoute sur `Couz_cousinades` les colonnes suivantes :
 **Important :** exécutez à nouveau le fichier `supabase.sql` dans le SQL Editor de Supabase avant d'utiliser la création de cousinade. Les instructions `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` ajoutent uniquement les nouvelles colonnes `Couz_` et ne modifient aucune table Creamaxx existante.
 
 Sur mobile, le formulaire du foyer passe en premier et le panneau « Photo du foyer » s'affiche en dessous.
+
+
+## Modification du choix de la date par un administrateur familial
+
+Un administrateur familial peut désormais ouvrir « Modifier le choix de la date » depuis son espace d'administration. Il peut basculer entre :
+- une date fixe (date définitive) ;
+- un sondage proposant au moins deux dates.
+
+La modification passe par la fonction sécurisée `Couz_modifier_choix_date`, qui vérifie dans Supabase que l'utilisateur est administrateur global ou administrateur de la cousinade concernée. Après mise à jour, les colonnes `date_mode`, `fixed_date` et `date_options` de `Couz_cousinades` sont utilisées par le site.
+
+**À faire avant utilisation :** exécuter à nouveau `supabase.sql` dans le SQL Editor de Supabase pour créer la fonction RPC. Cette fonction ne modifie aucune table existante de Creamaxx.

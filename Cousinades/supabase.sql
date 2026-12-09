@@ -280,3 +280,63 @@ begin
     execute format('grant select,insert,update,delete on public.%I to authenticated', t);
   end loop;
 end $$;
+
+
+-- Permet à un administrateur familial de choisir une date fixe ou un sondage.
+-- L'autorisation est vérifiée côté base : un admin ne peut modifier que sa cousinade.
+create or replace function public."Couz_modifier_choix_date"(
+  p_cousinade_id uuid,
+  p_date_mode text,
+  p_fixed_date date,
+  p_date_options jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentification requise.';
+  end if;
+
+  if not (
+    exists (select 1 from public."Couz_admins_global" g where g.user_id = auth.uid())
+    or exists (
+      select 1 from public."Couz_admins_famille" a
+      where a.user_id = auth.uid() and a.cousinade_id = p_cousinade_id
+    )
+  ) then
+    raise exception 'Vous ne pouvez pas modifier cette cousinade.';
+  end if;
+
+  if p_date_mode not in ('fixed', 'poll') then
+    raise exception 'Mode de date invalide.';
+  end if;
+
+  if p_date_mode = 'fixed' and p_fixed_date is null then
+    raise exception 'Une date définitive est obligatoire.';
+  end if;
+
+  if p_date_mode = 'poll' and (
+    p_date_options is null
+    or jsonb_typeof(p_date_options) <> 'array'
+    or jsonb_array_length(p_date_options) < 2
+  ) then
+    raise exception 'Le sondage doit proposer au moins deux dates.';
+  end if;
+
+  update public."Couz_cousinades"
+  set date_mode = p_date_mode,
+      fixed_date = case when p_date_mode = 'fixed' then p_fixed_date else null end,
+      date_options = case when p_date_mode = 'poll' then p_date_options else '[]'::jsonb end
+  where id = p_cousinade_id;
+
+  if not found then
+    raise exception 'Cousinade introuvable.';
+  end if;
+end;
+$$;
+
+revoke all on function public."Couz_modifier_choix_date"(uuid, text, date, jsonb) from public;
+grant execute on function public."Couz_modifier_choix_date"(uuid, text, date, jsonb) to authenticated;
