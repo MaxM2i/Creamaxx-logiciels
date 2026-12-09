@@ -76,7 +76,53 @@
             </article>
         </section>
         <section class="wrap case-detail-list">
-            <article id="forage" class="case-detail">
+            <article id="cousinades" class="case-detail">
+                <div class="image-carousel" data-carousel role="region" aria-label="Captures de l'application Cousinades">
+                    <img class="carousel-slide" src="assets/imgs/couz_accueil.jpg" alt="Accueil de l'application de cousinade">
+                    <img class="carousel-slide" src="assets/imgs/couz_foyer.jpg" alt="Espace et informations du foyer familial" hidden>
+                    <img class="carousel-slide" src="assets/imgs/couz_menu.jpg" alt="Organisation des repas et menus" hidden>
+                    <img class="carousel-slide" src="assets/imgs/couz_sondage.jpg" alt="Sondages et choix collectifs" hidden>
+                    <img class="carousel-slide" src="assets/imgs/couz_anim.jpg" alt="Programme des animations" hidden>
+                    <img class="carousel-slide" src="assets/imgs/couz_galerie.jpg" alt="Galerie de photos partagée" hidden>
+                    <img class="carousel-slide" src="assets/imgs/couz_comment.jpg" alt="Espace de commentaires et échanges" hidden>
+                    <img class="carousel-slide" src="assets/imgs/couz_admin.jpg" alt="Administration de la cousinade" hidden>
+                    <div class="carousel-controls">
+                        <button type="button" data-carousel-prev aria-label="Image précédente">‹</button>
+                        <div class="carousel-indicators">
+                            <button type="button" data-carousel-indicator aria-label="Afficher l’image 1" aria-current="true"></button>
+                            <button type="button" data-carousel-indicator aria-label="Afficher l’image 2"></button>
+                            <button type="button" data-carousel-indicator aria-label="Afficher l’image 3"></button>
+                            <button type="button" data-carousel-indicator aria-label="Afficher l’image 4"></button>
+                            <button type="button" data-carousel-indicator aria-label="Afficher l’image 5"></button>
+                            <button type="button" data-carousel-indicator aria-label="Afficher l’image 6"></button>
+                            <button type="button" data-carousel-indicator aria-label="Afficher l’image 7"></button>
+                            <button type="button" data-carousel-indicator aria-label="Afficher l’image 8"></button>
+                        </div>
+                        <div class="carousel-status">
+                            <button type="button" data-carousel-toggle aria-label="Mettre en pause le défilement automatique" aria-pressed="false">Ⅱ</button>
+                            <button type="button" data-carousel-next aria-label="Image suivante">›</button>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div class="eyebrow">04 / FAMILLE · ÉVÉNEMENTIEL</div>
+                    <h2>Application de gestion de cousinades</h2>
+                    <p class="lead-small">Un espace partagé pour préparer une réunion familiale, centraliser les informations et faciliter la participation de chacun.</p>
+                    <h3>Le besoin</h3>
+                    <p>Éviter la dispersion des échanges et des décisions dans les conversations, en réunissant au même endroit les informations utiles à l'organisation d'une cousinade.</p>
+                    <h3>Les fonctionnalités</h3>
+                    <ul>
+                        <li>Création d'un espace dédié à chaque cousinade et à son foyer</li>
+                        <li>Partage des informations pratiques et du programme</li>
+                        <li>Organisation des menus, sondages et animations</li>
+                        <li>Galerie photos et espace d'échanges entre participants</li>
+                        <li>Administration familiale avec gestion des accès</li>
+                    </ul>
+                    <p class="status-note">UN ESPACE FAMILIAL CENTRALISÉ : préparez l'événement ensemble, partagez les informations et gardez les souvenirs au même endroit.</p>
+                    <button class="btn primary" type="button" data-open-cousinade-modal>Demander une nouvelle cousinade ↗</button>
+                </div>
+            </article>
+            <article id="forage" class="case-detail reverse">
                 <div class="image-carousel" data-carousel role="region" aria-label="Captures du générateur de logs de forage">
                     <img class="carousel-slide" src="assets/imgs/forage_apercu.jpg" alt="Aperçu du générateur de logs de forage">
                     <img class="carousel-slide" src="assets/imgs/forage_accueil.jpg" alt="Page d'accueil du générateur de logs" hidden>
@@ -122,7 +168,7 @@
                     <div class="status-note">STATUT : CAHIER DES CHARGES / CONCEPTION — EN DISCUSSION AVEC LA DIRECTION</div>
                 </div>
             </article>
-            <article id="risques" class="case-detail reverse">
+            <article id="risques" class="case-detail">
                 <div class="image-carousel" data-carousel role="region" aria-label="Captures du générateur d'analyses de risques">
                     <img class="carousel-slide" src="assets/imgs/risque_accueil.jpg" alt="Page d'accueil du générateur d'analyses de risques">
                     <img class="carousel-slide" src="assets/imgs/risque_admin.jpg" alt="Administration des analyses de risques" hidden>
@@ -165,6 +211,23 @@
                 </div>
             </article>
         </section>
+        <dialog class="project-modal" id="cousinade-modal" aria-labelledby="cousinade-modal-title">
+            <form class="project-modal-card" action="contact.php" method="post">
+                <button class="project-modal-close" type="button" data-close-cousinade-modal aria-label="Fermer">×</button>
+                <div class="eyebrow">NOUVEAU PROJET / COUSINADE</div>
+                <h2 id="cousinade-modal-title">Parlons de votre cousinade</h2>
+                <p>Présentez-nous votre événement et les fonctionnalités que vous aimeriez retrouver dans votre espace familial.</p>
+                <input type="hidden" name="need" value="Demande de création d'une nouvelle cousinade">
+                <input type="hidden" name="industry" value="Famille / événementiel">
+                <label>Nom et prénom *<input name="name" autocomplete="name" required placeholder="Votre nom"></label>
+                <label>Adresse e-mail *<input type="email" name="email" autocomplete="email" required placeholder="vous@exemple.fr"></label>
+                <label>Nom de la famille ou de la cousinade<input name="company" placeholder="Ex. : Cousinade des Martin"></label>
+                <label>Votre projet *<textarea name="message" rows="4" required placeholder="Date envisagée, nombre de participants, fonctionnalités souhaitées…"></textarea></label>
+                <label class="modal-consent"><input type="checkbox" name="consent" value="yes" required> J'accepte que mes informations soient utilisées pour être recontacté au sujet de cette demande.</label>
+                <div class="modal-honeypot" aria-hidden="true"><label>Ne pas remplir<input name="website" tabindex="-1" autocomplete="off"></label></div>
+                <button class="btn primary" type="submit">Envoyer ma demande ↗</button>
+            </form>
+        </dialog>
         <section class="final-cta wrap">
             <div>
                 <div class="eyebrow">VOTRE PROJET POURRAIT ÊTRE LE PROCHAIN</div>

@@ -252,6 +252,7 @@ function getDemoQualifiedPlayers(groupName) {
 function renderShowcase() {
     const real = !!(data.me && data.latest_tournament);
     const isDemo = !real;
+    let semifinalsReady = false;
     const title = real ? data.latest_tournament.name : 'Open de démonstration — Tennis de table';
     const date = real ? (data.latest_tournament.date || 'Date à définir') : '20 décembre 2026';
     $('#showcaseEyebrow').textContent = real ? 'VOTRE DERNIER TOURNOI' : 'APERÇU DU LOGICIEL';
@@ -384,7 +385,7 @@ function renderShowcase() {
           ? `<div class="finals-results"><div class="panel-head"><div><div class="eyebrow">SUIVI DES RÉSULTATS</div><h3>Tableau final · scores et validations</h3><p>Retrouvez ici tous les scores des rencontres à élimination directe, avec leur état de validation.</p></div></div><div class="finals-score-summary"><div><b>${sortedKnockout.length}</b><span>rencontre(s)</span></div><div><b>${pendingKnockout.length}</b><span>en attente / à valider</span></div><div><b>${validatedKnockout.length}</b><span>validée(s)</span></div></div><section class="finals-score-section"><h4>Scores en attente ou à valider <span>${pendingKnockout.length}</span></h4>${pendingKnockout.length?`<div class="table-wrap"><table class="standings-table finals-score-table"><thead><tr><th>Tour</th><th>Joueur 1</th><th>Score</th><th>Joueur 2</th><th>État</th></tr></thead><tbody>${scoreTableRows(pendingKnockout)}</tbody></table></div>`:'<p class="empty compact">Aucun score en attente.</p>'}</section><section class="finals-score-section"><h4>Scores validés <span>${validatedKnockout.length}</span></h4>${validatedKnockout.length?`<div class="table-wrap"><table class="standings-table finals-score-table"><thead><tr><th>Tour</th><th>Joueur 1</th><th>Score</th><th>Joueur 2</th><th>État</th></tr></thead><tbody>${scoreTableRows(validatedKnockout)}</tbody></table></div>`:'<p class="empty compact">Aucun score validé pour le moment.</p>'}</section></div>`
           : '<div class="empty"><b>Tableau final</b><br>Les scores des quarts, des demi-finales et de la finale apparaîtront ici au fur et à mesure de la génération du tableau.</div>';
     } else {
-        const semifinalsReady = demoFinalMatches.every(m => m.status === 'confirmed');
+        semifinalsReady = demoFinalMatches.every(m => m.status === 'confirmed');
         const semiWinner = m => {
             const scores = m.score.split('–').map(x => Number(x.trim()));
             return scores[0] > scores[1] ? m.a : m.b;

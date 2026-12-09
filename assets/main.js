@@ -96,3 +96,22 @@ document.querySelectorAll('[data-carousel]').forEach(carousel => {
     updatePauseButton();
     syncAutoplay();
 });
+
+
+// Fenêtre de demande d'une nouvelle cousinade
+const cousinadeModal = document.querySelector('#cousinade-modal');
+document.querySelectorAll('[data-open-cousinade-modal]').forEach(button => {
+    button.addEventListener('click', () => {
+        if (cousinadeModal && typeof cousinadeModal.showModal === 'function') {
+            cousinadeModal.showModal();
+        }
+    });
+});
+document.querySelectorAll('[data-close-cousinade-modal]').forEach(button => {
+    button.addEventListener('click', () => cousinadeModal?.close());
+});
+if (cousinadeModal) {
+    cousinadeModal.addEventListener('click', event => {
+        if (event.target === cousinadeModal) cousinadeModal.close();
+    });
+}

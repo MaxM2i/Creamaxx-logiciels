@@ -2064,3 +2064,36 @@ h2 em {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* Modal de demande de cousinade */
+.project-modal {
+    width: min(620px, calc(100% - 28px));
+    max-width: 620px;
+    max-height: min(90vh, 900px);
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--ink);
+    background: #fff;
+    box-shadow: 0 24px 80px rgba(10, 28, 43, .28);
+}
+.project-modal::backdrop { background: rgba(13, 29, 43, .68); backdrop-filter: blur(3px); }
+.project-modal-card { position: relative; display: grid; gap: 14px; padding: 30px; overflow-y: auto; }
+.project-modal-card h2 { margin: 0; font-size: 26px; letter-spacing: -.8px; }
+.project-modal-card>p { margin: -5px 0 4px; color: #718094; font-size: 13px; }
+.project-modal-card>label:not(.modal-consent) { display: grid; gap: 6px; color: #34475a; font-size: 12px; font-weight: 700; }
+.project-modal-card input:not([type=checkbox]), .project-modal-card textarea {
+    width: 100%; padding: 11px 12px; border: 1px solid #d8e0e6; border-radius: 5px;
+    color: #172b40; background: #fff; font: inherit; font-size: 13px;
+}
+.project-modal-card textarea { resize: vertical; }
+.project-modal-card input:focus, .project-modal-card textarea:focus { outline: 2px solid rgba(25, 184, 169, .25); border-color: #19b8a9; }
+.project-modal-close {
+    position: absolute; top: 13px; right: 16px; width: 34px; height: 34px;
+    border: 0; border-radius: 50%; background: #f0f3f5; color: #24374b; font-size: 24px; cursor: pointer;
+}
+.modal-consent { display: flex; align-items: flex-start; gap: 9px; color: #68788a; font-size: 11px; line-height: 1.5; }
+.modal-consent input { margin-top: 2px; }
+.modal-honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+@media(max-width:600px) { .project-modal-card { padding: 24px 18px; } .project-modal-card h2 { padding-right: 28px; font-size: 22px; } }
