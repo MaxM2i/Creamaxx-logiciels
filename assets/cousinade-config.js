@@ -5,7 +5,11 @@
     window.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bp8cv2cUF3vizamMePJ57Q_46ZC4H1c';
     const supabase2 = window.supabase2.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);*/
     const COUSINADE_SLUG = new URLSearchParams(window.location.search).get('cousinade') || 'cousinade-2027';
+    const supabaseReady = !!(window.supabase && SUPABASE_URL.startsWith('https://')
+      && !SUPABASE_URL.includes('VOTRE-PROJET') && !SUPABASE_ANON_KEY.includes('VOTRE_CLE'));
+    const supabaseClient = supabaseReady
     window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+    
     let adminHouseholds = []; 
 
     /* ═════════ BASE DE DONNÉES (localStorage + synchronisation Supabase des foyers) ═════════ */
