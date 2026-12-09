@@ -144,11 +144,12 @@ async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
       requireSupabase();
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (!session) {
-        const email = prompt('Connexion administrateur Supabase — adresse e-mail :');
-        if (!email) throw new Error('Connexion annulée');
-        const password = prompt('Mot de passe du compte administrateur Supabase :');
-        if (!password) throw new Error('Mot de passe manquant');
-        const result = await supabaseClient.auth.signInWithPassword({ email, password });
+        const credentials = await showFormModal('Connexion administrateur', [
+          { name: 'email', label: 'Adresse e-mail', type: 'email', required: true },
+          { name: 'password', label: 'Mot de passe', type: 'password', required: true }
+        ]);
+        if (!credentials) throw new Error('Connexion annulée');
+        const result = await supabaseClient.auth.signInWithPassword(credentials);
         if (result.error) throw result.error;
       }
       const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
@@ -380,7 +381,7 @@ async function submitCreateCousinade(event) {
       save();
     }
     async function migrateLocalHouseholdsToSupabase() {
-      if (!confirm(`Importer ${DB.families.length} foyer(s) actuellement présents dans le navigateur vers Supabase ?`)) return;
+      if (!await showConfirmModal('Importer les foyers', `Importer ${DB.families.length} foyer(s) actuellement présents dans le navigateur vers Supabase ?`)) return;
       let count = 0;
       try {
         for (const family of DB.families) {
@@ -429,25 +430,28 @@ async function submitCreateCousinade(event) {
     }
     async function editAdminHousehold(id) {
       const h = adminHouseholds.find(x => x.id === id); if (!h) return;
-      const first = prompt('Prénom du responsable', h.first_name); if (first === null) return;
-      const last = prompt('Nom de famille', h.last_name); if (last === null) return;
-      const spouse = prompt('Conjoint(e)', h.spouse || ''); if (spouse === null) return;
-      const email = prompt('Adresse e-mail', h.email || ''); if (email === null) return;
-      const children = prompt('Enfants (un prénom par ligne)', (h.children || []).join('\n')); if (children === null) return;
-      const photo = prompt('URL de la photo du foyer (laisser vide pour aucune)', h.photo_url || ''); if (photo === null) return;
+      const values = await showFormModal('Modifier le foyer', [
+        { name: 'first', label: 'Prénom du responsable', value: h.first_name, required: true },
+        { name: 'last', label: 'Nom de famille', value: h.last_name, required: true },
+        { name: 'spouse', label: 'Conjoint(e)', value: h.spouse || '' },
+        { name: 'email', label: 'Adresse e-mail', type: 'email', value: h.email || '' },
+        { name: 'children', label: 'Enfants (un prénom par ligne)', type: 'textarea', value: (h.children || []).join('\n') },
+        { name: 'photo', label: 'URL de la photo du foyer', type: 'url', value: h.photo_url || '' }
+      ]);
+      if (!values) return;
+      const children = values.children.split('\n').map(x => x.trim()).filter(Boolean);
       const { error } = await supabaseClient.from('Couz_foyers').update({
-        first_name: first.trim(), last_name: last.trim(), spouse: spouse.trim(),
-        email: email.trim(), children: children.split('\n').map(x => x.trim()).filter(Boolean),
-        photo_url: photo.trim() || null, updated_at: new Date().toISOString()
+        first_name: values.first.trim(), last_name: values.last.trim(), spouse: values.spouse.trim(),
+        email: values.email.trim(), children, photo_url: values.photo.trim() || null, updated_at: new Date().toISOString()
       }).eq('id', id);
       if (error) return toast('Erreur de modification : ' + error.message);
       const local = DB.families.find(f => f.supabase_id === id);
-      if (local) Object.assign(local, { prenom:first.trim(), nom:last.trim(), conjoint:spouse.trim(), email:email.trim(), enfants:children.split('\n').map(x=>x.trim()).filter(Boolean) });
+      if (local) Object.assign(local, { prenom:values.first.trim(), nom:values.last.trim(), conjoint:values.spouse.trim(), email:values.email.trim(), enfants:children });
       save(); await loadAdminHouseholds(); renderAdminPayments(); toast('✓ Foyer modifié');
     }
     async function deleteAdminHousehold(id) {
       const h = adminHouseholds.find(x => x.id === id); if (!h) return;
-      if (!confirm(`Supprimer définitivement le foyer ${h.first_name} ${h.last_name} ?`)) return;
+      if (!await showConfirmModal('Supprimer le foyer', `Supprimer définitivement le foyer ${h.first_name} ${h.last_name} ?`)) return;
       const { error } = await supabaseClient.from('Couz_foyers').delete().eq('id', id);
       if (error) return toast('Erreur de suppression : ' + error.message);
       DB.families = DB.families.filter(f => f.supabase_id !== id);
@@ -546,11 +550,11 @@ async function submitCreateCousinade(event) {
         : '';
     }
     document.addEventListener('input', e => { if (e.target.id === 'foPrenom' || e.target.id === 'foNom') checkDup(); });
-    function saveFoyer() {
+    async function saveFoyer() {
       const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
       if (!prenom) return toast('Indiquez votre prénom 🙂');
       const dup = DB.families.find(f => f.prenom.toLowerCase() === prenom.toLowerCase() && f.nom.toLowerCase() === nom.toLowerCase() && f.prenom !== sessionStorage.getItem('cousinade_prenom'));
-      if (dup && !confirm(`Un foyer « ${dup.prenom} ${dup.nom} » existe déjà. Enregistrer quand même ?`)) return;
+      if (dup && !await showConfirmModal('Foyer déjà existant', `Un foyer « ${dup.prenom} ${dup.nom} » existe déjà. Enregistrer quand même ?`)) return;
       let f = myFamily();
       if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
       Object.assign(f, {
@@ -892,7 +896,7 @@ async function submitCreateCousinade(event) {
       rd.onload = () => { try { DB = JSON.parse(rd.result); save(); renderAll(); toast('✓ Base importée'); } catch (e) { toast('Fichier JSON invalide'); } };
       rd.readAsText(f);
     }
-    function resetDB() { if (confirm('Réinitialiser toutes les données ?')) { localStorage.removeItem('cousinade_db'); DB = load(); renderAll(); toast('Base réinitialisée'); } }
+    async function resetDB() { if (await showConfirmModal('Réinitialiser les données', 'Réinitialiser toutes les données enregistrées sur cet appareil ?')) { localStorage.removeItem('cousinade_db'); DB = load(); renderAll(); toast('Base réinitialisée'); } }
 
     /* ═════════ INIT ═════════ */
     const savedPwd = localStorage.getItem('cousinade_pwd');
@@ -1140,13 +1144,49 @@ function saveFoyer() {
   syncHouseholdToSupabase(f).then(() => toast('✓ Foyer enregistré et synchronisé dans Supabase.'))
     .catch(err => toast('Foyer enregistré localement ; synchronisation impossible : ' + (err.message || err)));
 }
+// Boîtes de dialogue cohérentes : aucun prompt/confirm natif du navigateur.
+function showFormModal(title, fields) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('appDialogModal');
+    const form = document.getElementById('appDialogForm');
+    document.getElementById('appDialogTitle').textContent = title;
+    document.getElementById('appDialogFields').innerHTML = fields.map(field => {
+      const id = 'appDialog_' + field.name;
+      const common = `id="${id}" name="${field.name}" ${field.required ? 'required' : ''} ${field.autocomplete ? `autocomplete="${field.autocomplete}"` : ''}`;
+      const value = String(field.value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      return `<label for="${id}" class="admin-modal-help" style="display:block;margin:12px 0 5px">${field.label}</label>` +
+        (field.type === 'textarea' ? `<textarea ${common} rows="4" style="width:100%">${value}</textarea>` :
+          `<input ${common} type="${field.type || 'text'}" value="${value}" style="width:100%"/>`);
+    }).join('');
+    modal.style.display = 'flex';
+    const finish = result => { modal.style.display = 'none'; form.onsubmit = null; document.getElementById('appDialogCancel').onclick = null; resolve(result); };
+    form.onsubmit = event => { event.preventDefault(); const result = {}; fields.forEach(f => result[f.name] = form.elements[f.name].value); finish(result); };
+    document.getElementById('appDialogCancel').onclick = () => finish(null);
+    setTimeout(() => form.querySelector('input,textarea')?.focus(), 30);
+  });
+}
+function showConfirmModal(title, message) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('appConfirmModal');
+    document.getElementById('appConfirmTitle').textContent = title;
+    document.getElementById('appConfirmMessage').textContent = message;
+    modal.style.display = 'flex';
+    const finish = value => { modal.style.display = 'none'; document.getElementById('appConfirmYes').onclick = null; document.getElementById('appConfirmNo').onclick = null; resolve(value); };
+    document.getElementById('appConfirmYes').onclick = () => finish(true);
+    document.getElementById('appConfirmNo').onclick = () => finish(false);
+  });
+}
+
 async function connectHousehold() {
   if (!supabaseReady) return toast('La connexion Supabase n’est pas configurée.');
-  const email = prompt('Adresse e-mail enregistrée pour ce foyer :'); if (!email) return;
-  const code = prompt('Code de connexion du foyer :'); if (!code) return;
+  const credentials = await showFormModal('Connexion à votre foyer', [
+    { name: 'email', label: 'Adresse e-mail enregistrée pour ce foyer', type: 'email', required: true, autocomplete: 'email' },
+    { name: 'code', label: 'Code de connexion du foyer', type: 'password', required: true, autocomplete: 'current-password' }
+  ]);
+  if (!credentials) return;
   try {
     const { data, error } = await supabaseClient.rpc('Couz_connecter_foyer', {
-      p_slug: COUSINADE_SLUG, p_email: email.trim(), p_access_code: code
+      p_slug: COUSINADE_SLUG, p_email: credentials.email.trim(), p_access_code: credentials.code
     });
     if (error) throw error;
     const h = data.foyer; activeCousinadeId = data.cousinade_id;
@@ -1154,9 +1194,9 @@ async function connectHousehold() {
     let f = DB.families.find(x => x.supabase_id === h.id || (x.prenom === h.first_name && x.nom === h.last_name));
     if (!f) { f = { id: uid(), choix: {} }; DB.families.push(f); }
     Object.assign(f, { supabase_id: h.id, prenom: h.first_name, nom: h.last_name, conjoint: h.spouse || '',
-      email: h.email || '', enfants: h.children || [], access_code: code });
+      email: h.email || '', enfants: h.children || [], access_code: credentials.code });
     localStorage.setItem('cousinade_household_token_' + COUSINADE_SLUG + '_' + f.id, data.access_token);
-    localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, code);
+    localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, credentials.code);
     sessionStorage.setItem('cousinade_prenom', f.prenom);
     save(); renderAll(); toast('Bienvenue dans votre foyer, ' + f.prenom + ' !');
   } catch (e) { toast('Connexion au foyer impossible : ' + (e.message || e)); }

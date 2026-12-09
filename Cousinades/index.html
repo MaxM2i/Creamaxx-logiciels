@@ -639,7 +639,7 @@
           </div>
           <div class="card">
             <div class="grid" style="grid-template-columns:1fr 1fr">
-              <div><label>Votre prénom</label><input id="foPrenom" placeholder="Ex : Marie" required /></div>
+              <div><label>Votre prénom</label><input id="foPrenom" placeholder="Ex : Marie" /></div>
               <div><label>Nom de famille</label><input id="foNom" value="Granclement" /></div>
             </div>
             <div id="dupWarn"></div>
@@ -881,7 +881,7 @@
       </div>
     </section>
 
-    <footer>Cousinade 2027 · Plateforme familiale privée · Accessible à tous les âges ❤<br><small>Copyright © · <a href="https://maxm2i.github.io/Creamaxx-logiciels/" target="_blank" rel="noopener noreferrer">Créamaxx</a></small></footer>
+    <footer>Cousinade 2027 · Plateforme familiale privée · Accessible à tous les âges ❤<br><small>Copyright © Créamaxx · <a href="https://maxm2i.github.io/Creamaxx-logiciels/" target="_blank" rel="noopener noreferrer">https://maxm2i.github.io/Creamaxx-logiciels/</a></small></footer>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -905,7 +905,7 @@
         </div>
         <div id="adminPollDatesBox">
           <label for="adminPollDates">Dates proposées</label>
-          <textarea id="adminPollDates" rows="5" placeholder="2027-06-05&#10;2027-06-12&#10;2027-06-19&#10;2027-06-26&#10;2027-07-03&#10;2027-07-10"></textarea>
+          <textarea id="adminPollDates" rows="5" placeholder="2027-06-05&#10;2027-06-12"></textarea>
           <p class="admin-modal-help">Une date par ligne (AAAA-MM-JJ ou JJ/MM/AAAA). Au moins deux dates sont nécessaires.</p>
         </div>
         <div id="adminDateSettingsError" class="admin-modal-help" role="alert"></div>
@@ -977,6 +977,29 @@
           <button class="btn" type="submit">Attribuer les droits</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <div id="appDialogModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
+    <div class="admin-modal-card" style="width:min(520px,100%)">
+      <div class="admin-modal-head"><h2 id="appDialogTitle">Informations</h2></div>
+      <form id="appDialogForm">
+        <div id="appDialogFields"></div>
+        <div class="admin-modal-actions">
+          <button class="btn ghost" type="button" id="appDialogCancel">Annuler</button>
+          <button class="btn" type="submit">Valider</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div id="appConfirmModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle">
+    <div class="admin-modal-card" style="width:min(440px,100%)">
+      <div class="admin-modal-head"><h2 id="appConfirmTitle">Confirmation</h2></div>
+      <p id="appConfirmMessage" class="admin-modal-help" style="font-size:14px"></p>
+      <div class="admin-modal-actions">
+        <button class="btn ghost" type="button" id="appConfirmNo">Annuler</button>
+        <button class="btn danger" type="button" id="appConfirmYes">Confirmer</button>
+      </div>
     </div>
   </div>
 
