@@ -4,7 +4,7 @@
     /* window.SUPABASE_URL = 'https://ypzhlreiytyblbiwndoo.supabase.co';
     window.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bp8cv2cUF3vizamMePJ57Q_46ZC4H1c';
     const supabase2 = window.supabase2.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);*/
-    const supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+    window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
     let adminHouseholds = []; 
 
     /* ═════════ BASE DE DONNÉES (localStorage + synchronisation Supabase des foyers) ═════════ */
