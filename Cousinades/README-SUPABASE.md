@@ -1,36 +1,30 @@
-# Cousinade — Supabase Creamaxx / multi-administration
-
-## Isolation de la base existante
-Cette version utilise le projet Supabase Creamaxx déjà en production sans modifier les tables existantes. Tous les objets créés pour Cousinade portent le préfixe `Couz_` : `Couz_cousinades`, `Couz_foyers`, `Couz_admins_global`, `Couz_admins_famille` et les fonctions `Couz_*`.
-
-## Rôles
-- **Administrateur global** : `maxime@danion.fr`, accès à toutes les cousinades, création et attribution des administrateurs familiaux.
-- **Administrateur familial** : accès aux seuls foyers des cousinades qui lui sont attribuées.
-- Les droits sont contrôlés par PostgreSQL/RLS, pas seulement par l'interface.
+# Cousinades — version Supabase multi-familles
 
 ## Installation
-1. Créer/inviter `maxime@danion.fr` dans Supabase > Authentication > Users.
-2. Exécuter `supabase.sql` dans le SQL Editor du projet Creamaxx.
-3. Dans `index.html`, renseigner `SUPABASE_URL` et `SUPABASE_ANON_KEY` (clé publishable/anon) du projet Creamaxx.
-4. Déployer le site.
-5. Se connecter via ⚙ Admin avec le compte global.
-6. Créer les cousinades avec « Nouvelle cousinade » puis ajouter les administrateurs familiaux avec « Administrateur familial ». L'adresse du nouvel administrateur doit déjà exister dans Supabase Auth.
 
-Si le compte global a été créé après l'exécution SQL, rejouer :
-```sql
-insert into public."Couz_admins_global"(user_id)
-select id from auth.users where lower(email)=lower('maxime@danion.fr')
-on conflict(user_id) do nothing;
-```
+1. Décompresser le dossier `Cousinades` et publier son contenu sur l'hébergement web.
+2. Ouvrir `assets/supabase-config.js` et renseigner `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY` depuis Supabase > Project Settings > API. Utiliser la clé publishable (ou l'ancienne anon key), jamais `service_role` ou une clé `secret`.
+3. Créer d'abord le compte Auth de l'administrateur global `maxime@danion.fr`.
+4. Exécuter `supabase.sql` dans Supabase > SQL Editor.
+5. Créer les comptes Auth des administrateurs familiaux, puis les attribuer depuis l'interface administrateur global.
 
-## URL multi-familles
-La page accepte `?cousinade=slug-famille-2028`. Les administrateurs familiaux doivent être affectés à cette cousinade. Le compte global peut sélectionner les différentes cousinades depuis sa console.
+## Administration
 
-## Sécurité
-- Ne jamais utiliser la clé `service_role` dans `index.html`.
-- Les foyers ne sont pas lisibles publiquement. Leur création/mise à jour passe par `Couz_upsert_foyer` et un jeton individuel.
-- Les politiques RLS restent la barrière de sécurité même en cas d'appel direct à l'API.
-- Le rôle global est déterminé par la table `Couz_admins_global`, jamais par la seule adresse e-mail côté navigateur.
+Le bouton Administration ouvre un formulaire e-mail / mot de passe Supabase. Une fois connecté, l'interface affiche un message de bienvenue et un bouton Déconnexion. Cliquer sur l'adresse e-mail affichée permet de basculer vers l'aperçu de l'interface d'un administrateur familial. Cet aperçu ne remplace pas un vrai compte de test ; les droits réels restent appliqués par les politiques RLS.
 
-## Limites actuelles
-Le dépôt est une application statique `index.html`. Les foyers sont centralisés et administrables. Les autres modules historiques (menus, sondages, paiements, options, galerie) restent dans le stockage local du navigateur et nécessiteront une migration dédiée pour être partagés entre appareils.
+## Connexion foyer
+
+Lors de l'enregistrement du foyer, choisir un code personnel d'au moins 4 caractères et le conserver. Le bouton « Connexion au foyer », placé à côté de « Enregistrer mon foyer », permet de retrouver son foyer avec l'adresse e-mail et ce code.
+
+## Données
+
+Les foyers restent dans `Couz_foyers`. Les paramètres, menus, votes, paiements, options et photos sont stockés dans `Couz_contenus.payload` en JSONB, une ligne par cousinade. Les modifications d'un foyer sont synchronisées par une fonction RPC qui vérifie son jeton. Les administrateurs ont un accès RLS limité à leur(s) cousinade(s).
+
+Toutes les nouvelles tables et fonctions portent le préfixe `Couz_`. Aucune table existante de Creamaxx n'est modifiée.
+
+## Points de vigilance
+
+- Le script SQL doit être exécuté avant utilisation.
+- La première version des données est enregistrée depuis le navigateur lors de l'inscription/connexion du foyer ou après une modification administrateur.
+- Les photos importées en base64 sont enregistrées dans le JSONB. Pour une galerie volumineuse, un bucket Supabase Storage dédié sera préférable.
+- Tester les comptes global/familial et le parcours foyer sur un projet de préproduction avant la mise en production.

@@ -601,10 +601,12 @@
             <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
             <label>E-mail — facultatif, pour les notifications importantes</label>
             <input id="foEmail" type="email" placeholder="Ex : marie@exemple.fr" />
+            <label>Code de connexion du foyer (à conserver pour vous reconnecter)</label>
+            <input id="foCode" type="password" minlength="4" placeholder="Choisissez un code personnel" />
             <label>Enfants — un champ par enfant</label>
             <div id="foKids" style="display:grid; gap:10px"></div>
             <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
-            <button class="btn" style="margin-top:18px" onclick="saveFoyer();go('sondage')"">💾 Enregistrer mon foyer</button>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="saveFoyer();go('sondage')">💾 Enregistrer mon foyer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button></div>
     </div>
   </div>
 </div></section>
@@ -757,10 +759,10 @@
               <button class="btn ghost small" onclick="loadAdminHouseholds()">↻ Actualiser</button>
             </div>
           </div>
-          <div id="adminCousinadeControls"></div><div id="adminHouseholds" style="margin-top:14px"><p class="lead">Connectez-vous avec un compte administrateur Supabase pour afficher les foyers.</p></div>
+          <div id="adminCousinadeControls"></div><div id="adminSessionBar" style="display:none;margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)"></div><div id="adminHouseholds" style="margin-top:14px"><p class="lead">Connectez-vous avec un compte administrateur Supabase pour afficher les foyers.</p></div>
         </div>
         <h2 style="margin:14px 0 6px">Paramètres de l'événement</h2>
-        <p class="lead">Modifiez les informations, le menu, les options et la date butoir. Les paramètres de cet écran sont encore conservés localement ; les foyers inscrits sont synchronisés dans Supabase.</p>
+        <p class="lead">Modifiez les informations, le menu, les options et la date butoir. Les paramètres, menus, votes, paiements et photos sont synchronisés dans les tables Cousinade de Supabase.</p>
 
         <div class="grid" style="grid-template-columns:1fr 1fr; margin-top:22px">
           <div class="card">
@@ -833,6 +835,18 @@
   </div>
 
   <div class="toast" id="toast"></div>
+
+  <div id="adminAuthModal" style="display:none;position:fixed;inset:0;background:#000b;z-index:9999;align-items:center;justify-content:center;padding:20px">
+    <div class="card" style="width:min(420px,100%);padding:24px">
+      <h2>Connexion administrateur</h2>
+      <p class="lead" style="font-size:13px;margin:8px 0 18px">Connectez-vous avec votre compte administrateur.</p>
+      <label>Adresse e-mail</label><input id="adminLoginEmail" type="email" autocomplete="username" placeholder="admin@exemple.fr"/>
+      <label>Mot de passe</label><input id="adminLoginPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"/>
+      <p id="adminLoginError" style="color:var(--bad);font-size:13px;margin-top:10px"></p>
+      <div style="display:flex;gap:10px;margin-top:18px"><button class="btn" onclick="submitAdminLogin()">Se connecter</button><button class="btn ghost" onclick="cancelAdminLogin()">Annuler</button></div>
+    </div>
+  </div>
+
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../assets/supabase-config.js"></script>

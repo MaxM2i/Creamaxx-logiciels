@@ -44,11 +44,11 @@ alter table public."Couz_admins_famille" enable row level security;
 alter table public."Couz_foyers" enable row level security;
 
 create or replace function public."Couz_est_admin_global"()
-returns boolean language sql stable security definer set search_path = public, auth
+returns boolean language sql stable security definer set search_path = public, extensions, auth
 as $$ select exists (select 1 from public."Couz_admins_global" g where g.user_id = auth.uid()); $$;
 
 create or replace function public."Couz_est_admin_famille"(p_cousinade_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth
+returns boolean language sql stable security definer set search_path = public, extensions, auth
 as $$ select public."Couz_est_admin_global"() or exists (
   select 1 from public."Couz_admins_famille" a
   where a.user_id = auth.uid() and a.cousinade_id = p_cousinade_id
@@ -112,7 +112,7 @@ grant execute on function public."Couz_upsert_foyer"(text,text,text,text,text,te
 
 -- Attribution d'un admin familial par le seul administrateur global.
 create or replace function public."Couz_attribuer_admin_famille"(p_email text,p_cousinade_id uuid)
-returns uuid language plpgsql security definer set search_path = public, auth
+returns uuid language plpgsql security definer set search_path = public, extensions, auth
 as $$
 declare v_user_id uuid;
 begin
@@ -139,3 +139,137 @@ select id from auth.users where lower(email)=lower('maxime@danion.fr')
 on conflict(user_id) do nothing;
 insert into public."Couz_cousinades"(slug,name)
 values('cousinade-2027','Cousinade 2027') on conflict(slug) do nothing;
+
+
+-- Contenu applicatif complet : menus, votes, paiements, photos, options et paramètres.
+create table if not exists public."Couz_contenus" (
+  cousinade_id uuid primary key references public."Couz_cousinades"(id) on delete cascade,
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public."Couz_contenus" enable row level security;
+drop policy if exists "Couz_contenus_admin_read" on public."Couz_contenus";
+create policy "Couz_contenus_admin_read" on public."Couz_contenus"
+for select to authenticated using (public."Couz_est_admin_famille"(cousinade_id));
+drop policy if exists "Couz_contenus_admin_write" on public."Couz_contenus";
+create policy "Couz_contenus_admin_write" on public."Couz_contenus"
+for all to authenticated using (public."Couz_est_admin_famille"(cousinade_id))
+with check (public."Couz_est_admin_famille"(cousinade_id));
+grant select,insert,update,delete on public."Couz_contenus" to authenticated;
+
+-- Code secret distinct du jeton technique du foyer.
+alter table public."Couz_foyers" add column if not exists access_code_hash bytea;
+
+create or replace function public."Couz_upsert_foyer_v2"(
+  p_slug text, p_access_token text, p_first_name text, p_last_name text,
+  p_spouse text default '', p_email text default '', p_children jsonb default '[]'::jsonb,
+  p_photo_url text default null, p_access_code text default null
+) returns uuid
+language plpgsql security definer set search_path = public, extensions, auth
+as $$
+declare v_cousinade_id uuid; v_id uuid; v_hash bytea;
+begin
+  if p_access_token is null or length(p_access_token) < 40 then raise exception 'Jeton foyer invalide'; end if;
+  if p_access_code is null or length(p_access_code) < 4 then raise exception 'Code foyer trop court (4 caractères minimum)'; end if;
+  if nullif(trim(p_first_name),'') is null or nullif(trim(p_last_name),'') is null then raise exception 'Prénom et nom obligatoires'; end if;
+  if p_children is null or jsonb_typeof(p_children) <> 'array' then raise exception 'Liste des enfants invalide'; end if;
+  select id into v_cousinade_id from public."Couz_cousinades" where slug=p_slug;
+  if v_cousinade_id is null then raise exception 'Cousinade inconnue'; end if;
+  v_hash := digest(p_access_token,'sha256');
+  insert into public."Couz_foyers"(cousinade_id,first_name,last_name,spouse,email,children,photo_url,access_token_hash,access_code_hash,updated_at)
+  values(v_cousinade_id,trim(p_first_name),trim(p_last_name),coalesce(trim(p_spouse),''),coalesce(trim(p_email),''),p_children,p_photo_url,v_hash,digest(p_access_code,'sha256'),now())
+  on conflict(cousinade_id,access_token_hash) do update set
+    first_name=excluded.first_name,last_name=excluded.last_name,spouse=excluded.spouse,email=excluded.email,
+    children=excluded.children,photo_url=excluded.photo_url,access_code_hash=excluded.access_code_hash,updated_at=now()
+  returning id into v_id;
+  return v_id;
+end; $$;
+revoke all on function public."Couz_upsert_foyer_v2"(text,text,text,text,text,text,jsonb,text,text) from public;
+grant execute on function public."Couz_upsert_foyer_v2"(text,text,text,text,text,text,jsonb,text,text) to anon,authenticated;
+
+create or replace function public."Couz_connecter_foyer"(p_slug text,p_email text,p_access_code text)
+returns jsonb language plpgsql security definer set search_path = public, extensions, auth
+as $$
+declare v_cousinade uuid; v_row public."Couz_foyers"%rowtype; v_token text; v_payload jsonb;
+begin
+  select id into v_cousinade from public."Couz_cousinades" where slug=p_slug;
+  if v_cousinade is null then raise exception 'Cousinade inconnue'; end if;
+  select * into v_row from public."Couz_foyers"
+    where cousinade_id=v_cousinade and lower(email)=lower(trim(p_email))
+      and access_code_hash=digest(p_access_code,'sha256') limit 1;
+  if v_row.id is null then raise exception 'E-mail ou code foyer incorrect'; end if;
+  v_token := encode(gen_random_bytes(48),'hex');
+  update public."Couz_foyers" set access_token_hash=digest(v_token,'sha256'),updated_at=now() where id=v_row.id;
+  select payload into v_payload from public."Couz_contenus" where cousinade_id=v_cousinade;
+  return jsonb_build_object(
+    'cousinade_id',v_cousinade,'access_token',v_token,
+    'foyer',jsonb_build_object('id',v_row.id,'first_name',v_row.first_name,'last_name',v_row.last_name,
+      'spouse',v_row.spouse,'email',v_row.email,'children',v_row.children,'photo_url',v_row.photo_url),
+    'payload',v_payload
+  );
+end; $$;
+revoke all on function public."Couz_connecter_foyer"(text,text,text) from public;
+grant execute on function public."Couz_connecter_foyer"(text,text,text) to anon,authenticated;
+
+create or replace function public."Couz_sauver_donnees_foyer"(p_slug text,p_access_token text,p_payload jsonb)
+returns boolean language plpgsql security definer set search_path = public, extensions, auth
+as $$
+declare v_cousinade uuid; v_foyer uuid;
+begin
+  select id into v_cousinade from public."Couz_cousinades" where slug=p_slug;
+  if v_cousinade is null then raise exception 'Cousinade inconnue'; end if;
+  select id into v_foyer from public."Couz_foyers"
+    where cousinade_id=v_cousinade and access_token_hash=digest(p_access_token,'sha256');
+  if v_foyer is null then raise exception 'Session foyer invalide, reconnectez-vous'; end if;
+  insert into public."Couz_contenus"(cousinade_id,payload,updated_at)
+  values(v_cousinade,p_payload,now())
+  on conflict(cousinade_id) do update set payload=excluded.payload,updated_at=now();
+  insert into public."Couz_menus"(cousinade_id,payload,updated_at) values(v_cousinade,coalesce(p_payload->'menu','{}'::jsonb),now())
+    on conflict(cousinade_id) do update set payload=excluded.payload,updated_at=now();
+  insert into public."Couz_votes"(cousinade_id,payload,updated_at) values(v_cousinade,jsonb_build_object('poll',coalesce(p_payload->'poll','{}'::jsonb),'votes',coalesce(p_payload->'votes','{}'::jsonb)),now())
+    on conflict(cousinade_id) do update set payload=excluded.payload,updated_at=now();
+  insert into public."Couz_paiements"(cousinade_id,payload,updated_at) values(v_cousinade,coalesce(p_payload->'payments','{}'::jsonb),now())
+    on conflict(cousinade_id) do update set payload=excluded.payload,updated_at=now();
+  insert into public."Couz_photos"(cousinade_id,payload,updated_at) values(v_cousinade,coalesce(p_payload->'photos','[]'::jsonb),now())
+    on conflict(cousinade_id) do update set payload=excluded.payload,updated_at=now();
+  insert into public."Couz_parametres"(cousinade_id,payload,updated_at) values(v_cousinade,jsonb_build_object('event',coalesce(p_payload->'event','{}'::jsonb),'options',coalesce(p_payload->'options','[]'::jsonb)),now())
+    on conflict(cousinade_id) do update set payload=excluded.payload,updated_at=now();
+  return true;
+end; $$;
+revoke all on function public."Couz_sauver_donnees_foyer"(text,text,jsonb) from public;
+grant execute on function public."Couz_sauver_donnees_foyer"(text,text,jsonb) to anon,authenticated;
+
+
+-- Tables métier dédiées : les contenus sont isolés par cousinade.
+create table if not exists public."Couz_menus" (
+  cousinade_id uuid primary key references public."Couz_cousinades"(id) on delete cascade,
+  payload jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now()
+);
+create table if not exists public."Couz_votes" (
+  cousinade_id uuid primary key references public."Couz_cousinades"(id) on delete cascade,
+  payload jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now()
+);
+create table if not exists public."Couz_paiements" (
+  cousinade_id uuid primary key references public."Couz_cousinades"(id) on delete cascade,
+  payload jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now()
+);
+create table if not exists public."Couz_photos" (
+  cousinade_id uuid primary key references public."Couz_cousinades"(id) on delete cascade,
+  payload jsonb not null default '[]'::jsonb, updated_at timestamptz not null default now()
+);
+create table if not exists public."Couz_parametres" (
+  cousinade_id uuid primary key references public."Couz_cousinades"(id) on delete cascade,
+  payload jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now()
+);
+do $$
+declare t text;
+begin
+  foreach t in array array['Couz_menus','Couz_votes','Couz_paiements','Couz_photos','Couz_parametres'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists %I on public.%I', t || '_admin_read', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public."Couz_est_admin_famille"(cousinade_id))', t || '_admin_read', t);
+    execute format('drop policy if exists %I on public.%I', t || '_admin_write', t);
+    execute format('create policy %I on public.%I for all to authenticated using (public."Couz_est_admin_famille"(cousinade_id)) with check (public."Couz_est_admin_famille"(cousinade_id))', t || '_admin_write', t);
+    execute format('grant select,insert,update,delete on public.%I to authenticated', t);
+  end loop;
+end $$;

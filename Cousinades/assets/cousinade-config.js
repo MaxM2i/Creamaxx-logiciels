@@ -1,9 +1,7 @@
   /* ═════════ CONFIGURATION SUPABASE ═════════
        Renseigner l'URL et la clé publishable/anon du projet Supabase.
        Ne jamais placer la clé service_role dans le navigateur. */
-    /* window.SUPABASE_URL = 'https://ypzhlreiytyblbiwndoo.supabase.co';
-    window.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bp8cv2cUF3vizamMePJ57Q_46ZC4H1c';
-    const supabase2 = window.supabase2.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);*/
+    
     const COUSINADE_SLUG = new URLSearchParams(window.location.search).get('cousinade') || 'cousinade-2027';
     const supabaseReady = !!(window.supabase && typeof window.supabase.createClient === 'function'
       && typeof window.SUPABASE_URL === 'string' && window.SUPABASE_URL.startsWith('https://')
@@ -733,3 +731,214 @@
     const savedPwd = localStorage.getItem('cousinade_pwd');
     if (savedPwd) { document.getElementById('pwd').value = savedPwd; document.getElementById('rememberPwd').checked = true; }
     if (sessionStorage.getItem('cousinade_ok')) openApp();
+
+/* ═══════ AUTH CONVENTIONNELLE, FOYERS ET SYNCHRONISATION COUZ ═══════ */
+let adminLoginResolver = null;
+let adminPreviewMode = false;
+let couzSyncTimer = null;
+
+function cancelAdminLogin() {
+  const modal = document.getElementById('adminAuthModal');
+  if (modal) modal.style.display = 'none';
+  if (adminLoginResolver) { adminLoginResolver(false); adminLoginResolver = null; }
+}
+function openAdminLogin() {
+  const modal = document.getElementById('adminAuthModal');
+  modal.style.display = 'flex';
+  document.getElementById('adminLoginError').textContent = '';
+  setTimeout(() => document.getElementById('adminLoginEmail').focus(), 30);
+  return new Promise(resolve => { adminLoginResolver = resolve; });
+}
+async function submitAdminLogin() {
+  const email = document.getElementById('adminLoginEmail').value.trim();
+  const password = document.getElementById('adminLoginPassword').value;
+  const errBox = document.getElementById('adminLoginError');
+  if (!email || !password) { errBox.textContent = 'Saisissez votre adresse e-mail et votre mot de passe.'; return; }
+  try {
+    requireSupabase();
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    document.getElementById('adminAuthModal').style.display = 'none';
+    if (adminLoginResolver) { adminLoginResolver(true); adminLoginResolver = null; }
+  } catch (e) { errBox.textContent = e.message || 'Connexion impossible.'; }
+}
+async function ensureAdminAccess() {
+  requireSupabase();
+  let { data: { session } } = await supabaseClient.auth.getSession();
+  if (!session) {
+    const ok = await openAdminLogin();
+    if (!ok) throw new Error('Connexion annulée.');
+    ({ data: { session } } = await supabaseClient.auth.getSession());
+  }
+  if (!session) throw new Error('Aucune session administrateur.');
+  const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+  if (userError || !user) throw new Error('Session Supabase invalide.');
+  const { data: globalRole, error: globalError } = await supabaseClient
+    .from('Couz_admins_global').select('user_id').eq('user_id', user.id).maybeSingle();
+  if (globalError) throw globalError;
+  if (globalRole) {
+    currentAdminRole = 'global';
+    const { data: events, error } = await supabaseClient.from('Couz_cousinades').select('id,name,slug').order('name');
+    if (error) throw error;
+    availableCousinades = events || [];
+    if (!availableCousinades.length) throw new Error('Aucune cousinade créée.');
+    const selected = availableCousinades.find(x => x.slug === COUSINADE_SLUG) || availableCousinades[0];
+    activeCousinadeId = selected.id; activeCousinadeSlug = selected.slug;
+  } else {
+    const { data: event, error: eventError } = await supabaseClient.from('Couz_cousinades')
+      .select('id,name,slug').eq('slug', COUSINADE_SLUG).single();
+    if (eventError || !event) throw new Error('Cousinade introuvable.');
+    const { data: membership, error } = await supabaseClient.from('Couz_admins_famille')
+      .select('id').eq('user_id', user.id).eq('cousinade_id', event.id).maybeSingle();
+    if (error || !membership) { await supabaseClient.auth.signOut(); throw new Error('Ce compte n’est pas administrateur de cette cousinade.'); }
+    currentAdminRole = 'family'; activeCousinadeId = event.id; activeCousinadeSlug = event.slug; availableCousinades = [event];
+  }
+  const { data: saved } = await supabaseClient.from('Couz_contenus').select('payload')
+    .eq('cousinade_id', activeCousinadeId).maybeSingle();
+  if (saved?.payload) { DB = migrate(saved.payload); localStorage.setItem('cousinade_db', JSON.stringify(DB)); }
+  const bar = document.getElementById('adminSessionBar');
+  if (bar) {
+    bar.style.display = 'block';
+    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour voir comme un administrateur familial" onclick="toggleAdminPreview()">${esc(user.email || 'administrateur')}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+  }
+  if (!saved?.payload) save(); // Première migration automatique des données locales vers les tables Couz_.
+}
+async function logoutAdmin() {
+  if (supabaseClient) await supabaseClient.auth.signOut();
+  currentAdminRole = null; activeCousinadeId = null; adminPreviewMode = false;
+  const bar = document.getElementById('adminSessionBar'); if (bar) bar.style.display = 'none';
+  toast('Vous êtes déconnecté de votre compte administrateur.');
+  go('accueil');
+}
+function toggleAdminPreview() {
+  adminPreviewMode = !adminPreviewMode;
+  renderAdminCousinadeControls();
+  const bar = document.getElementById('adminSessionBar');
+  if (bar) {
+    const email = bar.querySelector('b')?.textContent || 'administrateur';
+    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour basculer la vue" onclick="toggleAdminPreview()">${esc(email)}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+  }
+  toast(adminPreviewMode ? 'Aperçu : interface d’un administrateur familial.' : 'Vue administrateur global rétablie.');
+}
+function renderAdminCousinadeControls() {
+  const host = document.getElementById('adminCousinadeControls'); if (!host) return;
+  if (currentAdminRole === 'global' && !adminPreviewMode) {
+    host.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0">
+      <label style="margin:0">Cousinade</label>
+      <select id="adminCousinadeSelect" onchange="switchAdminCousinade(this.value)" style="max-width:320px">
+        ${availableCousinades.map(c => `<option value="${esc(c.slug)}" ${c.slug===activeCousinadeSlug?'selected':''}>${esc(c.name)}</option>`).join('')}
+      </select>
+      <button class="btn ghost small" onclick="createCousinadeFromAdmin()">＋ Nouvelle cousinade</button>
+      <button class="btn ghost small" onclick="assignFamilyAdmin()">＋ Administrateur familial</button>
+    </div>`;
+  } else {
+    const c = availableCousinades[0] || { name: activeCousinadeSlug };
+    host.innerHTML = `<p class="lead" style="font-size:13px;margin:12px 0">Administration familiale : ${esc(c.name || activeCousinadeSlug)}</p>`;
+  }
+}
+function save() {
+  localStorage.setItem('cousinade_db', JSON.stringify(DB));
+  clearTimeout(couzSyncTimer);
+  couzSyncTimer = setTimeout(async () => {
+    try {
+      if (!supabaseReady || !activeCousinadeId) return;
+      const cleanPayload = JSON.parse(JSON.stringify(DB));
+      (cleanPayload.families || []).forEach(f => { delete f.access_code; });
+      if (currentAdminRole) {
+        const stamp = new Date().toISOString();
+        const writes = [
+          ['Couz_contenus', cleanPayload],
+          ['Couz_menus', cleanPayload.menu || {}],
+          ['Couz_votes', { poll: cleanPayload.poll || {}, votes: cleanPayload.votes || {} }],
+          ['Couz_paiements', cleanPayload.payments || {}],
+          ['Couz_photos', cleanPayload.photos || []],
+          ['Couz_parametres', { event: cleanPayload.event || {}, options: cleanPayload.options || [] }]
+        ];
+        for (const [table, payload] of writes) {
+          const { error } = await supabaseClient.from(table).upsert({
+            cousinade_id: activeCousinadeId, payload, updated_at: stamp
+          }, { onConflict: 'cousinade_id' });
+          if (error) throw error;
+        }
+      } else {
+        const family = myFamily();
+        const token = family && localStorage.getItem('cousinade_household_token_' + COUSINADE_SLUG + '_' + family.id);
+        if (token) {
+          const { error } = await supabaseClient.rpc('Couz_sauver_donnees_foyer', {
+            p_slug: COUSINADE_SLUG, p_access_token: token, p_payload: cleanPayload
+          });
+          if (error) throw error;
+        }
+      }
+    } catch (e) { console.warn('Synchronisation Couz_ différée :', e.message || e); }
+  }, 650);
+}
+async function syncHouseholdToSupabase(f) {
+  if (!supabaseReady) return;
+  const tokenKey = 'cousinade_household_token_' + COUSINADE_SLUG + '_' + f.id;
+  let accessToken = localStorage.getItem(tokenKey);
+  if (!accessToken) { accessToken = crypto.randomUUID() + crypto.randomUUID(); localStorage.setItem(tokenKey, accessToken); }
+  const code = f.access_code || document.getElementById('foCode')?.value || '';
+  if (!activeCousinadeId) {
+    const { data: ev, error: evErr } = await supabaseClient.from('Couz_cousinades').select('id').eq('slug', COUSINADE_SLUG).single();
+    if (evErr) throw evErr; activeCousinadeId = ev.id;
+  }
+  if (!code || code.length < 4) throw new Error('Choisissez un code de connexion d’au moins 4 caractères.');
+  const { data, error } = await supabaseClient.rpc('Couz_upsert_foyer_v2', {
+    p_slug: COUSINADE_SLUG, p_access_token: accessToken, p_first_name: f.prenom, p_last_name: f.nom,
+    p_spouse: f.conjoint || '', p_email: f.email || '', p_children: f.enfants || [],
+    p_photo_url: (typeof f.photo === 'string' && f.photo.startsWith('http')) ? f.photo : null,
+    p_access_code: code
+  });
+  if (error) throw error;
+  f.supabase_id = data; f.access_code = code; save();
+}
+function saveFoyer() {
+  const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Grandclement';
+  const code = document.getElementById('foCode').value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG);
+  if (!prenom) return toast('Indiquez votre prénom 🙂');
+  if (!code || code.length < 4) return toast('Choisissez un code de connexion d’au moins 4 caractères.');
+  let f = myFamily();
+  if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
+  Object.assign(f, { prenom, nom, conjoint: foConjoint.value.trim(), email: foEmail.value.trim(),
+    enfants: [...document.querySelectorAll('#foKids input')].map(i => i.value.trim()).filter(Boolean), access_code: code });
+  localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, code);
+  sessionStorage.setItem('cousinade_prenom', prenom);
+  save(); renderAll();
+  syncHouseholdToSupabase(f).then(() => toast('✓ Foyer enregistré et synchronisé dans Supabase.'))
+    .catch(err => toast('Foyer enregistré localement ; synchronisation impossible : ' + (err.message || err)));
+}
+async function connectHousehold() {
+  if (!supabaseReady) return toast('La connexion Supabase n’est pas configurée.');
+  const email = prompt('Adresse e-mail enregistrée pour ce foyer :'); if (!email) return;
+  const code = prompt('Code de connexion du foyer :'); if (!code) return;
+  try {
+    const { data, error } = await supabaseClient.rpc('Couz_connecter_foyer', {
+      p_slug: COUSINADE_SLUG, p_email: email.trim(), p_access_code: code
+    });
+    if (error) throw error;
+    const h = data.foyer; activeCousinadeId = data.cousinade_id;
+    if (data.payload) DB = migrate(data.payload);
+    let f = DB.families.find(x => x.supabase_id === h.id || (x.prenom === h.first_name && x.nom === h.last_name));
+    if (!f) { f = { id: uid(), choix: {} }; DB.families.push(f); }
+    Object.assign(f, { supabase_id: h.id, prenom: h.first_name, nom: h.last_name, conjoint: h.spouse || '',
+      email: h.email || '', enfants: h.children || [], access_code: code });
+    localStorage.setItem('cousinade_household_token_' + COUSINADE_SLUG + '_' + f.id, data.access_token);
+    localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, code);
+    sessionStorage.setItem('cousinade_prenom', f.prenom);
+    save(); renderAll(); toast('Bienvenue dans votre foyer, ' + f.prenom + ' !');
+  } catch (e) { toast('Connexion au foyer impossible : ' + (e.message || e)); }
+}
+
+
+const _renderFoyerOriginal = renderFoyer; renderFoyer = function(){ _renderFoyerOriginal(); const c=document.getElementById('foCode'); if(c) c.value=myFamily()?.access_code || localStorage.getItem('cousinade_foyer_code_'+COUSINADE_SLUG) || ''; };
+
+async function initializeHouseholdSync() {
+  if (!supabaseReady || activeCousinadeId) return;
+  try {
+    const { data, error } = await supabaseClient.from('Couz_cousinades')
+      .select('id').eq('slug', COUSINADE_SLUG).single();
+    if (!error && data) activeCousinadeId = data.id;
+  } catch (e) { console.warn('Initialisation Supabase foyer différée :', e.message || e); }
+}
+initializeHouseholdSync();
