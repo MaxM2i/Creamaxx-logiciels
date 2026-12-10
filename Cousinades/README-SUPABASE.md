@@ -80,3 +80,16 @@ Dans Google Cloud Console, conserve cette même URL Supabase comme URI de redire
 autorisée pour le client OAuth Google. Ne mets pas l'URL de la page Cousinades dans
 le champ callback Google : c'est Supabase qui reçoit le retour Google puis redirige
 vers la page du logiciel.
+
+
+## Parcours Google des participants (après mot de passe cousinade)
+
+Le bouton Google n'est plus proposé sur l'écran initial : le participant doit d'abord
+valider le mot de passe de la cousinade. Google est ensuite proposé uniquement dans
+l'étape « Mon foyer », pour préremplir le prénom et l'adresse e-mail depuis son compte
+Google. Ces deux champs restent modifiables avant l'enregistrement.
+
+Sans Google, le participant doit saisir lui-même un prénom et une adresse e-mail valide
+pour enregistrer son foyer et continuer vers le sondage. La connexion Google a été
+retirée de l'interface d'administration ; les administrateurs conservent leur méthode
+de connexion habituelle.

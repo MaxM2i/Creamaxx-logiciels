@@ -668,10 +668,6 @@
       </div>
       <button class="btn" style="width:100%; margin-top:18px; justify-content:center" onclick="doLogin()">Entrer
         →</button>
-      <div class="auth-divider"><span>ou</span></div>
-      <button class="btn google-auth-btn" type="button" onclick="signInCousinadeWithGoogle('family')">
-        <span class="google-g" aria-hidden="true">G</span> Continuer avec Google
-      </button>
       <p id="loginErr" style="color:var(--bad); font-size:13px; margin-top:10px; display:none">Mot de passe incorrect,
         réessayez.</p>
     </div>
@@ -698,8 +694,13 @@
       <div class="wrap">
         <span class="chip blue">Module · Foyer</span>
         <h2 style="margin:14px 0 6px">Mon foyer 👨‍👩‍👧</h2>
-        <p class="lead">Déclarez les membres de votre foyer : ces informations seront reportées automatiquement dans le
-          sondage et les menus (et restent modifiables partout).</p>
+        <p class="lead">Renseignez votre prénom et votre adresse e-mail pour déclarer votre foyer. Vous pouvez les saisir manuellement ou les préremplir avec Google après avoir ouvert l’accès à la cousinade. Tous les champs restent modifiables.</p>
+        <div class="card" style="margin:16px 0;padding:16px">
+          <strong>Vous préférez utiliser Google ?</strong>
+          <p class="muted" style="margin:6px 0 12px">L’accès Google est proposé uniquement après validation du mot de passe de la cousinade. Il préremplit votre prénom et votre e-mail ; vous pourrez les corriger avant d’enregistrer votre foyer.</p>
+          <button class="btn google-auth-btn" type="button" onclick="signInCousinadeWithGoogle('household')"><span class="google-g" aria-hidden="true">G</span> Préremplir avec Google</button>
+          <p id="householdGoogleInfo" class="muted" style="font-size:12px;margin:8px 0 0" aria-live="polite"></p>
+        </div>
         <div class="grid foyer-layout" style="grid-template-columns:1fr 2fr; margin-top:22px">
           <div class="card" style="text-align:center">
             <h3>Photo du foyer</h3>
@@ -711,19 +712,19 @@
           </div>
           <div class="card">
             <div class="grid" style="grid-template-columns:1fr 1fr">
-              <div><label>Votre prénom</label><input id="foPrenom" placeholder="Ex : Marie" /></div>
+              <div><label>Votre prénom *</label><input id="foPrenom" autocomplete="given-name" required placeholder="Ex : Marie" /></div>
               <div><label>Nom de famille</label><input id="foNom" value="Granclement" /></div>
             </div>
             <div id="dupWarn"></div>
             <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
-            <label>E-mail — facultatif, pour les notifications importantes</label>
-            <input id="foEmail" type="email" placeholder="Ex : marie@exemple.fr" />
+            <label>Adresse e-mail *</label>
+            <input id="foEmail" type="email" autocomplete="email" required placeholder="Ex : marie@exemple.fr" />
             <label>Code de connexion du foyer (à conserver Précieusement - 4 caractères minimum) </label>
             <input id="foCode" type="password" minlength="4" placeholder="Choisissez un code personnel " />
             <label>Enfants — un champ par enfant</label>
             <div id="foKids" style="display:grid; gap:10px"></div>
             <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="saveFoyer();go('sondage')">💾 Enregistrer mon foyer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="continueAfterSavingFoyer()">💾 Enregistrer mon foyer et continuer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button></div>
     </div>
   </div>
 </div></section>
@@ -1082,7 +1083,6 @@
       <label>Adresse e-mail</label><input id="adminLoginEmail" type="email" autocomplete="username" placeholder="admin@exemple.fr"/>
       <label>Mot de passe</label><input id="adminLoginPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"/>
       <p id="adminLoginError" style="color:var(--bad);font-size:13px;margin-top:10px"></p>
-      <button class="btn google-auth-btn" type="button" style="width:100%;margin-top:14px" onclick="signInCousinadeWithGoogle('admin')"><span class="google-g" aria-hidden="true">G</span> Continuer avec Google</button>
       <div style="display:flex;gap:10px;margin-top:18px"><button class="btn" onclick="submitAdminLogin()">Se connecter</button><button class="btn ghost" onclick="cancelAdminLogin()">Annuler</button></div>
     </div>
   </div>
