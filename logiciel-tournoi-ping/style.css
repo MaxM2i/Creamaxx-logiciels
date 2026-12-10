@@ -1314,11 +1314,3 @@ body .password-field .password-toggle:focus-visible {
   .finals-score-summary { grid-template-columns:1fr; }
   .knockout-validation-round, .finals-score-section { padding:12px; }
 }
-
-
-/* Connexion Google — présentation commune joueur / administrateur */
-.auth-divider { display:flex; align-items:center; gap:12px; margin:15px 0 12px; color:#84909b; font-size:10px; font-weight:700; letter-spacing:.12em; }
-.auth-divider::before,.auth-divider::after { content:""; height:1px; flex:1; background:var(--line,#e3e8ec); }
-.google-auth { width:100%; display:flex; align-items:center; justify-content:center; gap:11px; background:#fff; color:#263747; border:1px solid #d6dde3; box-shadow:0 1px 2px rgba(20,35,50,.05); }
-.google-auth:hover { background:#f8fafb; border-color:#b9c5ce; }
-.google-g { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; color:#4285f4; font:700 19px Arial,sans-serif; background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 25% 50%,#fbbc05 50% 75%,#ea4335 75%); -webkit-background-clip:text; background-clip:text; }

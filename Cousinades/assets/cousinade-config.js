@@ -1252,3 +1252,45 @@ initializeHouseholdSync();
     }
   });
 })();
+
+
+/* ═════════ AUTH GOOGLE / RETOUR SUPABASE ═════════ */
+async function signInCousinadeWithGoogle(context = 'family') {
+  try {
+    requireSupabase();
+    if (!window.CreamaxxAuth || typeof window.CreamaxxAuth.signInWithGoogle !== 'function') {
+      throw new Error('Le module d’authentification partagé est indisponible.');
+    }
+    const { error } = await window.CreamaxxAuth.signInWithGoogle(supabaseClient, {
+      redirectTo: window.CreamaxxAuth.getRedirectUrl()
+    });
+    if (error) throw error;
+    // Supabase redirige le navigateur vers Google, puis vers cette page Cousinades.
+  } catch (error) {
+    const message = error?.message || 'Connexion Google impossible.';
+    if (context === 'admin') {
+      const box = document.getElementById('adminLoginError');
+      if (box) box.textContent = message;
+    } else {
+      const box = document.getElementById('loginErr');
+      if (box) { box.textContent = message; box.style.display = 'block'; }
+    }
+  }
+}
+
+async function restoreCousinadeAuthSession() {
+  if (!supabaseReady || !supabaseClient) return;
+  try {
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    if (data?.session) {
+      // La session OAuth est restaurée sur la page exacte qui a initié la connexion.
+      // L'accès à l'administration reste contrôlé par ensureAdminAccess() et les rôles Supabase.
+      sessionStorage.setItem('cousinade_ok', '1');
+      openApp();
+    }
+  } catch (error) {
+    console.warn('Restauration de session Cousinades impossible :', error.message || error);
+  }
+}
+restoreCousinadeAuthSession();

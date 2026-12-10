@@ -56,3 +56,27 @@ Un administrateur familial peut désormais ouvrir « Modifier le choix de la dat
 La modification passe par la fonction sécurisée `Couz_modifier_choix_date`, qui vérifie dans Supabase que l'utilisateur est administrateur global ou administrateur de la cousinade concernée. Après mise à jour, les colonnes `date_mode`, `fixed_date` et `date_options` de `Couz_cousinades` sont utilisées par le site.
 
 **À faire avant utilisation :** exécuter à nouveau `supabase.sql` dans le SQL Editor de Supabase pour créer la fonction RPC. Cette fonction ne modifie aucune table existante de Creamaxx.
+
+
+## Connexion Google et redirection après authentification
+
+La page Cousinades charge désormais le module commun `../assets/supabase-auth.js`.
+Les boutons « Continuer avec Google » sont disponibles sur l'écran d'accès familial
+et dans la fenêtre de connexion administrateur.
+
+- La connexion Google redirige vers la page Cousinades qui a lancé l'authentification.
+- Au retour depuis Google, la session Supabase est restaurée et l'application se rouvre.
+- L'accès à l'administration reste soumis aux contrôles de rôles existants
+  (`Couz_admins_global` et droits administrateur de la cousinade).
+- La connexion Google ne remplace pas le code d'accès du foyer : celui-ci reste
+  utilisé pour identifier et synchroniser le foyer familial.
+
+Dans Supabase > Authentication > URL Configuration, ajoute l'URL publique exacte
+de `Cousinades/index.html` à la liste des Redirect URLs autorisées. Le callback OAuth
+du fournisseur Google reste l'URL Supabase :
+`https://ypzhlreiytyblbiwndoo.supabase.co/auth/v1/callback`.
+
+Dans Google Cloud Console, conserve cette même URL Supabase comme URI de redirection
+autorisée pour le client OAuth Google. Ne mets pas l'URL de la page Cousinades dans
+le champ callback Google : c'est Supabase qui reçoit le retour Google puis redirige
+vers la page du logiciel.

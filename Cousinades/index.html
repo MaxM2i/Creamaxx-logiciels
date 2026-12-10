@@ -637,6 +637,11 @@
       .admin-modal-actions .btn { justify-content:center; width:100%; }
     }
 
+    .auth-divider{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--muted);font-size:12px}
+    .auth-divider:before,.auth-divider:after{content:"";height:1px;background:var(--line,#e5e7eb);flex:1}
+    .google-auth-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff!important;color:#263445!important;border:1px solid #d8dee7!important;box-shadow:0 1px 2px #172b4010}
+    .google-auth-btn:hover{background:#f8fafc!important;border-color:#b8c4d2!important}
+    .google-g{font-family:Arial,sans-serif;font-weight:700;font-size:18px;background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 0 50%,#fbbc05 0 75%,#ea4335 0);color:transparent;background-clip:text;-webkit-background-clip:text}
   </style>
 </head>
 
@@ -663,6 +668,10 @@
       </div>
       <button class="btn" style="width:100%; margin-top:18px; justify-content:center" onclick="doLogin()">Entrer
         →</button>
+      <div class="auth-divider"><span>ou</span></div>
+      <button class="btn google-auth-btn" type="button" onclick="signInCousinadeWithGoogle('family')">
+        <span class="google-g" aria-hidden="true">G</span> Continuer avec Google
+      </button>
       <p id="loginErr" style="color:var(--bad); font-size:13px; margin-top:10px; display:none">Mot de passe incorrect,
         réessayez.</p>
     </div>
@@ -1073,6 +1082,7 @@
       <label>Adresse e-mail</label><input id="adminLoginEmail" type="email" autocomplete="username" placeholder="admin@exemple.fr"/>
       <label>Mot de passe</label><input id="adminLoginPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"/>
       <p id="adminLoginError" style="color:var(--bad);font-size:13px;margin-top:10px"></p>
+      <button class="btn google-auth-btn" type="button" style="width:100%;margin-top:14px" onclick="signInCousinadeWithGoogle('admin')"><span class="google-g" aria-hidden="true">G</span> Continuer avec Google</button>
       <div style="display:flex;gap:10px;margin-top:18px"><button class="btn" onclick="submitAdminLogin()">Se connecter</button><button class="btn ghost" onclick="cancelAdminLogin()">Annuler</button></div>
     </div>
   </div>
@@ -1080,6 +1090,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../assets/supabase-config.js"></script>
+  <script src="../assets/supabase-auth.js"></script>
   <script src="assets/cousinade-config.js"></script>
   <script src="../assets/oeil.js"></script>
   <script>
