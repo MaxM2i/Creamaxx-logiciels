@@ -58,38 +58,17 @@ La modification passe par la fonction sécurisée `Couz_modifier_choix_date`, qu
 **À faire avant utilisation :** exécuter à nouveau `supabase.sql` dans le SQL Editor de Supabase pour créer la fonction RPC. Cette fonction ne modifie aucune table existante de Creamaxx.
 
 
-## Connexion Google et redirection après authentification
+## Authentification des participants
 
-La page Cousinades charge désormais le module commun `../assets/supabase-auth.js`.
-Les boutons « Continuer avec Google » sont disponibles sur l'écran d'accès familial
-et dans la fenêtre de connexion administrateur.
-
-- La connexion Google redirige vers la page Cousinades qui a lancé l'authentification.
-- Au retour depuis Google, la session Supabase est restaurée et l'application se rouvre.
-- L'accès à l'administration reste soumis aux contrôles de rôles existants
-  (`Couz_admins_global` et droits administrateur de la cousinade).
-- La connexion Google ne remplace pas le code d'accès du foyer : celui-ci reste
-  utilisé pour identifier et synchroniser le foyer familial.
-
-Dans Supabase > Authentication > URL Configuration, ajoute l'URL publique exacte
-de `Cousinades/index.html` à la liste des Redirect URLs autorisées. Le callback OAuth
-du fournisseur Google reste l'URL Supabase :
-`https://ypzhlreiytyblbiwndoo.supabase.co/auth/v1/callback`.
-
-Dans Google Cloud Console, conserve cette même URL Supabase comme URI de redirection
-autorisée pour le client OAuth Google. Ne mets pas l'URL de la page Cousinades dans
-le champ callback Google : c'est Supabase qui reçoit le retour Google puis redirige
-vers la page du logiciel.
-
-
-## Parcours Google des participants (après mot de passe cousinade)
-
-Le bouton Google n'est plus proposé sur l'écran initial : le participant doit d'abord
-valider le mot de passe de la cousinade. Google est ensuite proposé uniquement dans
-l'étape « Mon foyer », pour préremplir le prénom et l'adresse e-mail depuis son compte
-Google. Ces deux champs restent modifiables avant l'enregistrement.
-
-Sans Google, le participant doit saisir lui-même un prénom et une adresse e-mail valide
-pour enregistrer son foyer et continuer vers le sondage. La connexion Google a été
-retirée de l'interface d'administration ; les administrateurs conservent leur méthode
+La connexion Google n'est pas utilisée dans Cousinades. Les participants accèdent
+à l'espace avec le mot de passe de la cousinade, puis déclarent leur foyer avec
+leur prénom et une adresse e-mail valide. L'administration conserve sa méthode
 de connexion habituelle.
+
+
+## Authentification des participants
+
+La connexion Google n'est pas utilisée dans Cousinades. Les participants saisissent
+d'abord le mot de passe de la cousinade, puis déclarent leur foyer avec un prénom
+et une adresse e-mail valide. L'administration conserve sa méthode de connexion
+habituelle.

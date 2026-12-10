@@ -489,10 +489,6 @@ async function submitCreateCousinade(event) {
           v = 'sondage';
         }
       }
-      if (v !== 'foyer' && v !== 'sondage' && v !== 'admin' && !sessionStorage.getItem('cousinade_voted')) {
-        toast('🗳 Votez d’abord pour la date, puis accédez au reste du site !');
-        v = 'sondage';
-      }
       document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
       document.getElementById('v-' + v).classList.add('active');
       document.querySelectorAll('.navlink').forEach(b => b.classList.toggle('active', b.dataset.v === v));
@@ -510,17 +506,6 @@ async function submitCreateCousinade(event) {
       const f = myFamily();
       foPrenom.value = f?.prenom || ''; foNom.value = f?.nom || 'Granclement';
       foConjoint.value = f?.conjoint || ''; foEmail.value = f?.email || '';
-      const googlePrefillRaw = sessionStorage.getItem('cousinade_google_prefill');
-      if (googlePrefillRaw) {
-        try {
-          const profile = JSON.parse(googlePrefillRaw);
-          if (!foPrenom.value && profile.firstName) foPrenom.value = profile.firstName;
-          if (!foEmail.value && profile.email) foEmail.value = profile.email;
-          const info = document.getElementById('householdGoogleInfo');
-          if (info) info.textContent = '✓ Informations Google préremplies. Vous pouvez les modifier avant d’enregistrer votre foyer.';
-          sessionStorage.removeItem('cousinade_google_prefill');
-        } catch (_) { sessionStorage.removeItem('cousinade_google_prefill'); }
-      }
       foKids.innerHTML = (f?.enfants || []).map((k, i) => `
     <div class="admin-row"><input data-fokid="${i}" value="${esc(k)}" placeholder="Prénom de l'enfant"/>
     <button class="btn danger small" onclick="delFoKid(${i})">✕</button></div>`).join('');
@@ -562,25 +547,54 @@ async function submitCreateCousinade(event) {
     }
     document.addEventListener('input', e => { if (e.target.id === 'foPrenom' || e.target.id === 'foNom') checkDup(); });
     async function saveFoyer() {
-      const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
-      if (!prenom) { foPrenom.focus(); toast('Indiquez votre prénom pour continuer.'); return false; }
+      const prenom = foPrenom.value.trim();
+      const nom = foNom.value.trim() || 'Granclement';
       const email = foEmail.value.trim();
-      if (!email || !foEmail.checkValidity()) { foEmail.focus(); toast('Indiquez une adresse e-mail valide pour continuer.'); return false; }
-      const dup = DB.families.find(f => f.prenom.toLowerCase() === prenom.toLowerCase() && f.nom.toLowerCase() === nom.toLowerCase() && f.prenom !== sessionStorage.getItem('cousinade_prenom'));
-      if (dup && !await showConfirmModal('Foyer déjà existant', `Un foyer « ${dup.prenom} ${dup.nom} » existe déjà. Enregistrer quand même ?`)) return;
+
+      // Validation avant toute sauvegarde locale ou synchronisation Supabase.
+      if (!prenom) {
+        foPrenom.focus();
+        toast('Information manquante : indiquez votre prénom pour enregistrer le foyer.');
+        return false;
+      }
+      if (!email || !foEmail.checkValidity()) {
+        foEmail.focus();
+        toast('Information manquante : indiquez une adresse e-mail valide pour enregistrer le foyer.');
+        return false;
+      }
+
+      const dup = DB.families.find(f =>
+        f.prenom.toLowerCase() === prenom.toLowerCase() &&
+        f.nom.toLowerCase() === nom.toLowerCase() &&
+        f.prenom !== sessionStorage.getItem('cousinade_prenom')
+      );
+      if (dup && !await showConfirmModal('Foyer déjà existant', `Un foyer « ${dup.prenom} ${dup.nom} » existe déjà. Enregistrer quand même ?`)) return false;
+
       let f = myFamily();
-      if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
+      if (!f) {
+        f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} };
+        DB.families.push(f);
+      }
       Object.assign(f, {
         prenom, nom, conjoint: foConjoint.value.trim(), email,
         enfants: [...document.querySelectorAll('#foKids input')].map(i => i.value.trim()).filter(Boolean)
       });
-      const url = document.getElementById('foPhotoUrl'); if (url && url.value.trim()) f.photo = url.value.trim();
+      const url = document.getElementById('foPhotoUrl');
+      if (url && url.value.trim()) f.photo = url.value.trim();
+
       sessionStorage.setItem('cousinade_prenom', prenom);
-      save(); renderAll();
-      syncHouseholdToSupabase(f).then(() => toast('✓ Foyer enregistré' + (supabaseReady ? ' et synchronisé' : '') + ' — renseignez ensuite le sondage de date !'))
-        .catch(err => { console.error(err); toast('Foyer enregistré localement, synchronisation Supabase impossible : ' + (err.message || err)); });
+      save();
+      renderAll();
+      try {
+        await syncHouseholdToSupabase(f);
+        toast('✓ Foyer enregistré et synchronisé.');
+      } catch (err) {
+        console.error(err);
+        toast('Foyer enregistré sur cet appareil, mais la synchronisation Supabase a échoué : ' + (err.message || err));
+      }
       return true;
     }
+
     async function continueAfterSavingFoyer() {
       const saved = await saveFoyer();
       if (saved) go('sondage');
@@ -588,33 +602,17 @@ async function submitCreateCousinade(event) {
 
     /* ═════════ SONDAGE DATE ═════════ */
     function renderPoll() {
-      const list = document.getElementById('pollList'); if (!list) return;
-      const my = DB.families.find(f => f.prenom === sessionStorage.getItem('cousinade_prenom'));
-      document.getElementById('pollPrenom').value = my?.prenom || '';
-      document.getElementById('pollNom').value = my?.nom || 'Granclement';
-      document.getElementById('pollConjoint').value = my?.conjoint || '';
-      document.getElementById('pollEmail').value = my?.email || '';
-      const kids = my?.enfants || [];
-      document.getElementById('kidsList').innerHTML = kids.map((k, i) => `
-    <div class="admin-row"><input data-kid="${i}" value="${esc(k)}" placeholder="Prénom de l'enfant"/>
-    <button class="btn danger small" onclick="delKid(${i})">✕</button></div>`).join('');
-      const sel = sessionStorage.getItem('cousinade_poll') ? JSON.parse(sessionStorage.getItem('cousinade_poll')) : [];
-      list.innerHTML = DB.poll.dates.map(d => `
-    <button class="opt ${sel.includes(d) ? 'sel' : ''}" data-date="${d}" onclick="this.classList.toggle('sel')">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px">
-        <span>📅 ${fmtDate(d)}</span>
-        <span class="tag">${(DB.poll.votes[d] || []).length} foyer(s)</span>
-      </div></button>`).join('');
-      const total = Math.max(1, ...DB.poll.dates.map(d => (DB.poll.votes[d] || []).length));
-      const sorted = [...DB.poll.dates].sort((a, b) => (DB.poll.votes[b] || []).length - (DB.poll.votes[a] || []).length);
-      document.getElementById('pollResults').innerHTML = sorted.map(d => {
-        const n = (DB.poll.votes[d] || []).length;
-        const voters = (DB.poll.votes[d] || []).map(v => esc(v.prenom + ' ' + v.nom)).join(', ');
-        return `<div style="margin-bottom:14px"><div style="display:flex; justify-content:space-between; font-size:13px">
-      <span>${fmtDate(d)}</span><b style="color:var(--acc)">${n}</b></div>
-      <div class="bar"><i style="width:${Math.round(n / total * 100)}%"></i></div>
-      ${voters ? `<small style="color:var(--muted)">${voters}</small>` : ''}</div>`;
-      }).join('');
+      const family = myFamily();
+      const title = document.getElementById('pollWelcomeTitle');
+      const message = document.getElementById('pollWelcomeMessage');
+      const firstName = family?.prenom || sessionStorage.getItem('cousinade_prenom') || '';
+      const familyName = family?.nom || '';
+      if (title) title.textContent = firstName
+        ? `Bienvenue ${firstName} dans la cousinade !`
+        : 'Bienvenue dans la cousinade !';
+      if (message) message.textContent = firstName
+        ? `Ravi de vous retrouver${familyName ? ', ' + familyName : ''} ! Votre espace familial est prêt. Vous pouvez retrouver vos informations et les modifier à tout moment.`
+        : 'Votre espace familial est prêt. Complétez votre foyer pour retrouver vos informations personnalisées et participer à la cousinade.';
     }
     function addKid() {
       const div = document.createElement('div'); div.className = 'admin-row';
@@ -1272,55 +1270,3 @@ initializeHouseholdSync();
 })();
 
 
-/* ═════════ AUTH GOOGLE / RETOUR SUPABASE ═════════ */
-async function signInCousinadeWithGoogle(context = 'household') {
-  try {
-    if (context !== 'household') throw new Error('La connexion Google est réservée à la déclaration du foyer.');
-    if (sessionStorage.getItem('cousinade_ok') !== '1') {
-      throw new Error('Saisissez d’abord le mot de passe de la cousinade.');
-    }
-    requireSupabase();
-    if (!window.CreamaxxAuth || typeof window.CreamaxxAuth.signInWithGoogle !== 'function') {
-      throw new Error('Le module d’authentification partagé est indisponible.');
-    }
-    sessionStorage.setItem('cousinade_google_household_pending', '1');
-    const { error } = await window.CreamaxxAuth.signInWithGoogle(supabaseClient, {
-      redirectTo: window.CreamaxxAuth.getRedirectUrl()
-    });
-    if (error) throw error;
-  } catch (error) {
-    sessionStorage.removeItem('cousinade_google_household_pending');
-    const info = document.getElementById('householdGoogleInfo');
-    if (info) info.textContent = error?.message || 'Connexion Google impossible.';
-    else toast(error?.message || 'Connexion Google impossible.');
-  }
-}
-
-async function restoreCousinadeAuthSession() {
-  if (!supabaseReady || !supabaseClient) return;
-  try {
-    const { data, error } = await supabaseClient.auth.getSession();
-    if (error) throw error;
-    if (data?.session && sessionStorage.getItem('cousinade_ok') === '1') {
-      if (sessionStorage.getItem('cousinade_google_household_pending') === '1') {
-        const user = data.session.user || {};
-        const metadata = user.user_metadata || {};
-        const fullName = metadata.full_name || metadata.name || metadata.display_name || '';
-        const firstName = metadata.given_name || metadata.first_name || String(fullName).trim().split(/\\s+/)[0] || '';
-        sessionStorage.setItem('cousinade_google_prefill', JSON.stringify({
-          firstName,
-          email: user.email || ''
-        }));
-        sessionStorage.removeItem('cousinade_google_household_pending');
-      }
-      openApp();
-      // Afficher directement la déclaration du foyer après le retour Google.
-      setTimeout(() => {
-        if (document.getElementById('v-foyer')) go('foyer');
-      }, 0);
-    }
-  } catch (error) {
-    console.warn('Restauration de session Cousinades impossible :', error.message || error);
-  }
-}
-restoreCousinadeAuthSession();
