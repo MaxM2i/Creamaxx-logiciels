@@ -636,6 +636,12 @@
       .admin-modal-actions { flex-direction:column-reverse; }
       .admin-modal-actions .btn { justify-content:center; width:100%; }
     }
+
+    .auth-divider{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--muted);font-size:12px}
+    .auth-divider:before,.auth-divider:after{content:"";height:1px;background:var(--line,#e5e7eb);flex:1}
+    .google-auth-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff!important;color:#263445!important;border:1px solid #d8dee7!important;box-shadow:0 1px 2px #172b4010}
+    .google-auth-btn:hover{background:#f8fafc!important;border-color:#b8c4d2!important}
+    .google-g{font-family:Arial,sans-serif;font-weight:700;font-size:18px;background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 0 50%,#fbbc05 0 75%,#ea4335 0);color:transparent;background-clip:text;-webkit-background-clip:text}
   </style>
 </head>
 
@@ -662,6 +668,10 @@
       </div>
       <button class="btn" style="width:100%; margin-top:18px; justify-content:center" onclick="doLogin()">Entrer
         →</button>
+      <div class="auth-divider"><span>ou</span></div>
+      <button class="btn google-auth-btn" type="button" onclick="signInCousinadeWithGoogle('family')">
+        <span class="google-g" aria-hidden="true">G</span> Continuer avec Google
+      </button>
       <p id="loginErr" style="color:var(--bad); font-size:13px; margin-top:10px; display:none">Mot de passe incorrect,
         réessayez.</p>
     </div>
@@ -688,7 +698,8 @@
       <div class="wrap">
         <span class="chip blue">Module · Foyer</span>
         <h2 style="margin:14px 0 6px">Mon foyer 👨‍👩‍👧</h2>
-        <p class="lead">Renseignez les informations de votre foyer pour participer à la cousinade. Votre prénom et une adresse e-mail valide sont indispensables. Vous pourrez modifier ces informations à tout moment.</p>
+        <p class="lead">Déclarez les membres de votre foyer : ces informations seront reportées automatiquement dans le
+          sondage et les menus (et restent modifiables partout).</p>
         <div class="grid foyer-layout" style="grid-template-columns:1fr 2fr; margin-top:22px">
           <div class="card" style="text-align:center">
             <h3>Photo du foyer</h3>
@@ -700,37 +711,59 @@
           </div>
           <div class="card">
             <div class="grid" style="grid-template-columns:1fr 1fr">
-              <div><label>Votre prénom *</label><input id="foPrenom" autocomplete="given-name" required placeholder="Ex : Marie" /></div>
+              <div><label>Votre prénom *</label><input id="foPrenom" placeholder="Ex : Marie" /></div>
               <div><label>Nom de famille</label><input id="foNom" value="Granclement" /></div>
             </div>
             <div id="dupWarn"></div>
             <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
-            <label>Adresse e-mail *</label>
-            <input id="foEmail" type="email" autocomplete="email" required placeholder="Ex : marie@exemple.fr" />
+            <label>E-mail *</label>
+            <input id="foEmail" type="email" placeholder="Ex : marie@exemple.fr" />
             <label>Code de connexion du foyer (à conserver Précieusement - 4 caractères minimum) </label>
             <input id="foCode" type="password" minlength="4" placeholder="Choisissez un code personnel " />
             <label>Enfants — un champ par enfant</label>
             <div id="foKids" style="display:grid; gap:10px"></div>
             <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="continueAfterSavingFoyer()">💾 Enregistrer mon foyer et continuer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="saveFoyer();go('sondage')">💾 Enregistrer mon foyer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button></div>
     </div>
   </div>
 </div></section>
 
 <!-- SONDAGE DATE -->
-<section class="view" id="v-sondage">
-  <div class="wrap">
-    <span class="chip blue">Bienvenue</span>
-    <div class="card" style="max-width:760px;margin:28px auto;padding:clamp(24px,5vw,48px);text-align:center">
-      <div style="font-size:42px;margin-bottom:12px" aria-hidden="true">🎉</div>
-      <h2 id="pollWelcomeTitle" style="margin:0 0 12px">Bienvenue dans la cousinade !</h2>
-      <p class="lead" id="pollWelcomeMessage" style="margin:0 auto 24px;max-width:580px">
-        Votre espace familial est prêt. Vous pouvez consulter les informations de votre foyer et les modifier à tout moment.
-      </p>
-      <button class="btn" type="button" onclick="go('foyer')">Modifier mon foyer</button>
-    </div>
-  </div>
-</section>
+<section class=" view" id="v-sondage">
+              <div class="wrap">
+                <span class="chip" id="dateModeChip"><span class="dot"></span> Sondage en cours</span>
+                <h2 style="margin:14px 0 6px">Quand aura lieu la prochaine cousinade ? 🗓</h2>
+                <p class="lead" id="pollIntro">Sélectionnez <b>toutes les dates</b> qui conviennent à votre foyer, puis validez.</p>
+                <div id="fixedDateNotice" class="card" style="display:none;margin:20px 0">
+                  <h3>📅 Date retenue pour la cousinade</h3>
+                  <p id="fixedDateText" class="lead" style="margin-top:8px"></p>
+                </div>
+                <div id="pollVotingArea">
+                <div class="grid" style="grid-template-columns:1fr 1fr; margin:20px 0">
+                  <div><label>Votre prénom</label><input id="pollPrenom" placeholder="Ex : Marie" /></div>
+                  <div><label>Nom de famille</label><input id="pollNom" value="Granclement" /></div>
+                  <div><label>Conjoint(e) — facultatif</label><input id="pollConjoint" placeholder="Ex : Paul" /></div>
+                  <div><label>E-mail — facultatif, pour être notifié(e) des changements importants (date définitive,
+                      validation des menus…)</label>
+                    <input id="pollEmail" type="email" placeholder="Ex : marie@exemple.fr" />
+                  </div>
+                </div>
+                <div id="kidsBox">
+                  <label>Enfants — ajoutez un champ par enfant</label>
+                  <div id="kidsList" style="display:grid; gap:10px"></div>
+                  <button class="btn ghost small" style="margin-top:10px" onclick="addKid()">+ Ajouter un
+                    enfant</button>
+                </div>
+                <label style="margin-top:22px">Week-ends possibles (plusieurs choix possibles)</label>
+                <div id="pollList" style="display:grid; gap:12px"></div>
+                <button class="btn" style="margin-top:20px" onclick="confirmPoll()">✓ Voter</button>
+                </div>
+                <div class="card" style="margin-top:28px" id="pollResultsCard">
+                  <h3>📊 Résultats en direct</h3>
+                  <div id="pollResults" style="margin-top:12px"></div>
+                </div>
+              </div>
+    </section>
 
     <!-- ACCUEIL -->
     <section class="view" id="v-accueil">
@@ -1049,6 +1082,7 @@
       <label>Adresse e-mail</label><input id="adminLoginEmail" type="email" autocomplete="username" placeholder="admin@exemple.fr"/>
       <label>Mot de passe</label><input id="adminLoginPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"/>
       <p id="adminLoginError" style="color:var(--bad);font-size:13px;margin-top:10px"></p>
+      <button class="btn google-auth-btn" type="button" style="width:100%;margin-top:14px" onclick="signInCousinadeWithGoogle('admin')"><span class="google-g" aria-hidden="true">G</span> Continuer avec Google</button>
       <div style="display:flex;gap:10px;margin-top:18px"><button class="btn" onclick="submitAdminLogin()">Se connecter</button><button class="btn ghost" onclick="cancelAdminLogin()">Annuler</button></div>
     </div>
   </div>
