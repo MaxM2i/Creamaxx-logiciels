@@ -489,7 +489,7 @@ async function submitCreateCousinade(event) {
           v = 'sondage';
         }
       }
-      if (v !== 'foyer' && v !== 'sondage' && v !== 'admin' && !sessionStorage.getItem('cousinade_voted')) {
+      if (!isCousinadeAdmin() && v !== 'foyer' && v !== 'sondage' && v !== 'admin' && !sessionStorage.getItem('cousinade_voted')) {
         toast('🗳 Votez d’abord pour la date, puis accédez au reste du site !');
         v = 'sondage';
       }
@@ -589,33 +589,31 @@ async function submitCreateCousinade(event) {
     /* ═════════ SONDAGE DATE ═════════ */
     function renderPoll() {
       const list = document.getElementById('pollList'); if (!list) return;
-      const my = DB.families.find(f => f.prenom === sessionStorage.getItem('cousinade_prenom'));
-      document.getElementById('pollPrenom').value = my?.prenom || '';
-      document.getElementById('pollNom').value = my?.nom || 'Granclement';
-      document.getElementById('pollConjoint').value = my?.conjoint || '';
-      document.getElementById('pollEmail').value = my?.email || '';
-      const kids = my?.enfants || [];
-      document.getElementById('kidsList').innerHTML = kids.map((k, i) => `
-    <div class="admin-row"><input data-kid="${i}" value="${esc(k)}" placeholder="Prénom de l'enfant"/>
-    <button class="btn danger small" onclick="delKid(${i})">✕</button></div>`).join('');
-      const sel = sessionStorage.getItem('cousinade_poll') ? JSON.parse(sessionStorage.getItem('cousinade_poll')) : [];
-      list.innerHTML = DB.poll.dates.map(d => `
-    <button class="opt ${sel.includes(d) ? 'sel' : ''}" data-date="${d}" onclick="this.classList.toggle('sel')">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px">
-        <span>📅 ${fmtDate(d)}</span>
-        <span class="tag">${(DB.poll.votes[d] || []).length} foyer(s)</span>
-      </div></button>`).join('');
-      const total = Math.max(1, ...DB.poll.dates.map(d => (DB.poll.votes[d] || []).length));
-      const sorted = [...DB.poll.dates].sort((a, b) => (DB.poll.votes[b] || []).length - (DB.poll.votes[a] || []).length);
-      document.getElementById('pollResults').innerHTML = sorted.map(d => {
+      const my = myFamily();
+      const title = document.getElementById('pollWelcomeTitle');
+      const message = document.getElementById('pollWelcomeMessage');
+      if (title) title.textContent = my?.prenom ? `Bienvenue ${my.prenom} dans la cousinade !` : 'Bienvenue dans la cousinade !';
+      if (message) message.textContent = my?.prenom
+        ? `Votre foyer ${my.nom || ''} est associé à ce sondage. Vous pouvez modifier ses informations à tout moment.`
+        : 'Connectez-vous à votre foyer pour enregistrer vos disponibilités.';
+      const raw = sessionStorage.getItem('cousinade_poll');
+      let sel = [];
+      try { sel = raw ? JSON.parse(raw) : []; } catch (_) { sel = []; }
+      list.innerHTML = (DB.poll.dates || []).map(d => `
+        <button class="opt ${sel.includes(d) ? 'sel' : ''}" data-date="${d}" aria-pressed="${sel.includes(d)}" onclick="this.classList.toggle('sel');this.setAttribute('aria-pressed',this.classList.contains('sel'))">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <span>📅 ${fmtDate(d)}</span><span class="tag">${(DB.poll.votes[d] || []).length} foyer(s)</span>
+          </div></button>`).join('');
+      const total = Math.max(1, ...(DB.poll.dates || []).map(d => (DB.poll.votes[d] || []).length));
+      const sorted = [...(DB.poll.dates || [])].sort((a,b) => (DB.poll.votes[b] || []).length - (DB.poll.votes[a] || []).length);
+      const results = document.getElementById('pollResults');
+      if (results) results.innerHTML = sorted.map(d => {
         const n = (DB.poll.votes[d] || []).length;
         const voters = (DB.poll.votes[d] || []).map(v => esc(v.prenom + ' ' + v.nom)).join(', ');
-        return `<div style="margin-bottom:14px"><div style="display:flex; justify-content:space-between; font-size:13px">
-      <span>${fmtDate(d)}</span><b style="color:var(--acc)">${n}</b></div>
-      <div class="bar"><i style="width:${Math.round(n / total * 100)}%"></i></div>
-      ${voters ? `<small style="color:var(--muted)">${voters}</small>` : ''}</div>`;
+        return `<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${fmtDate(d)}</span><b style="color:var(--acc)">${n}</b></div><div class="bar"><i style="width:${Math.round(n/total*100)}%"></i></div>${voters ? `<small style="color:var(--muted)">${voters}</small>` : ''}</div>`;
       }).join('');
     }
+
     function addKid() {
       const div = document.createElement('div'); div.className = 'admin-row';
       div.innerHTML = `<input placeholder="Prénom de l'enfant"/><button class="btn danger small" onclick="this.parentElement.remove()">✕</button>`;
@@ -627,26 +625,20 @@ async function submitCreateCousinade(event) {
       renderPoll();
     }
     function confirmPoll() {
-      const prenom = document.getElementById('pollPrenom').value.trim();
-      const nom = document.getElementById('pollNom').value.trim() || 'Granclement';
-      if (!prenom) return toast('Indiquez votre prénom 🙂');
+      const family = myFamily();
+      const admin = isCousinadeAdmin();
+      if (!family && !admin) { toast('Enregistrez ou connectez votre foyer avant de voter.'); go('foyer'); return; }
       const selDates = [...document.querySelectorAll('#pollList .opt.sel')].map(b => b.dataset.date);
-      if (!selDates.length) return toast('Sélectionnez au moins un week-end 📅');
-      const conjoint = document.getElementById('pollConjoint').value.trim();
-      const email = document.getElementById('pollEmail').value.trim();
-      const enfants = [...document.querySelectorAll('#kidsList input')].map(i => i.value.trim()).filter(Boolean);
-      /* enregistre / met à jour le foyer (report auto vers le Menu) */
-      let f = DB.families.find(f => f.prenom === prenom);
-      if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
-      Object.assign(f, { nom, conjoint, enfants, email });
-      /* retire les anciens votes de ce foyer puis enregistre les nouveaux */
-      for (const k in DB.poll.votes) {
-        DB.poll.votes[k] = (DB.poll.votes[k] || []).filter(v => v.prenom !== prenom);
-      }
-      selDates.forEach(d => { (DB.poll.votes[d] = DB.poll.votes[d] || []).push({ prenom, nom, membres: [conjoint, ...enfants].filter(Boolean), email }); });
-      sessionStorage.setItem('cousinade_prenom', prenom);
-      sessionStorage.setItem('cousinade_voted', '1');
-      sessionStorage.setItem('cousinade_poll', JSON.stringify(selDates));
+      if (!selDates.length) { toast('Sélectionnez au moins un week-end 📅'); return; }
+      const prenom = family?.prenom || 'Administrateur';
+      const nom = family?.nom || '';
+      const conjoint = family?.conjoint || '';
+      const email = family?.email || '';
+      const enfants = family?.enfants || [];
+      for (const k in DB.poll.votes) DB.poll.votes[k] = (DB.poll.votes[k] || []).filter(v => v.prenom !== prenom || v.nom !== nom);
+      selDates.forEach(d => { (DB.poll.votes[d] = DB.poll.votes[d] || []).push({ prenom, nom, membres:[conjoint,...enfants].filter(Boolean), email }); });
+      sessionStorage.setItem('cousinade_voted','1');
+      sessionStorage.setItem('cousinade_poll',JSON.stringify(selDates));
       save(); renderPoll(); renderMenu(); renderHome();
       toast('✓ Vote enregistré' + (email ? ' — vous serez notifié(e) des changements importants !' : ''));
       go('accueil');
@@ -1324,3 +1316,62 @@ async function restoreCousinadeAuthSession() {
   }
 }
 restoreCousinadeAuthSession();
+
+
+// Contrôles des champs obligatoires et privilèges administrateur.
+function isCousinadeAdmin() {
+  return !!currentAdminRole || sessionStorage.getItem('cousinade_admin') === '1';
+}
+function showRequiredBubble(inputId, message) {
+  const input = document.getElementById(inputId);
+  const bubble = document.getElementById(inputId + 'Error');
+  if (bubble) { bubble.textContent = message; bubble.classList.add('show'); }
+  if (input) { input.classList.add('invalid'); input.setAttribute('aria-invalid','true'); input.focus(); }
+  return false;
+}
+function clearRequiredBubble(inputId) {
+  const input = document.getElementById(inputId);
+  const bubble = document.getElementById(inputId + 'Error');
+  if (bubble) { bubble.textContent = ''; bubble.classList.remove('show'); }
+  if (input) { input.classList.remove('invalid'); input.removeAttribute('aria-invalid'); }
+}
+['foPrenom','foEmail','foCode'].forEach(id => {
+  document.addEventListener('input', ev => { if (ev.target && ev.target.id === id) clearRequiredBubble(id); });
+});
+async function saveFoyer() {
+  const admin = isCousinadeAdmin();
+  const prenom = foPrenom.value.trim();
+  const nom = foNom.value.trim() || 'Granclement';
+  const email = foEmail.value.trim();
+  const codeInput = document.getElementById('foCode');
+  const code = codeInput.value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG) || '';
+  if (!admin) {
+    if (!prenom) return showRequiredBubble('foPrenom','Champ obligatoire : indiquez votre prénom pour continuer.');
+    if (!email) return showRequiredBubble('foEmail','Champ obligatoire : indiquez votre adresse e-mail.');
+    if (!foEmail.checkValidity()) return showRequiredBubble('foEmail','Adresse e-mail invalide. Vérifiez le format (ex. nom@domaine.fr).');
+    if (!code || code.length < 4) return showRequiredBubble('foCode','Champ obligatoire : choisissez un code de connexion de 4 caractères minimum.');
+  }
+  ['foPrenom','foEmail','foCode'].forEach(clearRequiredBubble);
+  const effectiveFirstName = prenom || '';
+  let f = myFamily();
+  if (!f && effectiveFirstName) { f = { id:uid(), prenom:effectiveFirstName, nom, conjoint:'', enfants:[], email:'', choix:{} }; DB.families.push(f); }
+  if (f) {
+    Object.assign(f, {
+      prenom:effectiveFirstName || f.prenom, nom, conjoint:foConjoint.value.trim(), email,
+      enfants:[...document.querySelectorAll('#foKids input')].map(i=>i.value.trim()).filter(Boolean),
+      ...(code ? {access_code:code} : {})
+    });
+    if (code) localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG,code);
+    sessionStorage.setItem('cousinade_prenom',f.prenom);
+  }
+  save(); renderAll();
+  if (!admin) {
+    try { await syncHouseholdToSupabase(f); toast('✓ Foyer enregistré et synchronisé dans Supabase.'); }
+    catch(err) { console.error(err); toast('Foyer enregistré localement ; synchronisation impossible : ' + (err.message || err)); }
+  } else toast('✓ Modifications enregistrées.');
+  return true;
+}
+async function continueAfterSavingFoyer() {
+  const saved = await saveFoyer();
+  if (saved) go('sondage');
+}

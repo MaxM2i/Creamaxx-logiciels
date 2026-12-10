@@ -643,6 +643,13 @@
     .google-auth-btn:hover{background:#f8fafc!important;border-color:#b8c4d2!important}
     .google-g{font-family:Arial,sans-serif;font-weight:700;font-size:18px;background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 0 50%,#fbbc05 0 75%,#ea4335 0);color:transparent;background-clip:text;-webkit-background-clip:text}
   </style>
+
+  <style>
+    .required-field{position:relative}
+    .field-bubble{display:none;position:relative;margin-top:7px;padding:8px 11px;background:#fff0f0;border:1px solid #e8a3a3;border-radius:9px;color:#a52a2a;font-size:12px;line-height:1.35}
+    .field-bubble.show{display:block}
+    .required-field input.invalid{border-color:#d94b4b!important;outline:2px solid rgba(217,75,75,.12)}
+  </style>
 </head>
 
 <body>
@@ -711,19 +718,19 @@
           </div>
           <div class="card">
             <div class="grid" style="grid-template-columns:1fr 1fr">
-              <div><label>Votre prénom *</label><input id="foPrenom" placeholder="Ex : Marie" /></div>
+              <div class="required-field"><label>Votre prénom *</label><input id="foPrenom" placeholder="Ex : Marie" /><div class="field-bubble" id="foPrenomError" role="alert"></div></div>
               <div><label>Nom de famille</label><input id="foNom" value="Granclement" /></div>
             </div>
             <div id="dupWarn"></div>
             <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
-            <label>E-mail *</label>
-            <input id="foEmail" type="email" placeholder="Ex : marie@exemple.fr" />
-            <label>Code de connexion du foyer (à conserver Précieusement - 4 caractères minimum) </label>
-            <input id="foCode" type="password" minlength="4" placeholder="Choisissez un code personnel " />
+            <div class="required-field"><label>E-mail *</label>
+            <input id="foEmail" type="email" placeholder="Ex : marie@exemple.fr" /><div class="field-bubble" id="foEmailError" role="alert"></div></div>
+            <div class="required-field"><label>Code de connexion du foyer (4 caractères minimum) *</label>
+            <input id="foCode" type="password" minlength="4" placeholder="Choisissez un code personnel" /><div class="field-bubble" id="foCodeError" role="alert"></div></div>
             <label>Enfants — un champ par enfant</label>
             <div id="foKids" style="display:grid; gap:10px"></div>
             <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="saveFoyer();go('sondage')">💾 Enregistrer mon foyer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="continueAfterSavingFoyer()">💾 Enregistrer mon foyer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button></div>
     </div>
   </div>
 </div></section>
@@ -738,22 +745,12 @@
                   <h3>📅 Date retenue pour la cousinade</h3>
                   <p id="fixedDateText" class="lead" style="margin-top:8px"></p>
                 </div>
+                <div class="card" id="pollWelcomeCard" style="margin:20px 0">
+                  <h3 id="pollWelcomeTitle">Bienvenue dans la cousinade !</h3>
+                  <p class="lead" id="pollWelcomeMessage" style="margin:8px 0 14px">Votre foyer est associé à ce sondage.</p>
+                  <button class="btn ghost small" type="button" onclick="go('foyer')">✎ Modifier mon foyer</button>
+                </div>
                 <div id="pollVotingArea">
-                <div class="grid" style="grid-template-columns:1fr 1fr; margin:20px 0">
-                  <div><label>Votre prénom</label><input id="pollPrenom" placeholder="Ex : Marie" /></div>
-                  <div><label>Nom de famille</label><input id="pollNom" value="Granclement" /></div>
-                  <div><label>Conjoint(e) — facultatif</label><input id="pollConjoint" placeholder="Ex : Paul" /></div>
-                  <div><label>E-mail — facultatif, pour être notifié(e) des changements importants (date définitive,
-                      validation des menus…)</label>
-                    <input id="pollEmail" type="email" placeholder="Ex : marie@exemple.fr" />
-                  </div>
-                </div>
-                <div id="kidsBox">
-                  <label>Enfants — ajoutez un champ par enfant</label>
-                  <div id="kidsList" style="display:grid; gap:10px"></div>
-                  <button class="btn ghost small" style="margin-top:10px" onclick="addKid()">+ Ajouter un
-                    enfant</button>
-                </div>
                 <label style="margin-top:22px">Week-ends possibles (plusieurs choix possibles)</label>
                 <div id="pollList" style="display:grid; gap:12px"></div>
                 <button class="btn" style="margin-top:20px" onclick="confirmPoll()">✓ Voter</button>
@@ -1082,7 +1079,6 @@
       <label>Adresse e-mail</label><input id="adminLoginEmail" type="email" autocomplete="username" placeholder="admin@exemple.fr"/>
       <label>Mot de passe</label><input id="adminLoginPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"/>
       <p id="adminLoginError" style="color:var(--bad);font-size:13px;margin-top:10px"></p>
-      <button class="btn google-auth-btn" type="button" style="width:100%;margin-top:14px" onclick="signInCousinadeWithGoogle('admin')"><span class="google-g" aria-hidden="true">G</span> Continuer avec Google</button>
       <div style="display:flex;gap:10px;margin-top:18px"><button class="btn" onclick="submitAdminLogin()">Se connecter</button><button class="btn ghost" onclick="cancelAdminLogin()">Annuler</button></div>
     </div>
   </div>
