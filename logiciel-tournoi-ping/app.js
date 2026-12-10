@@ -7,7 +7,21 @@
   window.__CREAMAXX_TOURNOI_APP_LOADED__ = true;
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+// Chaque application renvoie l'utilisateur vers sa propre URL après OAuth ou confirmation e-mail.
+const appAuthRedirectUrl = () => window.CreamaxxAuth.getRedirectUrl();
+const supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY, {
+  auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
+});
+async function signInWithGoogle(intent) {
+  demo = false;
+  $('#demoBanner').hidden = true;
+  sessionStorage.setItem('creamaxx_google_intent', intent);
+  const { error } = await window.CreamaxxAuth.signInWithGoogle(supabase);
+  if (error) {
+    sessionStorage.removeItem('creamaxx_google_intent');
+    fail(error);
+  }
+}
 let data = { tournaments: [], me: null, admin: false, my_entries: [], my_matches: [], entries: [], all_matches: [] }, demo = false;
 const currentUser = async () => (await supabase.auth.getUser()).data.user;
 const fail = e => { throw new Error(e?.message || 'Une erreur est survenue.'); };
@@ -67,7 +81,7 @@ async function api(action, opts={}) {
     case 'player_register': {
       const name=String(body.get('name')||'').trim(),email=String(body.get('email')||'').trim().toLowerCase(),password=String(body.get('password')||''),club=String(body.get('club')||'').trim(),rank=club?Math.max(500,Number(body.get('rank')||500)):500,tid=String(body.get('tournament_id')||'');
       const avatar=body.get('avatar'); if(name.length<2||password.length<8||!tid)throw new Error('Vérifiez votre nom, votre mot de passe et le tournoi choisi.');
-      const {data:auth,error:e}=await supabase.auth.signUp({email,password,options:{data:{display_name:name,club,rank,tournament_id:tid}}});if(e)fail(e);
+      const {data:auth,error:e}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:appAuthRedirectUrl(),data:{display_name:name,club,rank,tournament_id:tid}}});if(e)fail(e);
       if(avatar&&avatar.size){if(avatar.size>2*1024*1024)throw new Error('Image limitée à 2 Mo.');if(!['image/jpeg','image/png','image/webp'].includes(avatar.type))throw new Error('Avatar accepté : JPG, PNG ou WEBP.');
         if(auth.session){const path=`${auth.user.id}/${Date.now()}-${avatar.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;const up=await supabase.storage.from('avatars').upload(path,avatar,{upsert:true,contentType:avatar.type});if(up.error)fail(up.error);const url=supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;const upd=await supabase.from('profiles').update({avatar_url:url}).eq('id',auth.user.id);if(upd.error)fail(upd.error);}
       }
@@ -154,8 +168,8 @@ async function api(action, opts={}) {
     case 'score_decision': {const {error:e}=await supabase.rpc('decide_match_score',{p_match_id:body.id,p_decision:body.decision,p_reason:body.reason||''});if(e)fail(e);return {ok:true};}
     case 'admin_score_submit': {const {error:e}=await supabase.rpc('admin_set_match_score',{p_match_id:body.id,p_sets_a:body.sets_a,p_sets_b:body.sets_b});if(e)fail(e);return {ok:true};}
     case 'admin_change_password': {const user=await currentUser();if(!user)throw new Error('Connexion requise.');if(body.old){const reauth=await supabase.auth.signInWithPassword({email:user.email,password:body.old});if(reauth.error)fail(new Error('Mot de passe actuel incorrect.'));}if(String(body.new||'').length<10)throw new Error('Le nouveau mot de passe doit contenir au moins 10 caractères.');const {error:e}=await supabase.auth.updateUser({password:body.new});if(e)fail(e);const done=await supabase.rpc('complete_password_setup');if(done.error)fail(done.error);return {ok:true};}
-    case 'create_admin': {const {data:result,error:e}=await supabase.functions.invoke('create-admin',{body:{email:body.email,display_name:body.display_name}});if(e)fail(e);if(result?.error)throw new Error(result.error);return result;}
-    case 'manage_admin': {const {data:result,error:e}=await supabase.functions.invoke('create-admin',{body:{operation:body.operation,id:body.id,email:body.email,display_name:body.display_name}});if(e)fail(e);if(result?.error)throw new Error(result.error);return result;}
+    case 'create_admin': {const {data:result,error:e}=await supabase.functions.invoke('create-admin',{body:{email:body.email,display_name:body.display_name,redirect_to:appAuthRedirectUrl()}});if(e)fail(e);if(result?.error)throw new Error(result.error);return result;}
+    case 'manage_admin': {const {data:result,error:e}=await supabase.functions.invoke('create-admin',{body:{operation:body.operation,id:body.id,email:body.email,display_name:body.display_name,redirect_to:appAuthRedirectUrl()}});if(e)fail(e);if(result?.error)throw new Error(result.error);return result;}
     default: throw new Error('Action Supabase inconnue : '+action);
   }
 }
@@ -634,6 +648,12 @@ document.addEventListener('click', event => {
 
 function renderAll() { renderTournaments(); renderPlayer(); renderAdmin(); renderShowcase() }
 $('#loginForm').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); try { demo = false; $('#demoBanner').hidden = true; await post('player_login', Object.fromEntries(f)); await refresh(); toast('Connexion réussie.') } catch (err) { toast(err.message) } };
+$$('[data-google-auth]').forEach(button => {
+  button.addEventListener('click', async () => {
+    try { await signInWithGoogle(button.dataset.googleAuth); }
+    catch (err) { toast(err.message || 'Connexion Google impossible.'); }
+  });
+});
 $('#playerLogout').onclick = async () => { try { demo = false; $('#demoBanner').hidden = true; await post('player_logout', {}); await refresh() } catch (e) { toast(e.message) } };
 $('#playerAvatarForm').onsubmit = async e => { e.preventDefault(); const file=new FormData(e.target).get('avatar'); try { const user=await currentUser(); if(!user) throw new Error('Connectez-vous pour ajouter une photo.'); if(!file||!file.size) throw new Error('Choisissez une image.'); if(file.size>2*1024*1024) throw new Error('Image limitée à 2 Mo.'); if(!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Avatar accepté : JPG, PNG ou WEBP.'); const path=`${user.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`; const up=await supabase.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type}); if(up.error) fail(up.error); const url=supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl; const upd=await supabase.from('profiles').update({avatar_url:url}).eq('id',user.id); if(upd.error) fail(upd.error); toast('Photo mise à jour.'); e.target.reset(); await refresh(); } catch(err){toast(err.message)} };
 $('#signupForm').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); if (!f.get('club')) f.set('rank', '500'); try { demo = false; $('#demoBanner').hidden = true; const r = await api('player_register', { method: 'POST', body: f }); toast(r.message); e.target.reset(); await refresh(); tab('player') } catch (err) { toast(err.message) } };
@@ -692,6 +712,34 @@ $('#demoBtn').onclick = () => { loadDemo(); }; $('#showcaseReload').onclick = ()
 enhancePasswordFields();
 renderAll();
 refresh();
-supabase.auth.onAuthStateChange((_event,_session)=>{ if(!demo) setTimeout(()=>refresh(),0); });
+supabase.auth.onAuthStateChange((event,session)=>{
+  if(demo) return;
+  setTimeout(async()=>{
+    await refresh();
+    if(event==='SIGNED_IN' && session){
+      const intent=sessionStorage.getItem('creamaxx_google_intent');
+      if(intent){
+        sessionStorage.removeItem('creamaxx_google_intent');
+        const isAdmin=['admin','super_admin'].includes(data.role);
+        if(intent==='admin' && !isAdmin){
+          await supabase.auth.signOut();
+          await refresh();
+          toast('Ce compte Google ne possède pas de droits administrateur.');
+          tab('admin');
+          return;
+        }
+        if(intent==='player' && data.role!=='player'){
+          await supabase.auth.signOut();
+          await refresh();
+          toast('Ce compte est réservé à l’administration. Utilisez l’accès administrateur.');
+          tab('player');
+          return;
+        }
+        tab(intent==='admin'?'admin':'player');
+        toast('Connexion Google réussie.');
+      }
+    }
+  },0);
+});
 
 })();
