@@ -592,9 +592,9 @@ async function submitCreateCousinade(event) {
       const my = myFamily();
       const title = document.getElementById('pollWelcomeTitle');
       const message = document.getElementById('pollWelcomeMessage');
-      if (title) title.textContent = my?.prenom ? `Bienvenue ${my.prenom} dans la cousinade !` : 'Bienvenue dans la cousinade !';
+      if (title) title.textContent = my?.prenom ? `Bienvenue dans la cousinade ${my.prenom} !` : 'Bienvenue dans la cousinade des !';
       if (message) message.textContent = my?.prenom
-        ? `Votre foyer ${my.nom || ''} est associé à ce sondage. Vous pouvez modifier ses informations à tout moment.`
+        ? `Ton foyer est associé à ce sondage. Vote pour les dates qui te conviennent avant de poursuivre.`
         : 'Connectez-vous à votre foyer pour enregistrer vos disponibilités.';
       const raw = sessionStorage.getItem('cousinade_poll');
       let sel = [];
@@ -981,7 +981,7 @@ async function ensureAdminAccess() {
   const bar = document.getElementById('adminSessionBar');
   if (bar) {
     bar.style.display = 'block';
-    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour voir comme un administrateur familial" onclick="toggleAdminPreview()">${esc(user.email || 'administrateur')}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour voir comme un administrateur familial" onclick="toggleAdminPreview()">${esc(user.email || 'administrateur')}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()" >${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
   }
   if (!saved?.payload) save(); // Première migration automatique des données locales vers les tables Couz_.
 }
@@ -1059,7 +1059,7 @@ function toggleAdminPreview() {
   const bar = document.getElementById('adminSessionBar');
   if (bar) {
     const email = bar.querySelector('b')?.textContent || 'administrateur';
-    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour basculer la vue" onclick="toggleAdminPreview()">${esc(email)}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour basculer la vue" onclick="toggleAdminPreview()">${esc(email)}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()" aria-describedby="Cliquer pour basculer la vue">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
   }
   toast(adminPreviewMode ? 'Aperçu : interface d’un administrateur familial.' : 'Vue administrateur global rétablie.');
 }

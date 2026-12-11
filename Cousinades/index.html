@@ -675,10 +675,10 @@
       </div>
       <button class="btn" style="width:100%; margin-top:18px; justify-content:center" onclick="doLogin()">Entrer
         →</button>
-      <div class="auth-divider"><span>ou</span></div>
+      <!-- <div class="auth-divider"><span>ou</span></div>
       <button class="btn google-auth-btn" type="button" onclick="signInCousinadeWithGoogle('family')">
         <span class="google-g" aria-hidden="true">G</span> Continuer avec Google
-      </button>
+      </button> -->
       <p id="loginErr" style="color:var(--bad); font-size:13px; margin-top:10px; display:none">Mot de passe incorrect,
         réessayez.</p>
     </div>
@@ -706,7 +706,7 @@
         <span class="chip blue">Module · Foyer</span>
         <h2 style="margin:14px 0 6px">Mon foyer 👨‍👩‍👧</h2>
         <p class="lead">Déclarez les membres de votre foyer : ces informations seront reportées automatiquement dans le
-          sondage et les menus (et restent modifiables partout).</p>
+          sondage et les menus (et restent modifiables).</p>
         <div class="grid foyer-layout" style="grid-template-columns:1fr 2fr; margin-top:22px">
           <div class="card" style="text-align:center">
             <h3>Photo du foyer</h3>
@@ -872,9 +872,9 @@
         <div class="card" style="margin:18px 0">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
             <div><h3>🏠 Foyers et membres inscrits</h3>
-              <p class="lead" style="font-size:13px">Vue globale issue de Supabase. L’administrateur peut consulter, modifier et supprimer chaque foyer.</p></div>
+              <p class="lead" style="font-size:13px">Vue globale. L’administrateur peut consulter, modifier et supprimer chaque foyer.</p></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn ghost small" onclick="migrateLocalHouseholdsToSupabase()">⇧ Importer les foyers de cet appareil</button>
+              <!-- <button class="btn ghost small" onclick="migrateLocalHouseholdsToSupabase()">⇧ Importer les foyers de cet appareil</button> -->
               <button class="btn ghost small" onclick="loadAdminHouseholds()">↻ Actualiser</button>
             </div>
           </div>
