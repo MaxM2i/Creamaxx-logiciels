@@ -343,3 +343,61 @@ $$;
 
 revoke all on function public."Couz_modifier_choix_date"(uuid, text, date, jsonb) from public;
 grant execute on function public."Couz_modifier_choix_date"(uuid, text, date, jsonb) to authenticated;
+
+
+-- Invitations administrateur via Supabase Auth :
+-- le droit est attribué immédiatement si le compte existe, sinon à la création du compte.
+create table if not exists public."Couz_admin_invitations" (
+  id uuid primary key default gen_random_uuid(),
+  cousinade_id uuid not null references public."Couz_cousinades"(id) on delete cascade,
+  email text not null,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists "Couz_admin_invitations_email_idx" on public."Couz_admin_invitations"(cousinade_id, lower(email));
+alter table public."Couz_admin_invitations" enable row level security;
+revoke all on public."Couz_admin_invitations" from anon, authenticated;
+
+create or replace function public."Couz_inviter_admin_famille"(p_email text, p_cousinade_id uuid)
+returns boolean language plpgsql security definer set search_path = public, extensions, auth
+as $$
+declare v_user_id uuid; v_email text;
+begin
+  if p_cousinade_id is null or not public."Couz_est_admin_famille"(p_cousinade_id) then
+    raise exception 'Droits administrateur requis pour cette cousinade';
+  end if;
+  v_email := lower(trim(coalesce(p_email,'')));
+  if v_email = '' or v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception 'Adresse e-mail invalide';
+  end if;
+  select id into v_user_id from auth.users where lower(email)=v_email limit 1;
+  if v_user_id is not null then
+    insert into public."Couz_admins_famille"(user_id,cousinade_id)
+    values(v_user_id,p_cousinade_id) on conflict(user_id,cousinade_id) do nothing;
+  else
+    insert into public."Couz_admin_invitations"(cousinade_id,email)
+    values(p_cousinade_id,v_email)
+    on conflict (cousinade_id, (lower(email))) do update set created_at=now();
+  end if;
+  return true;
+end; $$;
+revoke all on function public."Couz_inviter_admin_famille"(text,uuid) from public;
+grant execute on function public."Couz_inviter_admin_famille"(text,uuid) to authenticated;
+
+create or replace function public."Couz_activer_admin_invite"()
+returns trigger language plpgsql security definer set search_path = public, auth
+as $$
+begin
+  if new.email is not null then
+    insert into public."Couz_admins_famille"(user_id,cousinade_id)
+    select new.id, i.cousinade_id
+    from public."Couz_admin_invitations" i
+    where lower(i.email)=lower(new.email)
+    on conflict(user_id,cousinade_id) do nothing;
+    delete from public."Couz_admin_invitations" where lower(email)=lower(new.email);
+  end if;
+  return new;
+end; $$;
+drop trigger if exists "Couz_auth_user_admin_invite" on auth.users;
+create trigger "Couz_auth_user_admin_invite"
+after insert on auth.users
+for each row execute function public."Couz_activer_admin_invite"();

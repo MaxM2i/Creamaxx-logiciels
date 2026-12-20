@@ -83,3 +83,12 @@ Les administrateurs disposent de deux boutons dans leur espace :
 L'application ne transmet pas elle-même les e-mails. Pour un administrateur, le compte Auth doit donc être créé avant l'attribution des droits. La fonction `Couz_attribuer_admin_famille` autorise un administrateur global ou un administrateur familial à ajouter un administrateur sur la cousinade qu'il est autorisé à gérer ; ce contrôle est fait côté Supabase.
 
 **À faire avant utilisation :** réexécuter `supabase.sql` pour mettre à jour cette fonction RPC.
+
+
+### Invitations Supabase et ajout d’administrateur
+
+Les invitations de membres utilisent `supabase.auth.signInWithOtp` : Supabase Auth envoie directement le lien de connexion à l’adresse indiquée. Les invitations d’administrateurs créent d’abord une invitation en attente dans `Couz_admin_invitations`, puis déclenchent l’e-mail Supabase Auth. Le rôle est attribué automatiquement lorsque le compte Auth correspondant est créé ; si le compte existe déjà, le rôle est attribué immédiatement.
+
+Dans la liste des foyers inscrits, le bouton **Ajouter admin** est affiché à côté de **Modifier** et **Supprimer**. Il utilise l’adresse e-mail du foyer et envoie une invitation Supabase.
+
+Après mise à jour, réexécuter le SQL fourni (`supabase.sql` pour l’application principale, ou `supabase-demo-seed.sql` pour la démonstration). Dans Supabase, vérifier également que l’URL du site est autorisée dans Authentication > URL Configuration et que l’envoi d’e-mails Auth est configuré.

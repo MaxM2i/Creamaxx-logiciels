@@ -318,14 +318,14 @@ function updateInvitationMessage() {
   const adminSubmit = document.getElementById('sendAdminInvitationButton');
   const message = document.getElementById('invitationMessage');
   if (kind === 'admin') {
-    if (help) help.textContent = 'Le compte doit déjà exister dans Supabase Authentication. Cette action attribue les droits sur cette cousinade ; aucun e-mail n’est envoyé automatiquement.';
+    if (help) help.textContent = 'Un e-mail Supabase Auth sera envoyé. Les droits administrateur seront activés à la création ou à la confirmation du compte.';
     if (copy) copy.style.display = 'none';
-    if (adminSubmit) adminSubmit.style.display = 'inline-flex';
+    if (adminSubmit) { adminSubmit.style.display = 'inline-flex'; adminSubmit.textContent = 'Attribuer les droits admin'; }
     if (message) message.value = `Bonjour,\\n\\nJe t’invite à devenir administrateur de « ${name} ». Ton compte doit être créé dans l’application. Une fois les droits attribués, connecte-toi avec ton adresse e-mail et ton mot de passe ici :\\n${link}\\n\\nÀ bientôt !`;
   } else {
-    if (help) help.textContent = 'Le lien ouvre cette cousinade. Le responsable du foyer pourra ensuite enregistrer son foyer, ses membres, ses choix de menus et ses disponibilités.';
-    if (copy) copy.style.display = 'inline-flex';
-    if (adminSubmit) adminSubmit.style.display = 'none';
+    if (help) help.textContent = 'Supabase Auth enverra directement un e-mail d’invitation contenant le lien de connexion à cette cousinade.';
+    if (copy) copy.style.display = 'none';
+    if (adminSubmit) { adminSubmit.style.display = 'inline-flex'; adminSubmit.textContent = 'Envoyer l’invitation Supabase'; }
     if (message) message.value = `Bonjour${email ? '' : ' à tous'},\\n\\nNous t’invitons à participer à « ${name} ». Ouvre ce lien pour accéder à la cousinade :\\n${link}\\n\\nTu pourras enregistrer ton foyer, ajouter les membres de ta famille, répondre au sondage de dates et renseigner les menus.\\n\\nÀ bientôt !`;
   }
 }
@@ -365,9 +365,22 @@ async function submitInvitation(event) {
     errorBox.textContent = 'Saisissez une adresse e-mail valide.'; return;
   }
   if (kind === 'member') {
-    updateInvitationMessage();
-    await copyInvitationMessage();
-    toast('Transmettez le message au membre invité.');
+    if (submit) { submit.disabled = true; submit.textContent = 'Envoi…'; }
+    try {
+      requireSupabase();
+      const { error } = await supabaseClient.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: currentCousinadeInviteUrl() }
+      });
+      if (error) throw error;
+      const help = document.getElementById('invitationHelp');
+      if (help) help.textContent = 'Invitation envoyée par Supabase Auth. Le destinataire recevra un e-mail de connexion pour accéder à cette cousinade.';
+      toast('Invitation Supabase envoyée à ' + email + '.');
+    } catch (e) {
+      errorBox.textContent = 'Envoi de l’invitation impossible : ' + (e.message || e);
+    } finally {
+      if (submit) { submit.disabled = false; submit.textContent = 'Envoyer l’invitation Supabase'; }
+    }
     return;
   }
   if (!currentAdminRole || !activeCousinadeId) {
@@ -376,17 +389,19 @@ async function submitInvitation(event) {
   if (submit) { submit.disabled = true; submit.textContent = 'Attribution…'; }
   try {
     requireSupabase();
-    const { error } = await supabaseClient.rpc('Couz_attribuer_admin_famille', {
+    const { error: inviteError } = await supabaseClient.rpc('Couz_inviter_admin_famille', {
       p_email: email, p_cousinade_id: activeCousinadeId
     });
-    if (error) throw error;
-    updateInvitationMessage();
-    const copyButton = document.getElementById('copyInvitationButton');
-    if (copyButton) copyButton.style.display = 'inline-flex';
+    if (inviteError) throw inviteError;
+    const { error: authError } = await supabaseClient.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: currentCousinadeInviteUrl() }
+    });
+    if (authError) throw authError;
+    const help = document.getElementById('invitationHelp');
+    if (help) help.textContent = 'Invitation envoyée par Supabase Auth. Les droits administrateur de cette cousinade seront activés automatiquement lorsque le destinataire aura créé ou confirmé son compte.';
     if (submit) submit.style.display = 'none';
-    document.getElementById('invitationHelp').textContent =
-      'Les droits sont attribués. Copiez le message ci-dessous et transmettez-le à la personne invitée. Aucun e-mail automatique n’est envoyé.';
-    toast('Droits administrateur attribués à ' + email + '. Copiez le message pour le transmettre.');
+    toast('Invitation administrateur Supabase envoyée à ' + email + '.');
   } catch (e) {
     errorBox.textContent = 'Invitation administrateur impossible : ' + (e.message || e);
   } finally {
@@ -523,6 +538,7 @@ function assignFamilyAdmin() {
               </div>
               <div style="display:flex;gap:7px;flex-wrap:wrap">
                 <button class="btn ghost small" onclick="editAdminHousehold('${h.id}')">✎ Modifier</button>
+                <button class="btn ghost small" onclick="addHouseholdAdmin('${h.id}')" ${h.email ? '' : 'disabled title="Aucune adresse e-mail enregistrée"'}>♙ Ajouter admin</button>
                 <button class="btn danger small" onclick="deleteAdminHousehold('${h.id}')">Supprimer</button>
               </div>
             </div></div>`;
@@ -531,6 +547,32 @@ function assignFamilyAdmin() {
         box.innerHTML = `<p style="color:var(--bad);font-size:13px">${esc(err.message || err)}</p>`;
       }
     }
+    async function addHouseholdAdmin(id) {
+      const h = adminHouseholds.find(x => x.id === id);
+      if (!h) return;
+      if (!h.email) return toast('Ce foyer ne possède pas d’adresse e-mail.');
+      const confirmed = await showConfirmModal(
+        'Ajouter un administrateur',
+        `Envoyer une invitation Supabase à ${h.email} et lui attribuer les droits administrateur de cette cousinade après confirmation du compte ?`
+      );
+      if (!confirmed) return;
+      try {
+        requireSupabase();
+        const { error } = await supabaseClient.rpc('Couz_inviter_admin_famille', {
+          p_email: h.email, p_cousinade_id: activeCousinadeId
+        });
+        if (error) throw error;
+        const { error: authError } = await supabaseClient.auth.signInWithOtp({
+          email: h.email,
+          options: { emailRedirectTo: currentCousinadeInviteUrl() }
+        });
+        if (authError) throw authError;
+        toast(`Invitation Supabase envoyée à ${h.email}. Les droits admin seront activés après confirmation du compte.`);
+      } catch (e) {
+        toast('Ajout administrateur impossible : ' + (e.message || e));
+      }
+    }
+
     async function editAdminHousehold(id) {
       const h = adminHouseholds.find(x => x.id === id); if (!h) return;
       const values = await showFormModal('Modifier le foyer', [

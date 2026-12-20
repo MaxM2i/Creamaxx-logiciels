@@ -57,7 +57,11 @@ select v.* from c cross join lateral (values
   ('d0000000-0000-4000-8000-000000000003'::uuid,c.id,'Alex','Démo','Mila','alex@example.test','[]'::jsonb,null,
    digest('demo-paris-token-3','sha256'),digest('demo2027','sha256'),now() - interval '3 days'),
   ('d0000000-0000-4000-8000-000000000004'::uuid,c.id,'Samir','Démo','Inès','samir@example.test','["Noé"]'::jsonb,null,
-   digest('demo-paris-token-4','sha256'),digest('demo2027','sha256'),now() - interval '4 days')
+   digest('demo-paris-token-4','sha256'),digest('demo2027','sha256'),now() - interval '4 days'),
+  ('d0000000-0000-4000-8000-000000000005'::uuid,c.id,'Sam','hoh','Younès','sam@example.test','["Nora"]'::jsonb,null,
+   digest('demo-paris-token-5','sha256'),digest('demo2027','sha256'),now() - interval '5 days'),
+  ('d0000000-0000-4000-8000-000000000006'::uuid,c.id,'Paul','Démo','Léa','paul@example.test','["Noémie", "Léo"]'::jsonb,null,
+   digest('demo-paris-token-6','sha256'),digest('demo2027','sha256'),now() - interval '6 days')
 ) as v(id,cousinade_id,first_name,last_name,spouse,email,children,photo_url,access_token_hash,access_code_hash,created_at)
 on conflict (id) do update set
   cousinade_id=excluded.cousinade_id, first_name=excluded.first_name,
