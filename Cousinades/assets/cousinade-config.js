@@ -2,7 +2,7 @@
        Renseigner l'URL et la clé publishable/anon du projet Supabase.
        Ne jamais placer la clé service_role dans le navigateur. */
     
-    const COUSINADE_SLUG = new URLSearchParams(window.location.search).get('cousinade') || 'cousinade-Grandclément';
+    const COUSINADE_SLUG = new URLSearchParams(window.location.search).get('cousinade') || 'cousinade-2027';
     const supabaseReady = !!(window.supabase && typeof window.supabase.createClient === 'function'
       && typeof window.SUPABASE_URL === 'string' && window.SUPABASE_URL.startsWith('https://')
       && !window.SUPABASE_URL.includes('VOTRE-PROJET')
