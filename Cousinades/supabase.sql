@@ -117,13 +117,16 @@ end; $$;
 revoke all on function public."Couz_upsert_foyer"(text,text,text,text,text,text,jsonb,text) from public;
 grant execute on function public."Couz_upsert_foyer"(text,text,text,text,text,text,jsonb,text) to anon, authenticated;
 
--- Attribution d'un admin familial par le seul administrateur global.
+-- Attribution d'un admin familial par un admin global ou l'admin de la cousinade cible.
 create or replace function public."Couz_attribuer_admin_famille"(p_email text,p_cousinade_id uuid)
 returns uuid language plpgsql security definer set search_path = public, extensions, auth
 as $$
 declare v_user_id uuid;
 begin
-  if not public."Couz_est_admin_global"() then raise exception 'Droits administrateur global requis'; end if;
+  if p_cousinade_id is null or not public."Couz_est_admin_famille"(p_cousinade_id) then
+    raise exception 'Droits administrateur requis pour cette cousinade';
+  end if;
+  if nullif(trim(p_email),'') is null then raise exception 'Adresse e-mail obligatoire'; end if;
   select id into v_user_id from auth.users where lower(email)=lower(trim(p_email)) limit 1;
   if v_user_id is null then raise exception 'Aucun utilisateur Auth ne correspond à cet e-mail'; end if;
   insert into public."Couz_admins_famille"(user_id,cousinade_id)

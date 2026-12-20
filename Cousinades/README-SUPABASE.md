@@ -72,3 +72,14 @@ La connexion Google n'est pas utilisée dans Cousinades. Les participants saisis
 d'abord le mot de passe de la cousinade, puis déclarent leur foyer avec un prénom
 et une adresse e-mail valide. L'administration conserve sa méthode de connexion
 habituelle.
+
+
+## Invitations de membres et d'administrateurs
+
+Les administrateurs disposent de deux boutons dans leur espace :
+- **Inviter un membre** : génère un message contenant le lien direct de la cousinade, à copier et transmettre. Le destinataire crée ensuite son foyer depuis le site.
+- **Inviter un administrateur** : attribue les droits sur la cousinade à une adresse e-mail déjà inscrite dans Supabase Authentication, puis permet de copier le message d'invitation.
+
+L'application ne transmet pas elle-même les e-mails. Pour un administrateur, le compte Auth doit donc être créé avant l'attribution des droits. La fonction `Couz_attribuer_admin_famille` autorise un administrateur global ou un administrateur familial à ajouter un administrateur sur la cousinade qu'il est autorisé à gérer ; ce contrôle est fait côté Supabase.
+
+**À faire avant utilisation :** réexécuter `supabase.sql` pour mettre à jour cette fonction RPC.

@@ -300,7 +300,101 @@ async function submitCreateCousinade(event) {
       }
     }
 
-    function assignFamilyAdmin() {
+    
+function currentCousinadeInviteUrl() {
+  const url = new URL(window.location.href);
+  url.searchParams.set('cousinade', activeCousinadeSlug || COUSINADE_SLUG);
+  url.hash = '';
+  return url.toString();
+}
+function updateInvitationMessage() {
+  const kind = document.getElementById('invitationKind')?.value || 'member';
+  const email = document.getElementById('invitationEmail')?.value.trim() || '';
+  const c = availableCousinades.find(x => x.id === activeCousinadeId) || availableCousinades[0] || {};
+  const name = c.name || activeCousinadeSlug || 'notre cousinade';
+  const link = currentCousinadeInviteUrl();
+  const help = document.getElementById('invitationHelp');
+  const copy = document.getElementById('copyInvitationButton');
+  const adminSubmit = document.getElementById('sendAdminInvitationButton');
+  const message = document.getElementById('invitationMessage');
+  if (kind === 'admin') {
+    if (help) help.textContent = 'Le compte doit déjà exister dans Supabase Authentication. Cette action attribue les droits sur cette cousinade ; aucun e-mail n’est envoyé automatiquement.';
+    if (copy) copy.style.display = 'none';
+    if (adminSubmit) adminSubmit.style.display = 'inline-flex';
+    if (message) message.value = `Bonjour,\\n\\nJe t’invite à devenir administrateur de « ${name} ». Ton compte doit être créé dans l’application. Une fois les droits attribués, connecte-toi avec ton adresse e-mail et ton mot de passe ici :\\n${link}\\n\\nÀ bientôt !`;
+  } else {
+    if (help) help.textContent = 'Le lien ouvre cette cousinade. Le responsable du foyer pourra ensuite enregistrer son foyer, ses membres, ses choix de menus et ses disponibilités.';
+    if (copy) copy.style.display = 'inline-flex';
+    if (adminSubmit) adminSubmit.style.display = 'none';
+    if (message) message.value = `Bonjour${email ? '' : ' à tous'},\\n\\nNous t’invitons à participer à « ${name} ». Ouvre ce lien pour accéder à la cousinade :\\n${link}\\n\\nTu pourras enregistrer ton foyer, ajouter les membres de ta famille, répondre au sondage de dates et renseigner les menus.\\n\\nÀ bientôt !`;
+  }
+}
+function openInvitationModal(kind = 'member') {
+  if (!currentAdminRole || !activeCousinadeId) return toast('Accès administrateur requis.');
+  const modal = document.getElementById('invitationModal');
+  const type = document.getElementById('invitationKind');
+  const email = document.getElementById('invitationEmail');
+  const error = document.getElementById('invitationError');
+  if (type) type.value = kind;
+  if (email) email.value = '';
+  if (error) error.textContent = '';
+  updateInvitationMessage();
+  if (modal) modal.classList.add('open');
+  setTimeout(() => email?.focus(), 0);
+}
+async function copyInvitationMessage() {
+  const message = document.getElementById('invitationMessage')?.value || '';
+  try {
+    await navigator.clipboard.writeText(message);
+    toast('Message d’invitation copié.');
+  } catch (_) {
+    const area = document.getElementById('invitationMessage');
+    area.focus(); area.select();
+    try { document.execCommand('copy'); toast('Message d’invitation copié.'); }
+    catch (e) { toast('Sélectionnez le texte pour le copier.'); }
+  }
+}
+async function submitInvitation(event) {
+  event.preventDefault();
+  const kind = document.getElementById('invitationKind').value;
+  const email = document.getElementById('invitationEmail').value.trim();
+  const errorBox = document.getElementById('invitationError');
+  const submit = document.getElementById('sendAdminInvitationButton');
+  errorBox.textContent = '';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errorBox.textContent = 'Saisissez une adresse e-mail valide.'; return;
+  }
+  if (kind === 'member') {
+    updateInvitationMessage();
+    await copyInvitationMessage();
+    toast('Transmettez le message au membre invité.');
+    return;
+  }
+  if (!currentAdminRole || !activeCousinadeId) {
+    errorBox.textContent = 'Accès administrateur requis.'; return;
+  }
+  if (submit) { submit.disabled = true; submit.textContent = 'Attribution…'; }
+  try {
+    requireSupabase();
+    const { error } = await supabaseClient.rpc('Couz_attribuer_admin_famille', {
+      p_email: email, p_cousinade_id: activeCousinadeId
+    });
+    if (error) throw error;
+    updateInvitationMessage();
+    const copyButton = document.getElementById('copyInvitationButton');
+    if (copyButton) copyButton.style.display = 'inline-flex';
+    if (submit) submit.style.display = 'none';
+    document.getElementById('invitationHelp').textContent =
+      'Les droits sont attribués. Copiez le message ci-dessous et transmettez-le à la personne invitée. Aucun e-mail automatique n’est envoyé.';
+    toast('Droits administrateur attribués à ' + email + '. Copiez le message pour le transmettre.');
+  } catch (e) {
+    errorBox.textContent = 'Invitation administrateur impossible : ' + (e.message || e);
+  } finally {
+    if (submit) { submit.disabled = false; submit.textContent = 'Attribuer les droits admin'; }
+  }
+}
+
+function assignFamilyAdmin() {
       if (currentAdminRole !== 'global' || !activeCousinadeId) return;
       const selected = availableCousinades.find(c => c.id === activeCousinadeId);
       document.getElementById('assignFamilyAdminCousinade').textContent = selected?.name || activeCousinadeSlug;
@@ -348,14 +442,23 @@ async function submitCreateCousinade(event) {
             <span class="admin-action-icon">＋</span>
             <span class="admin-action-copy"><strong>Créer une cousinade</strong><small>Ajouter un nouvel événement familial</small></span>
           </button>
-          <button class="admin-action" type="button" onclick="assignFamilyAdmin()">
+          <button class="admin-action" type="button" onclick="openInvitationModal('member')">
+            <span class="admin-action-icon">✉</span>
+            <span class="admin-action-copy"><strong>Inviter un membre</strong><small>Partager le lien de la cousinade</small></span>
+          </button>
+          <button class="admin-action" type="button" onclick="openInvitationModal('admin')">
             <span class="admin-action-icon">♙</span>
-            <span class="admin-action-copy"><strong>Ajouter un administrateur</strong><small>Donner accès à cette cousinade</small></span>
+            <span class="admin-action-copy"><strong>Inviter un administrateur</strong><small>Attribuer les droits sur cette cousinade</small></span>
           </button>
         </div>`;
       } else {
         const c = availableCousinades[0];
-        host.innerHTML = `<p class="lead" style="font-size:13px;margin:12px 0">Administration familiale : ${esc(c?.name || activeCousinadeSlug)}</p>`;
+        host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
+          <p class="lead" style="font-size:13px;margin:0">Administration familiale : ${esc(c?.name || activeCousinadeSlug)}</p>
+          <button class="btn ghost small" type="button" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
+          <button class="btn ghost small" type="button" onclick="openInvitationModal('admin')">♙ Inviter un administrateur</button>
+          <button class="btn ghost small" type="button" onclick="openAdminDateSettings()">📅 Modifier le choix de la date</button>
+        </div>`;
       }
     }
     async function syncHouseholdToSupabase(f) {
@@ -1072,12 +1175,15 @@ function renderAdminCousinadeControls() {
         ${availableCousinades.map(c => `<option value="${esc(c.slug)}" ${c.slug===activeCousinadeSlug?'selected':''}>${esc(c.name)}</option>`).join('')}
       </select>
       <button class="btn ghost small" onclick="createCousinadeFromAdmin()">＋ Nouvelle cousinade</button>
-      <button class="btn ghost small" onclick="assignFamilyAdmin()">＋ Administrateur familial</button>
+      <button class="btn ghost small" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
+      <button class="btn ghost small" onclick="openInvitationModal('admin')">♙ Inviter un administrateur</button>
     </div>`;
   } else {
     const c = availableCousinades[0] || { name: activeCousinadeSlug };
     host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
       <p class="lead" style="font-size:13px;margin:0">Administration familiale : ${esc(c.name || activeCousinadeSlug)}</p>
+      <button class="btn ghost small" type="button" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
+      <button class="btn ghost small" type="button" onclick="openInvitationModal('admin')">♙ Inviter un administrateur</button>
       <button class="btn ghost small" type="button" onclick="openAdminDateSettings()">📅 Modifier le choix de la date</button>
     </div>`;
   }
@@ -1233,6 +1339,9 @@ initializeHouseholdSync();
   const slug = document.getElementById('newCousinadeSlug');
   const createForm = document.getElementById('createCousinadeForm');
   const assignForm = document.getElementById('assignFamilyAdminForm');
+  const invitationForm = document.getElementById('invitationForm');
+  const invitationKind = document.getElementById('invitationKind');
+  const invitationEmail = document.getElementById('invitationEmail');
   const dateSettingsForm = document.getElementById('adminDateSettingsForm');
   const adminDateMode = document.getElementById('adminDateMode');
   if (dateSettingsForm) dateSettingsForm.addEventListener('submit', submitAdminDateSettings);
@@ -1249,7 +1358,10 @@ initializeHouseholdSync();
   if (dateModeSelect) dateModeSelect.addEventListener('change', updateNewCousinadeDateFields);
   updateNewCousinadeDateFields();
   if (assignForm) assignForm.addEventListener('submit', submitAssignFamilyAdmin);
-  ['createCousinadeModal', 'assignFamilyAdminModal'].forEach(id => {
+  if (invitationForm) invitationForm.addEventListener('submit', submitInvitation);
+  if (invitationKind) invitationKind.addEventListener('change', updateInvitationMessage);
+  if (invitationEmail) invitationEmail.addEventListener('input', updateInvitationMessage);
+  ['createCousinadeModal', 'assignFamilyAdminModal', 'invitationModal'].forEach(id => {
     const modal = document.getElementById(id);
     if (modal) modal.addEventListener('click', event => {
       if (event.target === modal) closeAdminModal(id);
@@ -1259,6 +1371,7 @@ initializeHouseholdSync();
     if (event.key === 'Escape') {
       closeAdminModal('createCousinadeModal');
       closeAdminModal('assignFamilyAdminModal');
+      closeAdminModal('invitationModal');
     }
   });
 })();

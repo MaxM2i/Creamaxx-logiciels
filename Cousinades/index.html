@@ -1049,6 +1049,34 @@
     </div>
   </div>
 
+
+  <div id="invitationModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="invitationTitle">
+    <div class="admin-modal-card" style="width:min(560px,100%)">
+      <div class="admin-modal-head">
+        <div><h2 id="invitationTitle">Inviter une personne</h2><p class="admin-modal-help">Invitez un membre de la famille ou attribuez un accès administrateur à cette cousinade.</p></div>
+        <button class="btn ghost small" type="button" onclick="closeAdminModal('invitationModal')" aria-label="Fermer">✕</button>
+      </div>
+      <form id="invitationForm">
+        <label for="invitationKind">Type d’invitation</label>
+        <select id="invitationKind">
+          <option value="member">Membre / foyer</option>
+          <option value="admin">Administrateur familial</option>
+        </select>
+        <label for="invitationEmail">Adresse e-mail du destinataire</label>
+        <input id="invitationEmail" type="email" placeholder="prenom@exemple.fr" required />
+        <p id="invitationHelp" class="admin-modal-help">Le lien permet d’ouvrir cette cousinade. Le responsable du foyer pourra ensuite enregistrer les membres et choisir son code de connexion.</p>
+        <div id="invitationError" class="admin-modal-help" role="alert"></div>
+        <label for="invitationMessage">Message à transmettre</label>
+        <textarea id="invitationMessage" rows="6" readonly style="width:100%;resize:vertical"></textarea>
+        <div class="admin-modal-actions">
+          <button class="btn ghost" type="button" onclick="closeAdminModal('invitationModal')">Fermer</button>
+          <button class="btn ghost" type="button" id="copyInvitationButton" onclick="copyInvitationMessage()">Copier le message</button>
+          <button class="btn" type="submit" id="sendAdminInvitationButton" style="display:none">Attribuer les droits admin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="appDialogModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
     <div class="admin-modal-card" style="width:min(520px,100%)">
       <div class="admin-modal-head"><h2 id="appDialogTitle">Informations</h2></div>

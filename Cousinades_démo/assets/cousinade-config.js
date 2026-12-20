@@ -1,0 +1,1790 @@
+  /* ═════════ CONFIGURATION SUPABASE ═════════
+       Renseigner l'URL et la clé publishable/anon du projet Supabase.
+       Ne jamais placer la clé service_role dans le navigateur. */
+    
+    const COUSINADE_SLUG = new URLSearchParams(window.location.search).get('cousinade') || 'cousinade-demo-paris';
+    const supabaseReady = !!(window.supabase && typeof window.supabase.createClient === 'function'
+      && typeof window.SUPABASE_URL === 'string' && window.SUPABASE_URL.startsWith('https://')
+      && !window.SUPABASE_URL.includes('VOTRE-PROJET')
+      && typeof window.SUPABASE_PUBLISHABLE_KEY === 'string'
+      && window.SUPABASE_PUBLISHABLE_KEY.length > 0
+      && !window.SUPABASE_PUBLISHABLE_KEY.includes('VOTRE_CLE'));
+    const supabaseClient = supabaseReady
+      ? window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY)
+      : null;
+    
+    let adminHouseholds = []; 
+
+    /* ═════════ BASE DE DONNÉES (localStorage + synchronisation Supabase des foyers) ═════════ */
+    const DEFAULT_DB = {
+  "event": {
+    "title": "Cousinade de la famille Démo — Paris 2027",
+    "date": "2027-06-19",
+    "hours": "11:30 → 22:30",
+    "place": "Bois de Vincennes, Paris 12e (lieu de démonstration)",
+    "host": "Camille Démo",
+    "password": "demo2027",
+    "deadline": "2027-05-20",
+    "restoNom": "Le Pavillon des Familles (lieu fictif)",
+    "restoAdresse": "Bois de Vincennes, Paris 12e — adresse fictive pour la démonstration",
+    "restoSite": "https://example.org",
+    "rib": "Coordonnées bancaires fictives — à remplacer avant tout usage réel",
+    "prixAdulte": 32,
+    "prixEnfant": 16
+  },
+  "poll": {
+    "dates": [
+      "2027-06-05",
+      "2027-06-12",
+      "2027-06-19",
+      "2027-06-26"
+    ],
+    "votes": {
+      "2027-06-05": [
+        {
+          "prenom": "Camille",
+          "nom": "Démo",
+          "membres": [
+            "Camille",
+            "Alex",
+            "Lina"
+          ],
+          "email": "camille@example.test"
+        },
+        {
+          "prenom": "Nora",
+          "nom": "Démo",
+          "membres": [
+            "Nora",
+            "Hugo"
+          ],
+          "email": "nora@example.test"
+        }
+      ],
+      "2027-06-12": [
+        {
+          "prenom": "Alex",
+          "nom": "Démo",
+          "membres": [
+            "Alex",
+            "Mila"
+          ],
+          "email": "alex@example.test"
+        },
+        {
+          "prenom": "Samir",
+          "nom": "Démo",
+          "membres": [
+            "Samir",
+            "Inès",
+            "Noé"
+          ],
+          "email": "samir@example.test"
+        }
+      ],
+      "2027-06-19": [
+        {
+          "prenom": "Camille",
+          "nom": "Démo",
+          "membres": [
+            "Camille",
+            "Alex",
+            "Lina"
+          ],
+          "email": "camille@example.test"
+        },
+        {
+          "prenom": "Nora",
+          "nom": "Démo",
+          "membres": [
+            "Nora",
+            "Hugo"
+          ],
+          "email": "nora@example.test"
+        },
+        {
+          "prenom": "Samir",
+          "nom": "Démo",
+          "membres": [
+            "Samir",
+            "Inès",
+            "Noé"
+          ],
+          "email": "samir@example.test"
+        }
+      ],
+      "2027-06-26": [
+        {
+          "prenom": "Alex",
+          "nom": "Démo",
+          "membres": [
+            "Alex",
+            "Mila"
+          ],
+          "email": "alex@example.test"
+        }
+      ]
+    }
+  },
+  "menu": {
+    "entrees": [
+      "Salade parisienne aux légumes croquants",
+      "Tarte fine tomate, chèvre et basilic",
+      "Velouté de saison et croûtons"
+    ],
+    "plats": [
+      "Suprême de volaille, pommes grenailles et jus réduit",
+      "Pavé de saumon, riz aux herbes",
+      "Risotto forestier végétarien"
+    ],
+    "desserts": [
+      "Tarte aux fruits de saison",
+      "Mousse au chocolat maison",
+      "Salade de fruits frais"
+    ],
+    "fromages": [
+      "Assiette de fromages (+4€)"
+    ],
+    "enfants": [
+      "Poulet pané et pommes grenailles",
+      "Pâtes au beurre et parmesan",
+      "Poisson pané et riz"
+    ]
+  },
+  "options": [
+    {
+      "id": "vin",
+      "name": "Préférence pour le vin",
+      "desc": "Blanc · Rosé · Rouge · Sans alcool",
+      "type": "vin"
+    },
+    {
+      "id": "animation-photo",
+      "name": "Photobooth familial",
+      "desc": "Forfait indicatif : 120 € à répartir selon les participants",
+      "type": "anim"
+    },
+    {
+      "id": "animation-jeux",
+      "name": "Jeux en plein air",
+      "desc": "Jeux pour petits et grands — organisation à confirmer",
+      "type": "anim"
+    },
+    {
+      "id": "animation-musique",
+      "name": "Playlist participative",
+      "desc": "Chacun peut proposer quelques titres",
+      "type": "anim"
+    }
+  ],
+  "families": [
+    {
+      "id": "demo-foyer-camille",
+      "supabase_id": "d0000000-0000-4000-8000-000000000001",
+      "prenom": "Camille",
+      "nom": "Démo",
+      "conjoint": "Alex",
+      "enfants": [
+        "Lina"
+      ],
+      "email": "camille@example.test",
+      "choix": {
+        "Camille": {
+          "entree": "Salade parisienne aux légumes croquants",
+          "plat": "Suprême de volaille, pommes grenailles et jus réduit",
+          "dessert": "Tarte aux fruits de saison",
+          "fromage": "Assiette de fromages (+4€)"
+        },
+        "Alex": {
+          "entree": "Tarte fine tomate, chèvre et basilic",
+          "plat": "Pavé de saumon, riz aux herbes",
+          "dessert": "Mousse au chocolat maison",
+          "fromage": "Non"
+        },
+        "Lina": {
+          "entree": "Salade parisienne aux légumes croquants",
+          "plat": "Poulet pané et pommes grenailles",
+          "dessert": "Mousse au chocolat maison",
+          "fromage": "Non"
+        }
+      }
+    },
+    {
+      "id": "demo-foyer-nora",
+      "supabase_id": "d0000000-0000-4000-8000-000000000002",
+      "prenom": "Nora",
+      "nom": "Démo",
+      "conjoint": "",
+      "enfants": [
+        "Hugo"
+      ],
+      "email": "nora@example.test",
+      "choix": {
+        "Nora": {
+          "entree": "Velouté de saison et croûtons",
+          "plat": "Risotto forestier végétarien",
+          "dessert": "Salade de fruits frais",
+          "fromage": "Assiette de fromages (+4€)"
+        },
+        "Hugo": {
+          "entree": "Salade parisienne aux légumes croquants",
+          "plat": "Poulet pané et pommes grenailles",
+          "dessert": "Tarte aux fruits de saison",
+          "fromage": "Non"
+        }
+      }
+    },
+    {
+      "id": "demo-foyer-alex",
+      "supabase_id": "d0000000-0000-4000-8000-000000000003",
+      "prenom": "Alex",
+      "nom": "Démo",
+      "conjoint": "Mila",
+      "enfants": [],
+      "email": "alex@example.test",
+      "choix": {
+        "Alex": {
+          "entree": "Tarte fine tomate, chèvre et basilic",
+          "plat": "Pavé de saumon, riz aux herbes",
+          "dessert": "Mousse au chocolat maison",
+          "fromage": "Non"
+        },
+        "Mila": {
+          "entree": "Salade parisienne aux légumes croquants",
+          "plat": "Risotto forestier végétarien",
+          "dessert": "Tarte aux fruits de saison",
+          "fromage": "Assiette de fromages (+4€)"
+        }
+      }
+    },
+    {
+      "id": "demo-foyer-samir",
+      "supabase_id": "d0000000-0000-4000-8000-000000000004",
+      "prenom": "Samir",
+      "nom": "Démo",
+      "conjoint": "Inès",
+      "enfants": [
+        "Noé"
+      ],
+      "email": "samir@example.test",
+      "choix": {
+        "Samir": {
+          "entree": "Velouté de saison et croûtons",
+          "plat": "Suprême de volaille, pommes grenailles et jus réduit",
+          "dessert": "Tarte aux fruits de saison",
+          "fromage": "Non"
+        },
+        "Inès": {
+          "entree": "Tarte fine tomate, chèvre et basilic",
+          "plat": "Risotto forestier végétarien",
+          "dessert": "Salade de fruits frais",
+          "fromage": "Assiette de fromages (+4€)"
+        },
+        "Noé": {
+          "entree": "Salade parisienne aux légumes croquants",
+          "plat": "Poisson pané et riz",
+          "dessert": "Mousse au chocolat maison",
+          "fromage": "Non"
+        }
+      }
+    }
+  ],
+  "votes": {
+    "vin": [
+      "Camille",
+      "Nora",
+      "Samir"
+    ],
+    "animation-photo": [
+      "Camille",
+      "Alex"
+    ],
+    "animation-jeux": [
+      "Nora",
+      "Samir"
+    ],
+    "animation-musique": [
+      "Camille",
+      "Nora",
+      "Alex",
+      "Samir"
+    ]
+  },
+  "payments": {
+    "demo-foyer-camille": {
+      "declared": true,
+      "confirmed": true
+    },
+    "demo-foyer-nora": {
+      "declared": true,
+      "confirmed": false
+    },
+    "demo-foyer-alex": {
+      "declared": false,
+      "confirmed": false
+    },
+    "demo-foyer-samir": {
+      "declared": true,
+      "confirmed": false
+    }
+  },
+  "photos": [
+    {
+      "id": "demo-photo-1",
+      "url": "",
+      "who": "Camille — photo de groupe (exemple)"
+    },
+    {
+      "id": "demo-photo-2",
+      "url": "",
+      "who": "Nora — souvenir familial (exemple)"
+    },
+    {
+      "id": "demo-photo-3",
+      "url": "",
+      "who": "Samir — moment partagé (exemple)"
+    }
+  ]
+}
+    let DB = load();
+    function load() {
+      let db;
+      try { const s = localStorage.getItem('cousinade_db_demo_paris'); db = s ? JSON.parse(s) : null; } catch (e) { db = null; }
+      return migrate(db);
+    }
+    /* complète les clés manquantes si la base a été créée par une version antérieure */
+    function migrate(db) {
+      const d = JSON.parse(JSON.stringify(DEFAULT_DB));
+      db = db && typeof db === 'object' ? db : {};
+      ['menu', 'event', 'poll'].forEach(k => { db[k] = db[k] && typeof db[k] === 'object' ? db[k] : {}; for (const kk in d[k]) if (db[k][kk] === undefined) db[k][kk] = d[k][kk]; });
+      ['entrees', 'plats', 'desserts', 'fromages', 'enfants'].forEach(k => { if (!Array.isArray(db.menu[k])) db.menu[k] = d.menu[k]; });
+      if (!Array.isArray(db.poll.dates)) db.poll.dates = d.poll.dates;
+      if (!db.poll.votes || typeof db.poll.votes !== 'object') db.poll.votes = {};
+      /* normalise les anciens votes (chaînes) vers le format foyer */
+      for (const k in db.poll.votes) {
+        db.poll.votes[k] = (db.poll.votes[k] || []).map(v => typeof v === 'string' ? { prenom: v, nom: 'Granclement', membres: [], email: '' } : v);
+      }
+      ['families', 'options', 'photos'].forEach(k => { if (!Array.isArray(db[k])) db[k] = d[k]; });
+      db.families.forEach(f => { f.enfants = Array.isArray(f.enfants) ? f.enfants : []; f.choix = f.choix || {}; f.nom = f.nom || 'Granclement'; f.conjoint = f.conjoint || ''; f.email = f.email || ''; });
+      if (!db.votes || typeof db.votes !== 'object') db.votes = {};
+      if (!db.payments || typeof db.payments !== 'object') db.payments = {};
+      return db;
+    }
+    function save() { localStorage.setItem('cousinade_db_demo_paris', JSON.stringify(DB)); }
+    function uid() { return Math.random().toString(36).slice(2, 9); }
+    function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); }
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+    /* ═════════ SUPABASE : AUTH ADMIN & GESTION DES FOYERS ═════════ */
+    function requireSupabase() {
+      if (!supabaseReady || !supabaseClient) throw new Error('Supabase n’est pas configuré dans index.html (URL + clé publishable/anon).');
+    }
+    let currentAdminRole = null;
+    let activeCousinadeId = null;
+    let activeCousinadeSlug = COUSINADE_SLUG;
+    let availableCousinades = [];
+let activeCousinadeSettings = { family_names: ['Démo'], date_mode: 'poll', fixed_date: null, date_options: ['2027-06-05','2027-06-12','2027-06-19','2027-06-26'] };
+
+function normalizeFamilyNames(value) {
+  const values = Array.isArray(value) ? value : String(value || '').split(/[\n,;]+/);
+  const clean = [...new Set(values.map(v => String(v || '').trim()).filter(Boolean))];
+  return clean.length ? clean : ['Granclement'];
+}
+function parseDateOptions(value) {
+  return String(value || '').split(/[\n,;,]+/).map(v => v.trim()).filter(Boolean).map(v => {
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(v)) {
+      const [d,m,y] = v.split('/'); return `${y}-${m}-${d}`;
+    }
+    return v;
+  }).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)));
+}
+function applyCousinadeSettings(settings) {
+  activeCousinadeSettings = {
+    family_names: normalizeFamilyNames(settings?.family_names),
+    date_mode: settings?.date_mode === 'fixed' ? 'fixed' : 'poll',
+    fixed_date: settings?.fixed_date || null,
+    date_options: Array.isArray(settings?.date_options) ? settings.date_options : []
+  };
+  const names = activeCousinadeSettings.family_names;
+  ['foNom','pollNom','inNom'].forEach(id => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    let listId = id + 'FamilyNames';
+    let list = document.getElementById(listId);
+    if (!list) { list = document.createElement('datalist'); list.id = listId; input.insertAdjacentElement('afterend', list); input.setAttribute('list', listId); }
+    list.innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
+    if (!input.value || ['Granclement','Granclement'].includes(input.value)) input.value = names[0];
+  });
+  const fixed = activeCousinadeSettings.date_mode === 'fixed' && activeCousinadeSettings.fixed_date;
+  const voting = document.getElementById('pollVotingArea');
+  const notice = document.getElementById('fixedDateNotice');
+  const text = document.getElementById('fixedDateText');
+  const intro = document.getElementById('pollIntro');
+  const results = document.getElementById('pollResultsCard');
+  if (voting) voting.style.display = fixed ? 'none' : '';
+  if (notice) notice.style.display = fixed ? 'block' : 'none';
+  if (results) results.style.display = fixed ? 'none' : '';
+  if (text && fixed) text.textContent = fmtDate(activeCousinadeSettings.fixed_date);
+  if (intro) intro.textContent = fixed ? 'La date de cette cousinade a été fixée par les organisateurs.' : 'Sélectionnez toutes les dates qui conviennent à votre foyer, puis validez.';
+  const chip = document.getElementById('dateModeChip');
+  if (chip) chip.innerHTML = `<span class="dot"></span> ${fixed ? 'Date définitive' : 'Sondage en cours'}`;
+  if (!fixed && activeCousinadeSettings.date_options.length) DB.poll.dates = activeCousinadeSettings.date_options.slice();
+  if (fixed) DB.event.date = activeCousinadeSettings.fixed_date;
+}
+async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
+  if (!supabaseReady || !supabaseClient) return;
+  const { data, error } = await supabaseClient.from('Couz_cousinades')
+    .select('family_names,date_mode,fixed_date,date_options').eq('slug', slug).maybeSingle();
+  if (error) { console.warn('Paramètres de cousinade indisponibles :', error.message); return; }
+  if (data) { applyCousinadeSettings(data); renderAll(); }
+}
+
+    async function ensureAdminAccess() {
+      requireSupabase();
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session) {
+        const credentials = await showFormModal('Connexion administrateur', [
+          { name: 'email', label: 'Adresse e-mail', type: 'email', required: true },
+          { name: 'password', label: 'Mot de passe', type: 'password', required: true }
+        ]);
+        if (!credentials) throw new Error('Connexion annulée');
+        const result = await supabaseClient.auth.signInWithPassword(credentials);
+        if (result.error) throw result.error;
+      }
+      const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+      if (userError || !user) throw new Error('Session Supabase invalide.');
+
+      // Le rôle global est déterminé côté base, jamais par la seule adresse e-mail côté client.
+      const { data: globalRole, error: globalError } = await supabaseClient
+        .from('Couz_admins_global').select('user_id')
+        .eq('user_id', user.id).maybeSingle();
+      if (globalError) throw globalError;
+
+      if (globalRole) {
+        currentAdminRole = 'global';
+        const { data: events, error } = await supabaseClient
+          .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options').order('name');
+        if (error) throw error;
+        availableCousinades = events || [];
+        if (!availableCousinades.length) throw new Error('Aucune cousinade créée. Créez-en une depuis la console globale.');
+        const selected = availableCousinades.find(x => x.slug === COUSINADE_SLUG) || availableCousinades[0];
+        activeCousinadeId = selected.id;
+        activeCousinadeSlug = selected.slug;
+        return;
+      }
+
+      const { data: event, error: eventError } = await supabaseClient
+        .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options').eq('slug', COUSINADE_SLUG).single();
+      if (eventError || !event) throw new Error('Cousinade introuvable dans Supabase.');
+      const { data: membership, error } = await supabaseClient
+        .from('Couz_admins_famille').select('id')
+        .eq('user_id', user.id).eq('cousinade_id', event.id).maybeSingle();
+      if (error || !membership) {
+        await supabaseClient.auth.signOut();
+        throw new Error('Ce compte n’est pas administrateur de cette cousinade.');
+      }
+      currentAdminRole = 'family';
+      activeCousinadeId = event.id;
+      activeCousinadeSlug = event.slug;
+      availableCousinades = [event];
+    }
+
+    async function switchAdminCousinade(slug) {
+      if (currentAdminRole !== 'global') return;
+      const event = availableCousinades.find(x => x.slug === slug);
+      if (!event) return;
+      activeCousinadeId = event.id;
+      activeCousinadeSlug = event.slug;
+      const { data: savedEventData, error: savedEventError } = await supabaseClient
+        .from('Couz_contenus').select('payload').eq('cousinade_id', event.id).maybeSingle();
+      if (savedEventError) throw savedEventError;
+      DB = savedEventData?.payload ? migrate(savedEventData.payload) : migrate(null);
+      applyCousinadeSettings(event);
+      localStorage.setItem('cousinade_db_demo_paris', JSON.stringify(DB));
+      renderAll();
+      await loadAdminHouseholds();
+      const label = document.getElementById('adminCousinadeName');
+      if (label) label.textContent = event.name;
+    }
+
+    function openAdminModal(id) {
+      const modal = document.getElementById(id);
+      if (!modal) return;
+      modal.classList.add('open');
+      const firstInput = modal.querySelector('input');
+      if (firstInput) setTimeout(() => firstInput.focus(), 0);
+    }
+    function closeAdminModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) modal.classList.remove('open');
+    }
+    function slugifyCousinade(value) {
+      return String(value || '').toLowerCase().normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+    }
+    function createCousinadeFromAdmin() {
+      if (currentAdminRole !== 'global') return;
+      const nameInput = document.getElementById('newCousinadeName');
+      const slugInput = document.getElementById('newCousinadeSlug');
+      const errorBox = document.getElementById('createCousinadeError');
+      nameInput.value = '';
+      slugInput.value = '';
+      const familyInput = document.getElementById('newCousinadeFamilies'); if (familyInput) familyInput.value = 'Granclement';
+      const modeInput = document.getElementById('newCousinadeDateMode'); if (modeInput) modeInput.value = 'poll';
+      const fixedInput = document.getElementById('newCousinadeFixedDate'); if (fixedInput) fixedInput.value = '';
+      const datesInput = document.getElementById('newCousinadePollDates'); if (datesInput) datesInput.value = '';
+      updateNewCousinadeDateFields();
+      errorBox.textContent = '';
+      openAdminModal('createCousinadeModal');
+    }
+    function updateNewCousinadeDateFields() {
+  const mode = document.getElementById('newCousinadeDateMode')?.value || 'poll';
+  const fixedBox = document.getElementById('newCousinadeFixedDateBox');
+  const pollBox = document.getElementById('newCousinadePollDatesBox');
+  if (fixedBox) fixedBox.style.display = mode === 'fixed' ? 'block' : 'none';
+  if (pollBox) pollBox.style.display = mode === 'poll' ? 'block' : 'none';
+}
+async function submitCreateCousinade(event) {
+      event.preventDefault();
+      if (currentAdminRole !== 'global') return;
+      const name = document.getElementById('newCousinadeName').value.trim();
+      const slug = document.getElementById('newCousinadeSlug').value.trim();
+      const errorBox = document.getElementById('createCousinadeError');
+      const submit = document.querySelector('#createCousinadeForm button[type="submit"]');
+      if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+        errorBox.textContent = 'Vérifiez le nom et le format de l’identifiant URL.';
+        return;
+      }
+      const dateMode = document.getElementById('newCousinadeDateMode')?.value || 'poll';
+      const fixedDate = document.getElementById('newCousinadeFixedDate')?.value || '';
+      const dateOptions = parseDateOptions(document.getElementById('newCousinadePollDates')?.value || '');
+      if (dateMode === 'fixed' && !fixedDate) { errorBox.textContent = 'Choisissez la date définitive de la cousinade.'; return; }
+      if (dateMode === 'poll' && dateOptions.length < 2) { errorBox.textContent = 'Ajoutez au moins deux dates valides pour le sondage.'; return; }
+      submit.disabled = true;
+      submit.textContent = 'Création…';
+      errorBox.textContent = '';
+      try {
+        const { data, error } = await supabaseClient.from('Couz_cousinades')
+          .insert({
+          name, slug,
+          family_names: normalizeFamilyNames(document.getElementById('newCousinadeFamilies')?.value),
+          date_mode: document.getElementById('newCousinadeDateMode')?.value || 'poll',
+          fixed_date: document.getElementById('newCousinadeDateMode')?.value === 'fixed'
+            ? (document.getElementById('newCousinadeFixedDate')?.value || null) : null,
+          date_options: document.getElementById('newCousinadeDateMode')?.value === 'poll'
+            ? parseDateOptions(document.getElementById('newCousinadePollDates')?.value) : []
+        }).select('id,name,slug,family_names,date_mode,fixed_date,date_options').single();
+        if (error) throw error;
+        availableCousinades.push(data);
+        activeCousinadeId = data.id;
+        activeCousinadeSlug = data.slug;
+        DB = migrate(null);
+        DB.event.title = name;
+        if (data.date_mode === 'fixed' && data.fixed_date) DB.event.date = data.fixed_date;
+        if (data.date_mode === 'poll' && Array.isArray(data.date_options)) DB.poll.dates = data.date_options.slice();
+        applyCousinadeSettings(data);
+        localStorage.setItem('cousinade_db_demo_paris', JSON.stringify(DB));
+        save();
+        closeAdminModal('createCousinadeModal');
+        renderAdminCousinadeControls();
+        renderAll();
+        await loadAdminHouseholds();
+        toast('Cousinade créée.');
+      } catch (error) {
+        errorBox.textContent = 'Création impossible : ' + (error.message || error);
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Créer la cousinade';
+      }
+    }
+
+    
+function currentCousinadeInviteUrl() {
+  const url = new URL(window.location.href);
+  url.searchParams.set('cousinade', activeCousinadeSlug || COUSINADE_SLUG);
+  url.hash = '';
+  return url.toString();
+}
+function updateInvitationMessage() {
+  const kind = document.getElementById('invitationKind')?.value || 'member';
+  const email = document.getElementById('invitationEmail')?.value.trim() || '';
+  const c = availableCousinades.find(x => x.id === activeCousinadeId) || availableCousinades[0] || {};
+  const name = c.name || activeCousinadeSlug || 'notre cousinade';
+  const link = currentCousinadeInviteUrl();
+  const help = document.getElementById('invitationHelp');
+  const copy = document.getElementById('copyInvitationButton');
+  const adminSubmit = document.getElementById('sendAdminInvitationButton');
+  const message = document.getElementById('invitationMessage');
+  if (kind === 'admin') {
+    if (help) help.textContent = 'Le compte doit déjà exister dans Supabase Authentication. Cette action attribue les droits sur cette cousinade ; aucun e-mail n’est envoyé automatiquement.';
+    if (copy) copy.style.display = 'none';
+    if (adminSubmit) adminSubmit.style.display = 'inline-flex';
+    if (message) message.value = `Bonjour,\\n\\nJe t’invite à devenir administrateur de « ${name} ». Ton compte doit être créé dans l’application. Une fois les droits attribués, connecte-toi avec ton adresse e-mail et ton mot de passe ici :\\n${link}\\n\\nÀ bientôt !`;
+  } else {
+    if (help) help.textContent = 'Le lien ouvre cette cousinade. Le responsable du foyer pourra ensuite enregistrer son foyer, ses membres, ses choix de menus et ses disponibilités.';
+    if (copy) copy.style.display = 'inline-flex';
+    if (adminSubmit) adminSubmit.style.display = 'none';
+    if (message) message.value = `Bonjour${email ? '' : ' à tous'},\\n\\nNous t’invitons à participer à « ${name} ». Ouvre ce lien pour accéder à la cousinade :\\n${link}\\n\\nTu pourras enregistrer ton foyer, ajouter les membres de ta famille, répondre au sondage de dates et renseigner les menus.\\n\\nÀ bientôt !`;
+  }
+}
+function openInvitationModal(kind = 'member') {
+  if (!currentAdminRole || !activeCousinadeId) return toast('Accès administrateur requis.');
+  const modal = document.getElementById('invitationModal');
+  const type = document.getElementById('invitationKind');
+  const email = document.getElementById('invitationEmail');
+  const error = document.getElementById('invitationError');
+  if (type) type.value = kind;
+  if (email) email.value = '';
+  if (error) error.textContent = '';
+  updateInvitationMessage();
+  if (modal) modal.classList.add('open');
+  setTimeout(() => email?.focus(), 0);
+}
+async function copyInvitationMessage() {
+  const message = document.getElementById('invitationMessage')?.value || '';
+  try {
+    await navigator.clipboard.writeText(message);
+    toast('Message d’invitation copié.');
+  } catch (_) {
+    const area = document.getElementById('invitationMessage');
+    area.focus(); area.select();
+    try { document.execCommand('copy'); toast('Message d’invitation copié.'); }
+    catch (e) { toast('Sélectionnez le texte pour le copier.'); }
+  }
+}
+async function submitInvitation(event) {
+  event.preventDefault();
+  const kind = document.getElementById('invitationKind').value;
+  const email = document.getElementById('invitationEmail').value.trim();
+  const errorBox = document.getElementById('invitationError');
+  const submit = document.getElementById('sendAdminInvitationButton');
+  errorBox.textContent = '';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errorBox.textContent = 'Saisissez une adresse e-mail valide.'; return;
+  }
+  if (kind === 'member') {
+    updateInvitationMessage();
+    await copyInvitationMessage();
+    toast('Transmettez le message au membre invité.');
+    return;
+  }
+  if (!currentAdminRole || !activeCousinadeId) {
+    errorBox.textContent = 'Accès administrateur requis.'; return;
+  }
+  if (submit) { submit.disabled = true; submit.textContent = 'Attribution…'; }
+  try {
+    requireSupabase();
+    const { error } = await supabaseClient.rpc('Couz_attribuer_admin_famille', {
+      p_email: email, p_cousinade_id: activeCousinadeId
+    });
+    if (error) throw error;
+    updateInvitationMessage();
+    const copyButton = document.getElementById('copyInvitationButton');
+    if (copyButton) copyButton.style.display = 'inline-flex';
+    if (submit) submit.style.display = 'none';
+    document.getElementById('invitationHelp').textContent =
+      'Les droits sont attribués. Copiez le message ci-dessous et transmettez-le à la personne invitée. Aucun e-mail automatique n’est envoyé.';
+    toast('Droits administrateur attribués à ' + email + '. Copiez le message pour le transmettre.');
+  } catch (e) {
+    errorBox.textContent = 'Invitation administrateur impossible : ' + (e.message || e);
+  } finally {
+    if (submit) { submit.disabled = false; submit.textContent = 'Attribuer les droits admin'; }
+  }
+}
+
+function assignFamilyAdmin() {
+      if (currentAdminRole !== 'global' || !activeCousinadeId) return;
+      const selected = availableCousinades.find(c => c.id === activeCousinadeId);
+      document.getElementById('assignFamilyAdminCousinade').textContent = selected?.name || activeCousinadeSlug;
+      document.getElementById('familyAdminEmail').value = '';
+      document.getElementById('assignFamilyAdminError').textContent = '';
+      openAdminModal('assignFamilyAdminModal');
+    }
+    async function submitAssignFamilyAdmin(event) {
+      event.preventDefault();
+      if (currentAdminRole !== 'global' || !activeCousinadeId) return;
+      const email = document.getElementById('familyAdminEmail').value.trim();
+      const errorBox = document.getElementById('assignFamilyAdminError');
+      const submit = document.querySelector('#assignFamilyAdminForm button[type="submit"]');
+      if (!email) return;
+      submit.disabled = true;
+      submit.textContent = 'Attribution…';
+      errorBox.textContent = '';
+      try {
+        const { error } = await supabaseClient.rpc('Couz_attribuer_admin_famille', {
+          p_email: email, p_cousinade_id: activeCousinadeId
+        });
+        if (error) throw error;
+        closeAdminModal('assignFamilyAdminModal');
+        toast('Administrateur familial ajouté.');
+      } catch (error) {
+        errorBox.textContent = 'Attribution impossible : ' + (error.message || error);
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Attribuer les droits';
+      }
+    }
+
+    function renderAdminCousinadeControls() {
+      const host = document.getElementById('adminCousinadeControls');
+      if (!host) return;
+      if (currentAdminRole === 'global') {
+        host.innerHTML = `<div class="admin-actions">
+          <div style="display:flex;flex-direction:column;gap:7px;min-width:min(100%,260px);flex:1">
+            <label for="adminCousinadeSelect" style="margin:0">Cousinade active</label>
+            <select id="adminCousinadeSelect" onchange="switchAdminCousinade(this.value)">
+              ${availableCousinades.map(c => `<option value="${esc(c.slug)}" ${c.slug===activeCousinadeSlug?'selected':''}>${esc(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          <button class="admin-action" type="button" onclick="createCousinadeFromAdmin()">
+            <span class="admin-action-icon">＋</span>
+            <span class="admin-action-copy"><strong>Créer une cousinade</strong><small>Ajouter un nouvel événement familial</small></span>
+          </button>
+          <button class="admin-action" type="button" onclick="openInvitationModal('member')">
+            <span class="admin-action-icon">✉</span>
+            <span class="admin-action-copy"><strong>Inviter un membre</strong><small>Partager le lien de la cousinade</small></span>
+          </button>
+          <button class="admin-action" type="button" onclick="openInvitationModal('admin')">
+            <span class="admin-action-icon">♙</span>
+            <span class="admin-action-copy"><strong>Inviter un administrateur</strong><small>Attribuer les droits sur cette cousinade</small></span>
+          </button>
+        </div>`;
+      } else {
+        const c = availableCousinades[0];
+        host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
+          <p class="lead" style="font-size:13px;margin:0">Administration familiale : ${esc(c?.name || activeCousinadeSlug)}</p>
+          <button class="btn ghost small" type="button" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
+          <button class="btn ghost small" type="button" onclick="openInvitationModal('admin')">♙ Inviter un administrateur</button>
+          <button class="btn ghost small" type="button" onclick="openAdminDateSettings()">📅 Modifier le choix de la date</button>
+        </div>`;
+      }
+    }
+    async function syncHouseholdToSupabase(f) {
+      if (!supabaseReady) return;
+      const tokenKey = 'cousinade_household_token_' + COUSINADE_SLUG + '_' + f.id;
+      let accessToken = localStorage.getItem(tokenKey);
+      if (!accessToken) {
+        accessToken = crypto.randomUUID() + crypto.randomUUID();
+        localStorage.setItem(tokenKey, accessToken);
+      }
+      const { data, error } = await supabaseClient.rpc('Couz_upsert_foyer', {
+        p_slug: COUSINADE_SLUG,
+        p_access_token: accessToken,
+        p_first_name: f.prenom,
+        p_last_name: f.nom,
+        p_spouse: f.conjoint || '',
+        p_email: f.email || '',
+        p_children: f.enfants || [],
+        p_photo_url: (typeof f.photo === 'string' && f.photo.startsWith('http')) ? f.photo : null
+      });
+      if (error) throw error;
+      f.supabase_id = data;
+      save();
+    }
+    async function migrateLocalHouseholdsToSupabase() {
+      if (!await showConfirmModal('Importer les foyers', `Importer ${DB.families.length} foyer(s) actuellement présents dans le navigateur vers Supabase ?`)) return;
+      let count = 0;
+      try {
+        for (const family of DB.families) {
+          await syncHouseholdToSupabase(family);
+          count++;
+        }
+        toast(`✓ ${count} foyer(s) importé(s) dans Supabase`);
+        await loadAdminHouseholds();
+      } catch (err) {
+        toast(`Import interrompu après ${count} foyer(s) : ${err.message || err}`);
+      }
+    }
+    async function loadAdminHouseholds() {
+      const box = document.getElementById('adminHouseholds');
+      if (!box) return;
+      try {
+        requireSupabase();
+        if (!activeCousinadeId) throw new Error('Aucune cousinade sélectionnée.');
+        const { data, error } = await supabaseClient.from('Couz_foyers')
+          .select('*').eq('cousinade_id', activeCousinadeId).order('created_at', { ascending: false });
+        if (error) throw error;
+        adminHouseholds = data || [];
+        if (!adminHouseholds.length) {
+          box.innerHTML = '<p class="lead" style="font-size:13px">Aucun foyer inscrit dans Supabase pour cette cousinade.</p>';
+          return;
+        }
+        box.innerHTML = adminHouseholds.map(h => {
+          const members = [h.first_name, h.spouse, ...(Array.isArray(h.children) ? h.children : [])].filter(Boolean);
+          return `<div class="card" style="padding:14px;margin:10px 0">
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+              <div style="min-width:220px;flex:1">
+                <b>${esc(h.first_name)} ${esc(h.last_name)}</b>
+                <div style="color:var(--muted);font-size:13px;margin-top:5px">${esc(h.email || 'Sans e-mail')} · ${members.length} membre(s)</div>
+                <div style="font-size:13px;margin-top:5px">${members.map(esc).join(' · ')}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:5px">Inscrit le ${new Date(h.created_at).toLocaleString('fr-FR')}</div>
+              </div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap">
+                <button class="btn ghost small" onclick="editAdminHousehold('${h.id}')">✎ Modifier</button>
+                <button class="btn danger small" onclick="deleteAdminHousehold('${h.id}')">Supprimer</button>
+              </div>
+            </div></div>`;
+        }).join('');
+      } catch (err) {
+        box.innerHTML = `<p style="color:var(--bad);font-size:13px">${esc(err.message || err)}</p>`;
+      }
+    }
+    async function editAdminHousehold(id) {
+      const h = adminHouseholds.find(x => x.id === id); if (!h) return;
+      const values = await showFormModal('Modifier le foyer', [
+        { name: 'first', label: 'Prénom du responsable', value: h.first_name, required: true },
+        { name: 'last', label: 'Nom de famille', value: h.last_name, required: true },
+        { name: 'spouse', label: 'Conjoint(e)', value: h.spouse || '' },
+        { name: 'email', label: 'Adresse e-mail', type: 'email', value: h.email || '' },
+        { name: 'children', label: 'Enfants (un prénom par ligne)', type: 'textarea', value: (h.children || []).join('\n') },
+        { name: 'photo', label: 'URL de la photo du foyer', type: 'url', value: h.photo_url || '' }
+      ]);
+      if (!values) return;
+      const children = values.children.split('\n').map(x => x.trim()).filter(Boolean);
+      const { error } = await supabaseClient.from('Couz_foyers').update({
+        first_name: values.first.trim(), last_name: values.last.trim(), spouse: values.spouse.trim(),
+        email: values.email.trim(), children, photo_url: values.photo.trim() || null, updated_at: new Date().toISOString()
+      }).eq('id', id);
+      if (error) return toast('Erreur de modification : ' + error.message);
+      const local = DB.families.find(f => f.supabase_id === id);
+      if (local) Object.assign(local, { prenom:values.first.trim(), nom:values.last.trim(), conjoint:values.spouse.trim(), email:values.email.trim(), enfants:children });
+      save(); await loadAdminHouseholds(); renderAdminPayments(); toast('✓ Foyer modifié');
+    }
+    async function deleteAdminHousehold(id) {
+      const h = adminHouseholds.find(x => x.id === id); if (!h) return;
+      if (!await showConfirmModal('Supprimer le foyer', `Supprimer définitivement le foyer ${h.first_name} ${h.last_name} ?`)) return;
+      const { error } = await supabaseClient.from('Couz_foyers').delete().eq('id', id);
+      if (error) return toast('Erreur de suppression : ' + error.message);
+      DB.families = DB.families.filter(f => f.supabase_id !== id);
+      save(); await loadAdminHouseholds(); renderAdminPayments(); toast('✓ Foyer supprimé');
+    }
+
+    /* ═════════ LOGIN ═════════ */
+    function doLogin() {
+      const v = document.getElementById('pwd').value;
+      if (v === DB.event.password) {
+        if (document.getElementById('rememberPwd').checked) localStorage.setItem('cousinade_pwd_demo_paris', v);
+        else localStorage.removeItem('cousinade_pwd_demo_paris');
+        sessionStorage.setItem('cousinade_ok', '1'); openApp();
+      }
+      else { document.getElementById('loginErr').style.display = 'block'; }
+    }
+    document.getElementById('pwd').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+    async function logout() { if (supabaseClient) await supabaseClient.auth.signOut(); sessionStorage.clear(); location.reload(); }
+    function openApp() {
+      document.getElementById('login').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      renderAll();
+    }
+
+    /* ═════════ NAVIGATION ═════════ */
+    async function go(v) {
+      if (v === 'admin' && !currentAdminRole) {
+        try {
+          await ensureAdminAccess();
+          sessionStorage.setItem('cousinade_admin', '1');
+          renderAdminCousinadeControls();
+          toast('✓ Accès administrateur Supabase accordé');
+        } catch (err) {
+          toast('Accès administrateur refusé : ' + (err.message || err));
+          v = 'sondage';
+        }
+      }
+      if (!isCousinadeAdmin() && v !== 'foyer' && v !== 'sondage' && v !== 'admin' && !sessionStorage.getItem('cousinade_voted')) {
+        toast('🗳 Votez d’abord pour la date, puis accédez au reste du site !');
+        v = 'sondage';
+      }
+      document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+      document.getElementById('v-' + v).classList.add('active');
+      document.querySelectorAll('.navlink').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+      window.scrollTo({ top: 0 });
+      if (v === 'menu') renderMenu(); if (v === 'photos') renderPhotos();
+      if (v === 'options') renderOptions(); if (v === 'admin') { renderAdmin(); await loadAdminHouseholds(); } if (v === 'accueil') renderHome();
+      if (v === 'sondage') renderPoll(); if (v === 'foyer') renderFoyer();
+    }
+
+    /* ═════════ RENDU GLOBAL ═════════ */
+    function renderAll() { renderFoyer(); renderPoll(); renderHome(); renderMenu(); renderPhotos(); renderOptions(); renderAdmin(); }
+
+    /* ═════════ MON FOYER ═════════ */
+    function renderFoyer() {
+      const f = myFamily();
+      foPrenom.value = f?.prenom || ''; foNom.value = f?.nom || 'Granclement';
+      foConjoint.value = f?.conjoint || ''; foEmail.value = f?.email || '';
+      const googlePrefillRaw = sessionStorage.getItem('cousinade_google_prefill');
+      if (googlePrefillRaw) {
+        try {
+          const profile = JSON.parse(googlePrefillRaw);
+          if (!foPrenom.value && profile.firstName) foPrenom.value = profile.firstName;
+          if (!foEmail.value && profile.email) foEmail.value = profile.email;
+          const info = document.getElementById('householdGoogleInfo');
+          if (info) info.textContent = '✓ Informations Google préremplies. Vous pouvez les modifier avant d’enregistrer votre foyer.';
+          sessionStorage.removeItem('cousinade_google_prefill');
+        } catch (_) { sessionStorage.removeItem('cousinade_google_prefill'); }
+      }
+      foKids.innerHTML = (f?.enfants || []).map((k, i) => `
+    <div class="admin-row"><input data-fokid="${i}" value="${esc(k)}" placeholder="Prénom de l'enfant"/>
+    <button class="btn danger small" onclick="delFoKid(${i})">✕</button></div>`).join('');
+      renderFoyerPhoto(f);
+      checkDup();
+    }
+    function renderFoyerPhoto(f) {
+      document.getElementById('foyerPhotoBox').innerHTML = f?.photo
+        ? `<img src="${esc(f.photo)}" alt="photo du foyer" style="width:100%; max-height:180px; object-fit:cover; border-radius:12px; border:1px solid var(--line)"/>`
+        : `<div style="height:140px; border:1px dashed var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px">Aucune photo — collez une URL ci-dessous</div>
+       <input id="foPhotoUrl" placeholder="https://…" style="margin-top:10px"/>`;
+    }
+    function importFoyerPhoto(ev) {
+      const file = ev.target.files[0]; if (!file) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        const f = myFamily();
+        if (!f) return toast('Indiquez d\'abord votre prénom et enregistrez votre foyer.');
+        f.photo = rd.result; save(); renderFoyer(); toast('✓ Photo enregistrée');
+      };
+      rd.readAsDataURL(file);
+    }
+    function removeFoyerPhoto() { const f = myFamily(); if (f) { delete f.photo; save(); renderFoyer(); } }
+    function addFoKid() {
+      const div = document.createElement('div'); div.className = 'admin-row';
+      div.innerHTML = `<input placeholder="Prénom de l'enfant"/><button class="btn danger small" onclick="this.parentElement.remove()">✕</button>`;
+      document.getElementById('foKids').appendChild(div);
+    }
+    function delFoKid(i) { const f = myFamily(); if (f) { f.enfants.splice(i, 1); save(); renderFoyer(); } }
+    /* avertit si un autre foyer porte déjà le même prénom + nom */
+    function checkDup() {
+      const w = document.getElementById('dupWarn');
+      const prenom = foPrenom.value.trim().toLowerCase(), nom = (foNom.value.trim() || 'granclement').toLowerCase();
+      const me = sessionStorage.getItem('cousinade_prenom') || '';
+      const dup = DB.families.find(f => f.prenom.toLowerCase() === prenom && f.nom.toLowerCase() === nom && f.prenom !== me);
+      w.innerHTML = dup
+        ? `<div class="banner">⚠ Un foyer « ${esc(dup.prenom)} ${esc(dup.nom)} » existe déjà. Si c'est une autre personne, différenciez-vous (ex : ajoutez un surnom ou un deuxième prénom).</div>`
+        : '';
+    }
+    document.addEventListener('input', e => { if (e.target.id === 'foPrenom' || e.target.id === 'foNom') checkDup(); });
+    async function saveFoyer() {
+      const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
+      if (!prenom) { foPrenom.focus(); toast('Indiquez votre prénom pour continuer.'); return false; }
+      const email = foEmail.value.trim();
+      if (!email || !foEmail.checkValidity()) { foEmail.focus(); toast('Indiquez une adresse e-mail valide pour continuer.'); return false; }
+      const dup = DB.families.find(f => f.prenom.toLowerCase() === prenom.toLowerCase() && f.nom.toLowerCase() === nom.toLowerCase() && f.prenom !== sessionStorage.getItem('cousinade_prenom'));
+      if (dup && !await showConfirmModal('Foyer déjà existant', `Un foyer « ${dup.prenom} ${dup.nom} » existe déjà. Enregistrer quand même ?`)) return;
+      let f = myFamily();
+      if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
+      Object.assign(f, {
+        prenom, nom, conjoint: foConjoint.value.trim(), email,
+        enfants: [...document.querySelectorAll('#foKids input')].map(i => i.value.trim()).filter(Boolean)
+      });
+      const url = document.getElementById('foPhotoUrl'); if (url && url.value.trim()) f.photo = url.value.trim();
+      sessionStorage.setItem('cousinade_prenom', prenom);
+      save(); renderAll();
+      syncHouseholdToSupabase(f).then(() => toast('✓ Foyer enregistré' + (supabaseReady ? ' et synchronisé' : '') + ' — renseignez ensuite le sondage de date !'))
+        .catch(err => { console.error(err); toast('Foyer enregistré localement, synchronisation Supabase impossible : ' + (err.message || err)); });
+      return true;
+    }
+    async function continueAfterSavingFoyer() {
+      const saved = await saveFoyer();
+      if (saved) go('sondage');
+    }
+
+    /* ═════════ SONDAGE DATE ═════════ */
+    function renderPoll() {
+      const list = document.getElementById('pollList'); if (!list) return;
+      const my = myFamily();
+      const title = document.getElementById('pollWelcomeTitle');
+      const message = document.getElementById('pollWelcomeMessage');
+      if (title) title.textContent = my?.prenom ? `Bienvenue dans la cousinade ${my.prenom} !` : 'Bienvenue dans la cousinade des !';
+      if (message) message.textContent = my?.prenom
+        ? `Ton foyer est associé à ce sondage. Vote pour les dates qui te conviennent avant de poursuivre.`
+        : 'Connectez-vous à votre foyer pour enregistrer vos disponibilités.';
+      const raw = sessionStorage.getItem('cousinade_poll');
+      let sel = [];
+      try { sel = raw ? JSON.parse(raw) : []; } catch (_) { sel = []; }
+      list.innerHTML = (DB.poll.dates || []).map(d => `
+        <button class="opt ${sel.includes(d) ? 'sel' : ''}" data-date="${d}" aria-pressed="${sel.includes(d)}" onclick="this.classList.toggle('sel');this.setAttribute('aria-pressed',this.classList.contains('sel'))">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <span>📅 ${fmtDate(d)}</span><span class="tag">${(DB.poll.votes[d] || []).length} foyer(s)</span>
+          </div></button>`).join('');
+      const total = Math.max(1, ...(DB.poll.dates || []).map(d => (DB.poll.votes[d] || []).length));
+      const sorted = [...(DB.poll.dates || [])].sort((a,b) => (DB.poll.votes[b] || []).length - (DB.poll.votes[a] || []).length);
+      const results = document.getElementById('pollResults');
+      if (results) results.innerHTML = sorted.map(d => {
+        const n = (DB.poll.votes[d] || []).length;
+        const voters = (DB.poll.votes[d] || []).map(v => esc(v.prenom + ' ' + v.nom)).join(', ');
+        return `<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${fmtDate(d)}</span><b style="color:var(--acc)">${n}</b></div><div class="bar"><i style="width:${Math.round(n/total*100)}%"></i></div>${voters ? `<small style="color:var(--muted)">${voters}</small>` : ''}</div>`;
+      }).join('');
+    }
+
+    function addKid() {
+      const div = document.createElement('div'); div.className = 'admin-row';
+      div.innerHTML = `<input placeholder="Prénom de l'enfant"/><button class="btn danger small" onclick="this.parentElement.remove()">✕</button>`;
+      document.getElementById('kidsList').appendChild(div);
+    }
+    function delKid(i) {
+      const my = DB.families.find(f => f.prenom === sessionStorage.getItem('cousinade_prenom'));
+      if (my) { my.enfants.splice(i, 1); save(); }
+      renderPoll();
+    }
+    function confirmPoll() {
+      const family = myFamily();
+      const admin = isCousinadeAdmin();
+      if (!family && !admin) { toast('Enregistrez ou connectez votre foyer avant de voter.'); go('foyer'); return; }
+      const selDates = [...document.querySelectorAll('#pollList .opt.sel')].map(b => b.dataset.date);
+      if (!selDates.length) { toast('Sélectionnez au moins un week-end 📅'); return; }
+      const prenom = family?.prenom || 'Administrateur';
+      const nom = family?.nom || '';
+      const conjoint = family?.conjoint || '';
+      const email = family?.email || '';
+      const enfants = family?.enfants || [];
+      for (const k in DB.poll.votes) DB.poll.votes[k] = (DB.poll.votes[k] || []).filter(v => v.prenom !== prenom || v.nom !== nom);
+      selDates.forEach(d => { (DB.poll.votes[d] = DB.poll.votes[d] || []).push({ prenom, nom, membres:[conjoint,...enfants].filter(Boolean), email }); });
+      sessionStorage.setItem('cousinade_voted','1');
+      sessionStorage.setItem('cousinade_poll',JSON.stringify(selDates));
+      save(); renderPoll(); renderMenu(); renderHome();
+      toast('✓ Vote enregistré' + (email ? ' — vous serez notifié(e) des changements importants !' : ''));
+      go('accueil');
+    }
+
+    /* ═════════ ACCUEIL ═════════ */
+    function renderHome() {
+      const e = DB.event;
+      document.getElementById('titleHome').textContent = e.title;
+      document.getElementById('leadHome').textContent =
+        `Rendez-vous le ${fmtDate(e.date)} à ${e.place}. Indiquez vos menus, votez pour les animations et partagez vos photos — le tout au même endroit, accessible à toute la famille.`;
+      document.getElementById('chipDate').textContent =
+        new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase() + ' · ' + e.hours;
+      const nbPers = DB.families.reduce((a, f) => a + 1 + (f.conjoint ? 1 : 0) + f.enfants.length, 0);
+      document.getElementById('statsHome').innerHTML = `
+    <div class="stat"><b>${DB.families.length}</b><span>familles inscrites</span></div>
+    <div class="stat"><b>${nbPers}</b><span>participants déclarés</span></div>
+    <div class="stat"><b>${DB.options.length}</b><span>options & animations</span></div>
+    <div class="stat"><b>${DB.photos.length}</b><span>photos partagées</span></div>`;
+      document.getElementById('tblInfos').innerHTML = `
+    <tr><th>Date</th><td>${fmtDate(e.date)} · ${esc(e.hours)}</td></tr>
+    <tr><th>Lieu</th><td>📍 ${esc(e.place)}</td></tr>
+    ${e.restoNom ? `<tr><th>Restaurant</th><td>🍽 ${esc(e.restoNom)}${e.restoAdresse ? ' — ' + esc(e.restoAdresse) : ''}${e.restoSite ? ` — <a href="${esc(e.restoSite)}" target="_blank" style="color:var(--acc2)">site web</a>` : ''}</td></tr>` : ''}
+    <tr><th>Organisateur</th><td>${esc(e.host)}</td></tr>
+    <tr><th>Date butoir menus</th><td>⏰ ${fmtDate(e.deadline)}</td></tr>
+    <tr><th>Accès</th><td>Sur invitation — mot de passe communiqué par les organisateurs</td></tr>`;
+    }
+
+    /* ═════════ MENU ═════════ */
+    let currentMember = null;
+    function myFamily() { return DB.families.find(f => f.prenom === sessionStorage.getItem('cousinade_prenom')); }
+    function membersOf(f) {
+      if (!f) return [];
+      const m = [{ name: f.prenom, kid: false }];
+      if (f.conjoint) m.push({ name: f.conjoint, kid: false });
+      f.enfants.forEach(k => m.push({ name: k, kid: true }));
+      return m;
+    }
+    function renderMenu() {
+      const f = myFamily();
+      document.getElementById('inPrenom').value = f?.prenom || '';
+      document.getElementById('inNom').value = f?.nom || 'Granclement';
+      const members = membersOf(f);
+      if (!currentMember && members.length) currentMember = members[0].name;
+      if (currentMember && !members.some(m => m.name === currentMember)) currentMember = members[0]?.name || null;
+      const sel = document.getElementById('memberSel');
+      sel.innerHTML = members.length ? members.map(m => `
+    <button class="${m.name === currentMember ? 'sel' : ''}" onclick="pickMember('${esc(m.name)}')">
+      ${esc(m.name)} ${m.kid ? '🧒' : ''}</button>`).join('')
+        : '<small style="color:var(--muted)">Votez d\'abord au sondage de date pour déclarer votre foyer.</small>';
+      renderMenuSections();
+      renderRecap();
+      renderDeadline();
+    }
+    function pickMember(name) { currentMember = name; renderMenu(); }
+    function renderMenuSections() {
+      const m = DB.menu, f = myFamily();
+      const kid = f && f.enfants.includes(currentMember);
+      const my = f?.choix?.[currentMember] || {};
+      const secs = kid
+        ? [["entree", "Menu enfant — entrée", m.entrees], ["platEnfant", "Menu enfant 🧒 (recommandé)", m.enfants],
+        ["plat", "Menu adulte — plat principal (optionnel)", m.plats],
+        ["dessert", "Choix du dessert", m.desserts], ["fromage", "Supplément fromages", m.fromages]]
+        : [["entree", "Choix de l'entrée", m.entrees], ["plat", "Choix du plat principal", m.plats],
+        ["dessert", "Choix du dessert", m.desserts], ["fromage", "Supplément fromages", m.fromages]];
+      document.getElementById('menuSections').innerHTML = secs.map(([k, label, items]) => `
+    <div class="section"><div class="head"><h3>${label}</h3>
+      ${k === 'platEnfant' ? '<span class="tag kid">mis en avant pour les enfants</span>' : ''}
+      <span class="tag">${items.length} choix</span></div>
+      <div class="optgrid">${items.map(it => `
+        <button class="opt ${my[k] === it ? 'sel' : ''}" data-k="${k}" data-v="${esc(it)}" onclick="pick(this)">${esc(it)}</button>`).join('')}
+      </div></div>`).join('');
+    }
+    function pick(btn) {
+      const k = btn.dataset.k;
+      if (k === 'platEnfant') { document.querySelectorAll('.opt[data-k="platEnfant"]').forEach(b => b.classList.remove('sel')); }
+      btn.classList.toggle('sel');
+      if (k === 'plat') { document.querySelectorAll('.opt[data-k="plat"]').forEach(b => { if (b !== btn) b.classList.remove('sel'); }); }
+    }
+    function deadlinePassed() {
+      if (!DB.event.deadline) return false;
+      return new Date().toISOString().slice(0, 10) > DB.event.deadline;
+    }
+    function renderDeadline() {
+      const b = document.getElementById('deadlineBanner');
+      if (!DB.event.deadline) { b.innerHTML = ''; return; }
+      b.innerHTML = deadlinePassed()
+        ? `<div class="banner">⏰ La date butoir du ${fmtDate(DB.event.deadline)} est dépassée. Contactez les organisateurs pour modifier un menu.</div>`
+        : `<div class="banner ok">⏰ Date butoir pour valider les menus : <b>${fmtDate(DB.event.deadline)}</b></div>`;
+    }
+    function confirmMenu() {
+      if (deadlinePassed()) return toast('⏰ Date butoir dépassée — contactez les organisateurs.');
+      const prenom = document.getElementById('inPrenom').value.trim();
+      const nom = document.getElementById('inNom').value.trim() || 'Granclement';
+      if (!prenom) return toast("Indiquez d'abord votre prénom 🙂");
+      let f = DB.families.find(f => f.prenom === prenom);
+      if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
+      f.nom = nom;
+      if (!currentMember) {
+        currentMember = prenom;
+        if (!membersOf(f).some(m => m.name === currentMember)) f.choix[currentMember] = f.choix[currentMember] || {};
+      }
+      const choix = f.choix[currentMember] = f.choix[currentMember] || {};
+      document.querySelectorAll('#menuSections .opt.sel').forEach(b => choix[b.dataset.k] = b.dataset.v);
+      /* un menu enfant sélectionné remplace le plat adulte */
+      if (choix.platEnfant) { choix.plat = choix.platEnfant; delete choix.platEnfant; }
+      sessionStorage.setItem('cousinade_prenom', prenom);
+      sessionStorage.setItem('cousinade_voted', '1');
+      save(); renderMenu(); renderHome(); toast(`✓ Menu enregistré pour ${currentMember} !`);
+    }
+    function resetMenu() { renderMenu(); toast('Formulaire réinitialisé'); }
+    function renderRecap() {
+      const r = document.getElementById('recapMenu');
+      if (!DB.families.length) { r.innerHTML = '<p class="lead">Aucune réponse pour le moment — soyez les premiers !</p>'; return; }
+      const eur = n => n.toFixed(2).replace('.', ',') + ' €';
+      const rows = DB.families.map(f => {
+        const pay = DB.payments[f.id] || {};
+        const price = foyerPrice(f);
+        const statut = pay.confirmed
+          ? '<span style="color:var(--ok)">✓ Payé (validé)</span>'
+          : pay.declared ? '<span style="color:var(--warn)">⏳ Virement déclaré</span>'
+            : '<span style="color:var(--muted)">En attente</span>';
+        const lines = Object.entries(f.choix || {}).map(([p, c]) => `
+      <tr><td><b>${esc(p)}</b>${f.enfants.includes(p) ? ' <span class="tag kid">enfant</span>' : ''}
+        ${p === f.prenom ? `<br><small style="color:var(--muted)">foyer ${esc(f.prenom)} ${esc(f.nom)}${f.conjoint ? ' · ' + esc(f.conjoint) : ''}</small>` : ''}</td>
+      <td>${esc(c.entree || '—')}</td><td>${esc(c.plat || '—')}</td>
+      <td>${esc(c.dessert || '—')}</td><td>${esc(c.fromage || '—')}</td>
+      <td>${eur(memberPrice(f, p, c))}</td>
+      <td rowspan="${Object.keys(f.choix).length}">${statut}
+        ${!pay.confirmed ? `<br><button class="btn ghost small" style="margin-top:6px" onclick="declarePay('${f.id}')">💳 J'ai payé</button>` : ''}</td></tr>`).join('');
+        return (lines ? `<tr><th colspan="7" style="color:var(--acc)">Foyer ${esc(f.prenom)} ${esc(f.nom)} — total : <b>${eur(price)}</b></th></tr>` + lines : '');
+      }).join('');
+      const total = DB.families.reduce((a, f) => a + foyerPrice(f), 0);
+      r.innerHTML = `<table><tr><th>Personne</th><th>Entrée</th><th>Plat</th><th>Dessert</th><th>Fromages</th><th>Prix</th><th>Paiement</th></tr>`
+        + (rows || '<tr><td colspan="7" style="color:var(--muted)">Aucun menu renseigné pour le moment.</td></tr>')
+        + `<tr><th colspan="5">Total général</th><th colspan="2">${eur(total)}</th></tr></table>`
+        + (DB.event.rib ? `<div class="banner ok" style="margin-top:14px">💳 Paiement par virement — RIB : <b>${esc(DB.event.rib)}</b></div>` : '');
+    }
+    function prixPlat(s) { const m = /\+(\d+(?:[.,]\d+)?)\s*€/.exec(s || ''); return m ? parseFloat(m[1].replace(',', '.')) : 0; }
+    function memberPrice(f, p, c) {
+      const base = f.enfants.includes(p) ? (+DB.event.prixEnfant || 0) : (+DB.event.prixAdulte || 0);
+      return base + prixPlat(c.plat) + prixPlat(c.fromage);
+    }
+    function foyerPrice(f) { return Object.entries(f.choix || {}).reduce((a, [p, c]) => a + memberPrice(f, p, c), 0); }
+    function declarePay(id) {
+      DB.payments[id] = DB.payments[id] || { declared: false, confirmed: false };
+      DB.payments[id].declared = true;
+      save(); renderRecap(); toast('💳 Virement déclaré — l\'administrateur va le valider.');
+    }
+
+    /* ═════════ PHOTOS ═════════ */
+    function renderPhotos() {
+      document.getElementById('phGrid').innerHTML = DB.photos.map(p => `
+    <div class="ph">${p.url ? `<img src="${esc(p.url)}" alt="photo"/>` : '<span style="color:var(--muted);font-size:13px">📸 ' + esc(p.who) + '</span>'}
+      <div class="who">${esc(p.who)}</div></div>`).join('');
+    }
+    function addPhoto() {
+      const url = document.getElementById('phUrl').value.trim(), who = document.getElementById('phWho').value.trim() || 'Anonyme';
+      if (!url) return toast("Collez une URL ou importez un fichier");
+      DB.photos.unshift({ id: uid(), url, who }); save(); renderPhotos();
+      document.getElementById('phUrl').value = ''; toast('✓ Photo ajoutée');
+    }
+    function importPhoto(ev) {
+      const file = ev.target.files[0]; if (!file) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        DB.photos.unshift({ id: uid(), url: rd.result, who: document.getElementById('phWho').value.trim() || 'Anonyme' });
+        save(); renderPhotos(); toast('✓ Photo importée');
+      };
+      rd.readAsDataURL(file);
+    }
+
+    /* ═════════ OPTIONS ═════════ */
+    function renderOptions() {
+      document.getElementById('optsList').innerHTML = DB.options.map(o => {
+        const voters = DB.votes[o.id] || [], me = sessionStorage.getItem('cousinade_prenom');
+        const mine = voters.includes(me);
+        return `<div class="card"><div style="display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; align-items:center">
+      <div><h3>${esc(o.name)} <span class="tag">${o.type === 'vin' ? 'vin' : 'animation'}</span></h3>
+        <p class="lead" style="font-size:13px">${esc(o.desc)}</p></div>
+      ${o.type === 'anim' ? `<button class="btn ${mine ? 'ghost' : ''}" onclick="vote('${o.id}')">${mine ? '✓ Intéressé' : 'Je suis intéressé'}</button>` : ''}
+    </div>
+    ${o.type === 'anim' ? `<div style="margin-top:10px"><div class="bar"><i style="width:${Math.min(100, voters.length * 12)}%"></i></div>
+      <small style="color:var(--muted)">${voters.length} foyer(s) intéressé(s)${voters.length ? ' — ' + voters.map(esc).join(', ') : ''}</small></div>` : ''}
+    </div>`;
+      }).join('');
+    }
+    function vote(id) {
+      const me = sessionStorage.getItem('cousinade_prenom');
+      if (!me) return toast("Indiquez d'abord votre prénom dans le sondage");
+      DB.votes[id] = DB.votes[id] || [];
+      const i = DB.votes[id].indexOf(me);
+      i >= 0 ? DB.votes[id].splice(i, 1) : DB.votes[id].push(me);
+      save(); renderOptions();
+    }
+
+    /* ═════════ ADMIN ═════════ */
+    function renderAdmin() {
+      const e = DB.event;
+      if (currentAdminRole) renderAdminCousinadeControls();
+      adTitle.value = e.title; adDate.value = e.date; adHours.value = e.hours; adPlace.value = e.place;
+      adHost.value = e.host; adPwd.value = e.password;
+      adDeadline.value = e.deadline || ''; adPollDates.value = DB.poll.dates.join('\n');
+      adPrixAdulte.value = e.prixAdulte ?? 0; adPrixEnfant.value = e.prixEnfant ?? 0;
+      adRestoNom.value = e.restoNom || ''; adRestoAdresse.value = e.restoAdresse || ''; adRestoSite.value = e.restoSite || ''; adRib.value = e.rib || '';
+      renderAdminPayments();
+      const lists = [["entrees", "Entrées"], ["plats", "Plats principaux"], ["desserts", "Desserts"], ["fromages", "Supplément fromages"], ["enfants", "Menus enfant"]];
+      document.getElementById('adMenuLists').innerHTML = lists.map(([k, l]) => `
+    <label>${l}</label>
+    <textarea rows="3" data-menu="${k}">${esc(DB.menu[k].join('\n'))}</textarea>`).join('');
+      renderAdminOpts();
+    }
+    function renderAdminPayments() {
+      const box = document.getElementById('adPayments'); if (!box) return;
+      const eur = n => n.toFixed(2).replace('.', ',') + ' €';
+      box.innerHTML = DB.families.length ? DB.families.map(f => {
+        const pay = DB.payments[f.id] || {};
+        return `<div class="admin-row">
+      <span style="flex:1"><b>${esc(f.prenom)} ${esc(f.nom)}</b> — ${eur(foyerPrice(f))}
+        ${pay.confirmed ? '<span style="color:var(--ok)"> ✓ validé</span>' : pay.declared ? '<span style="color:var(--warn)"> ⏳ déclaré</span>' : ''}</span>
+      <button class="btn ${pay.confirmed ? 'danger' : 'ghost'} small" onclick="togglePay('${f.id}')">${pay.confirmed ? 'Invalider' : 'Valider le virement'}</button>
+    </div>`;
+      }).join('') : '<p class="lead" style="font-size:13px">Aucun foyer inscrit pour le moment.</p>';
+    }
+    function togglePay(id) {
+      DB.payments[id] = DB.payments[id] || { declared: false, confirmed: false };
+      DB.payments[id].confirmed = !DB.payments[id].confirmed;
+      if (DB.payments[id].confirmed) DB.payments[id].declared = true;
+      save(); renderAdminPayments(); renderRecap();
+    }
+    function renderAdminOpts() {
+      document.getElementById('adOpts').innerHTML = DB.options.map((o, i) => `
+    <div class="admin-row">
+      <input data-o="${i}" data-f="name" value="${esc(o.name)}" placeholder="Nom"/>
+      <input data-o="${i}" data-f="desc" value="${esc(o.desc)}" placeholder="Description / coût" style="flex:1.4"/>
+      <select data-o="${i}" data-f="type" style="width:130px">
+        <option value="anim" ${o.type === 'anim' ? 'selected' : ''}>Animation</option>
+        <option value="vin" ${o.type === 'vin' ? 'selected' : ''}>Vin</option>
+      </select>
+      <button class="btn danger small" onclick="delOpt(${i})">✕</button>
+    </div>`).join('');
+    }
+    function addAdminOpt() { DB.options.push({ id: uid(), name: '', desc: '', type: 'anim' }); renderAdminOpts(); }
+    function delOpt(i) { DB.options.splice(i, 1); renderAdminOpts(); }
+    function saveAdmin() {
+      DB.event = {
+        title: adTitle.value, date: adDate.value, hours: adHours.value, place: adPlace.value, host: adHost.value,
+        password: adPwd.value || DB.event.password,
+        deadline: adDeadline.value, prixAdulte: +adPrixAdulte.value || 0, prixEnfant: +adPrixEnfant.value || 0,
+        restoNom: adRestoNom.value, restoAdresse: adRestoAdresse.value, restoSite: adRestoSite.value, rib: adRib.value
+      };
+      DB.poll.dates = adPollDates.value.split('\n').map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x));
+      DB.options.forEach((o, i) => {
+        document.querySelectorAll(`[data-o="${i}"]`).forEach(inp => o[inp.dataset.f] = inp.value);
+      });
+      save(); renderAll(); toast('✓ Modifications enregistrées');
+    }
+    function exportDB() {
+      const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cousinade-bdd.json'; a.click();
+    }
+    function importDB(ev) {
+      const f = ev.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => { try { DB = JSON.parse(rd.result); save(); renderAll(); toast('✓ Base importée'); } catch (e) { toast('Fichier JSON invalide'); } };
+      rd.readAsText(f);
+    }
+    async function resetDB() { if (await showConfirmModal('Réinitialiser les données', 'Réinitialiser toutes les données enregistrées sur cet appareil ?')) { localStorage.removeItem('cousinade_db_demo_paris'); DB = load(); renderAll(); toast('Base réinitialisée'); } }
+
+    /* ═════════ INIT ═════════ */
+    const savedPwd = localStorage.getItem('cousinade_pwd_demo_paris');
+    if (savedPwd) { document.getElementById('pwd').value = savedPwd; document.getElementById('rememberPwd').checked = true; }
+    if (sessionStorage.getItem('cousinade_ok')) openApp();
+
+/* ═══════ AUTH CONVENTIONNELLE, FOYERS ET SYNCHRONISATION COUZ ═══════ */
+let adminLoginResolver = null;
+let adminPreviewMode = false;
+let couzSyncTimer = null;
+
+function cancelAdminLogin() {
+  const modal = document.getElementById('adminAuthModal');
+  if (modal) modal.style.display = 'none';
+  if (adminLoginResolver) { adminLoginResolver(false); adminLoginResolver = null; }
+}
+function openAdminLogin() {
+  const modal = document.getElementById('adminAuthModal');
+  modal.style.display = 'flex';
+  document.getElementById('adminLoginError').textContent = '';
+  setTimeout(() => document.getElementById('adminLoginEmail').focus(), 30);
+  return new Promise(resolve => { adminLoginResolver = resolve; });
+}
+async function submitAdminLogin() {
+  const email = document.getElementById('adminLoginEmail').value.trim();
+  const password = document.getElementById('adminLoginPassword').value;
+  const errBox = document.getElementById('adminLoginError');
+  if (!email || !password) { errBox.textContent = 'Saisissez votre adresse e-mail et votre mot de passe.'; return; }
+  try {
+    requireSupabase();
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    document.getElementById('adminAuthModal').style.display = 'none';
+    if (adminLoginResolver) { adminLoginResolver(true); adminLoginResolver = null; }
+  } catch (e) { errBox.textContent = e.message || 'Connexion impossible.'; }
+}
+async function ensureAdminAccess() {
+  requireSupabase();
+  let { data: { session } } = await supabaseClient.auth.getSession();
+  if (!session) {
+    const ok = await openAdminLogin();
+    if (!ok) throw new Error('Connexion annulée.');
+    ({ data: { session } } = await supabaseClient.auth.getSession());
+  }
+  if (!session) throw new Error('Aucune session administrateur.');
+  const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+  if (userError || !user) throw new Error('Session Supabase invalide.');
+  const { data: globalRole, error: globalError } = await supabaseClient
+    .from('Couz_admins_global').select('user_id').eq('user_id', user.id).maybeSingle();
+  if (globalError) throw globalError;
+  if (globalRole) {
+    currentAdminRole = 'global';
+    const { data: events, error } = await supabaseClient.from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options').order('name');
+    if (error) throw error;
+    availableCousinades = events || [];
+    if (!availableCousinades.length) throw new Error('Aucune cousinade créée.');
+    const selected = availableCousinades.find(x => x.slug === COUSINADE_SLUG) || availableCousinades[0];
+    activeCousinadeId = selected.id; activeCousinadeSlug = selected.slug; applyCousinadeSettings(selected);
+  } else {
+    const { data: event, error: eventError } = await supabaseClient.from('Couz_cousinades')
+      .select('id,name,slug,family_names,date_mode,fixed_date,date_options').eq('slug', COUSINADE_SLUG).single();
+    if (eventError || !event) throw new Error('Cousinade introuvable.');
+    const { data: membership, error } = await supabaseClient.from('Couz_admins_famille')
+      .select('id').eq('user_id', user.id).eq('cousinade_id', event.id).maybeSingle();
+    if (error || !membership) { await supabaseClient.auth.signOut(); throw new Error('Ce compte n’est pas administrateur de cette cousinade.'); }
+    currentAdminRole = 'family'; activeCousinadeId = event.id; activeCousinadeSlug = event.slug; availableCousinades = [event]; applyCousinadeSettings(event);
+  }
+  const { data: saved } = await supabaseClient.from('Couz_contenus').select('payload')
+    .eq('cousinade_id', activeCousinadeId).maybeSingle();
+  if (saved?.payload) { DB = migrate(saved.payload); localStorage.setItem('cousinade_db_demo_paris', JSON.stringify(DB)); }
+  applyCousinadeSettings(availableCousinades.find(x => x.id === activeCousinadeId) || {});
+  const bar = document.getElementById('adminSessionBar');
+  if (bar) {
+    bar.style.display = 'block';
+    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour voir comme un administrateur familial" onclick="toggleAdminPreview()">${esc(user.email || 'administrateur')}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()" >${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+  }
+  if (!saved?.payload) save(); // Première migration automatique des données locales vers les tables Couz_.
+}
+function updateAdminDateFields() {
+  const mode = document.getElementById('adminDateMode')?.value || 'poll';
+  const fixedBox = document.getElementById('adminFixedDateBox');
+  const pollBox = document.getElementById('adminPollDatesBox');
+  if (fixedBox) fixedBox.style.display = mode === 'fixed' ? 'block' : 'none';
+  if (pollBox) pollBox.style.display = mode === 'poll' ? 'block' : 'none';
+}
+function openAdminDateSettings() {
+  if (!activeCousinadeId || !currentAdminRole) return;
+  const settings = activeCousinadeSettings || {};
+  const mode = document.getElementById('adminDateMode');
+  const fixed = document.getElementById('adminFixedDate');
+  const dates = document.getElementById('adminPollDates');
+  const error = document.getElementById('adminDateSettingsError');
+  if (mode) mode.value = settings.date_mode || 'poll';
+  if (fixed) fixed.value = settings.fixed_date || '';
+  if (dates) dates.value = (settings.date_options || []).join('\\n');
+  if (error) error.textContent = '';
+  updateAdminDateFields();
+  openAdminModal('adminDateSettingsModal');
+}
+async function submitAdminDateSettings(event) {
+  event.preventDefault();
+  const errorBox = document.getElementById('adminDateSettingsError');
+  const submit = document.querySelector('#adminDateSettingsForm button[type="submit"]');
+  const mode = document.getElementById('adminDateMode')?.value || 'poll';
+  const fixedDate = document.getElementById('adminFixedDate')?.value || null;
+  const dates = parseDateOptions(document.getElementById('adminPollDates')?.value || '');
+  if (mode === 'fixed' && !fixedDate) { errorBox.textContent = 'Choisissez une date définitive.'; return; }
+  if (mode === 'poll' && dates.length < 2) { errorBox.textContent = 'Ajoutez au moins deux dates valides au sondage.'; return; }
+  if (submit) { submit.disabled = true; submit.textContent = 'Enregistrement…'; }
+  errorBox.textContent = '';
+  try {
+    requireSupabase();
+    const { error } = await supabaseClient.rpc('Couz_modifier_choix_date', {
+      p_cousinade_id: activeCousinadeId,
+      p_date_mode: mode,
+      p_fixed_date: mode === 'fixed' ? fixedDate : null,
+      p_date_options: mode === 'poll' ? dates : []
+    });
+    if (error) throw error;
+    activeCousinadeSettings = {
+      ...activeCousinadeSettings,
+      date_mode: mode,
+      fixed_date: mode === 'fixed' ? fixedDate : null,
+      date_options: mode === 'poll' ? dates : []
+    };
+    applyCousinadeSettings(activeCousinadeSettings);
+    if (mode === 'fixed') DB.event.date = fixedDate;
+    else DB.poll.dates = dates.slice();
+    save();
+    renderAll();
+    closeAdminModal('adminDateSettingsModal');
+    toast(mode === 'fixed' ? 'Date définitive enregistrée.' : 'Sondage de dates enregistré.');
+  } catch (e) {
+    errorBox.textContent = 'Enregistrement impossible : ' + (e.message || e);
+  } finally {
+    if (submit) { submit.disabled = false; submit.textContent = 'Enregistrer les paramètres'; }
+  }
+}
+
+async function logoutAdmin() {
+  if (supabaseClient) await supabaseClient.auth.signOut();
+  currentAdminRole = null; activeCousinadeId = null; adminPreviewMode = false;
+  const bar = document.getElementById('adminSessionBar'); if (bar) bar.style.display = 'none';
+  toast('Vous êtes déconnecté de votre compte administrateur.');
+  go('accueil');
+}
+function toggleAdminPreview() {
+  adminPreviewMode = !adminPreviewMode;
+  renderAdminCousinadeControls();
+  const bar = document.getElementById('adminSessionBar');
+  if (bar) {
+    const email = bar.querySelector('b')?.textContent || 'administrateur';
+    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour basculer la vue" onclick="toggleAdminPreview()">${esc(email)}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()" aria-describedby="Cliquer pour basculer la vue">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+  }
+  toast(adminPreviewMode ? 'Aperçu : interface d’un administrateur familial.' : 'Vue administrateur global rétablie.');
+}
+function renderAdminCousinadeControls() {
+  const host = document.getElementById('adminCousinadeControls'); if (!host) return;
+  if (currentAdminRole === 'global' && !adminPreviewMode) {
+    host.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0">
+      <label style="margin:0">Cousinade</label>
+      <select id="adminCousinadeSelect" onchange="switchAdminCousinade(this.value)" style="max-width:320px">
+        ${availableCousinades.map(c => `<option value="${esc(c.slug)}" ${c.slug===activeCousinadeSlug?'selected':''}>${esc(c.name)}</option>`).join('')}
+      </select>
+      <button class="btn ghost small" onclick="createCousinadeFromAdmin()">＋ Nouvelle cousinade</button>
+      <button class="btn ghost small" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
+      <button class="btn ghost small" onclick="openInvitationModal('admin')">♙ Inviter un administrateur</button>
+    </div>`;
+  } else {
+    const c = availableCousinades[0] || { name: activeCousinadeSlug };
+    host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
+      <p class="lead" style="font-size:13px;margin:0">Administration familiale : ${esc(c.name || activeCousinadeSlug)}</p>
+      <button class="btn ghost small" type="button" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
+      <button class="btn ghost small" type="button" onclick="openInvitationModal('admin')">♙ Inviter un administrateur</button>
+      <button class="btn ghost small" type="button" onclick="openAdminDateSettings()">📅 Modifier le choix de la date</button>
+    </div>`;
+  }
+}
+function save() {
+  localStorage.setItem('cousinade_db_demo_paris', JSON.stringify(DB));
+  clearTimeout(couzSyncTimer);
+  couzSyncTimer = setTimeout(async () => {
+    try {
+      if (!supabaseReady || !activeCousinadeId) return;
+      const cleanPayload = JSON.parse(JSON.stringify(DB));
+      (cleanPayload.families || []).forEach(f => { delete f.access_code; });
+      if (currentAdminRole) {
+        const stamp = new Date().toISOString();
+        const writes = [
+          ['Couz_contenus', cleanPayload],
+          ['Couz_menus', cleanPayload.menu || {}],
+          ['Couz_votes', { poll: cleanPayload.poll || {}, votes: cleanPayload.votes || {} }],
+          ['Couz_paiements', cleanPayload.payments || {}],
+          ['Couz_photos', cleanPayload.photos || []],
+          ['Couz_parametres', { event: cleanPayload.event || {}, options: cleanPayload.options || [] }]
+        ];
+        for (const [table, payload] of writes) {
+          const { error } = await supabaseClient.from(table).upsert({
+            cousinade_id: activeCousinadeId, payload, updated_at: stamp
+          }, { onConflict: 'cousinade_id' });
+          if (error) throw error;
+        }
+      } else {
+        const family = myFamily();
+        const token = family && localStorage.getItem('cousinade_household_token_' + COUSINADE_SLUG + '_' + family.id);
+        if (token) {
+          const { error } = await supabaseClient.rpc('Couz_sauver_donnees_foyer', {
+            p_slug: COUSINADE_SLUG, p_access_token: token, p_payload: cleanPayload
+          });
+          if (error) throw error;
+        }
+      }
+    } catch (e) { console.warn('Synchronisation Couz_ différée :', e.message || e); }
+  }, 650);
+}
+async function syncHouseholdToSupabase(f) {
+  if (!supabaseReady) return;
+  const tokenKey = 'cousinade_household_token_' + COUSINADE_SLUG + '_' + f.id;
+  let accessToken = localStorage.getItem(tokenKey);
+  if (!accessToken) { accessToken = crypto.randomUUID() + crypto.randomUUID(); localStorage.setItem(tokenKey, accessToken); }
+  const code = f.access_code || document.getElementById('foCode')?.value || '';
+  if (!activeCousinadeId) {
+    const { data: ev, error: evErr } = await supabaseClient.from('Couz_cousinades').select('id').eq('slug', COUSINADE_SLUG).single();
+    if (evErr) throw evErr; activeCousinadeId = ev.id;
+  }
+  if (!code || code.length < 4) throw new Error('Choisissez un code de connexion d’au moins 4 caractères.');
+  const { data, error } = await supabaseClient.rpc('Couz_upsert_foyer_v2', {
+    p_slug: COUSINADE_SLUG, p_access_token: accessToken, p_first_name: f.prenom, p_last_name: f.nom,
+    p_spouse: f.conjoint || '', p_email: f.email || '', p_children: f.enfants || [],
+    p_photo_url: (typeof f.photo === 'string' && f.photo.startsWith('http')) ? f.photo : null,
+    p_access_code: code
+  });
+  if (error) throw error;
+  f.supabase_id = data; f.access_code = code; save();
+}
+function saveFoyer() {
+  const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
+  const code = document.getElementById('foCode').value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG);
+  if (!prenom) return toast('Indiquez votre prénom 🙂');
+  if (!code || code.length < 4) return toast('Choisissez un code de connexion d’au moins 4 caractères.');
+  let f = myFamily();
+  if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
+  Object.assign(f, { prenom, nom, conjoint: foConjoint.value.trim(), email: foEmail.value.trim(),
+    enfants: [...document.querySelectorAll('#foKids input')].map(i => i.value.trim()).filter(Boolean), access_code: code });
+  localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, code);
+  sessionStorage.setItem('cousinade_prenom', prenom);
+  save(); renderAll();
+  syncHouseholdToSupabase(f).then(() => toast('✓ Foyer enregistré et synchronisé dans Supabase.'))
+    .catch(err => toast('Foyer enregistré localement ; synchronisation impossible : ' + (err.message || err)));
+}
+// Boîtes de dialogue cohérentes : aucun prompt/confirm natif du navigateur.
+function showFormModal(title, fields) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('appDialogModal');
+    const form = document.getElementById('appDialogForm');
+    document.getElementById('appDialogTitle').textContent = title;
+    document.getElementById('appDialogFields').innerHTML = fields.map(field => {
+      const id = 'appDialog_' + field.name;
+      const common = `id="${id}" name="${field.name}" ${field.required ? 'required' : ''} ${field.autocomplete ? `autocomplete="${field.autocomplete}"` : ''}`;
+      const value = String(field.value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      return `<label for="${id}" class="admin-modal-help" style="display:block;margin:12px 0 5px">${field.label}</label>` +
+        (field.type === 'textarea' ? `<textarea ${common} rows="4" style="width:100%">${value}</textarea>` :
+          `<input ${common} type="${field.type || 'text'}" value="${value}" style="width:100%"/>`);
+    }).join('');
+    modal.style.display = 'flex';
+    const finish = result => { modal.style.display = 'none'; form.onsubmit = null; document.getElementById('appDialogCancel').onclick = null; resolve(result); };
+    form.onsubmit = event => { event.preventDefault(); const result = {}; fields.forEach(f => result[f.name] = form.elements[f.name].value); finish(result); };
+    document.getElementById('appDialogCancel').onclick = () => finish(null);
+    setTimeout(() => form.querySelector('input,textarea')?.focus(), 30);
+  });
+}
+function showConfirmModal(title, message) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('appConfirmModal');
+    document.getElementById('appConfirmTitle').textContent = title;
+    document.getElementById('appConfirmMessage').textContent = message;
+    modal.style.display = 'flex';
+    const finish = value => { modal.style.display = 'none'; document.getElementById('appConfirmYes').onclick = null; document.getElementById('appConfirmNo').onclick = null; resolve(value); };
+    document.getElementById('appConfirmYes').onclick = () => finish(true);
+    document.getElementById('appConfirmNo').onclick = () => finish(false);
+  });
+}
+
+async function connectHousehold() {
+  if (!supabaseReady) return toast('La connexion Supabase n’est pas configurée.');
+  const credentials = await showFormModal('Connexion à votre foyer', [
+    { name: 'email', label: 'Adresse e-mail enregistrée pour ce foyer', type: 'email', required: true, autocomplete: 'email' },
+    { name: 'code', label: 'Code de connexion du foyer', type: 'password', required: true, autocomplete: 'current-password' }
+  ]);
+  if (!credentials) return;
+  try {
+    const { data, error } = await supabaseClient.rpc('Couz_connecter_foyer', {
+      p_slug: COUSINADE_SLUG, p_email: credentials.email.trim(), p_access_code: credentials.code
+    });
+    if (error) throw error;
+    const h = data.foyer; activeCousinadeId = data.cousinade_id;
+    if (data.payload) DB = migrate(data.payload);
+    let f = DB.families.find(x => x.supabase_id === h.id || (x.prenom === h.first_name && x.nom === h.last_name));
+    if (!f) { f = { id: uid(), choix: {} }; DB.families.push(f); }
+    Object.assign(f, { supabase_id: h.id, prenom: h.first_name, nom: h.last_name, conjoint: h.spouse || '',
+      email: h.email || '', enfants: h.children || [], access_code: credentials.code });
+    localStorage.setItem('cousinade_household_token_' + COUSINADE_SLUG + '_' + f.id, data.access_token);
+    localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, credentials.code);
+    sessionStorage.setItem('cousinade_prenom', f.prenom);
+    save(); renderAll(); toast('Bienvenue dans votre foyer, ' + f.prenom + ' !');
+  } catch (e) { toast('Connexion au foyer impossible : ' + (e.message || e)); }
+}
+
+
+const _renderFoyerOriginal = renderFoyer; renderFoyer = function(){ _renderFoyerOriginal(); const c=document.getElementById('foCode'); if(c) c.value=myFamily()?.access_code || localStorage.getItem('cousinade_foyer_code_'+COUSINADE_SLUG) || ''; };
+
+async function initializeHouseholdSync() {
+  if (!supabaseReady || activeCousinadeId) return;
+  try {
+    const { data, error } = await supabaseClient.from('Couz_cousinades')
+      .select('id').eq('slug', COUSINADE_SLUG).single();
+    if (!error && data) activeCousinadeId = data.id;
+    await loadCousinadeSettings(COUSINADE_SLUG);
+  } catch (e) { console.warn('Initialisation Supabase foyer différée :', e.message || e); }
+}
+initializeHouseholdSync();
+
+
+// Formulaires d’administration : interactions et génération automatique du slug.
+(function initAdminManagementForms() {
+  const name = document.getElementById('newCousinadeName');
+  const slug = document.getElementById('newCousinadeSlug');
+  const createForm = document.getElementById('createCousinadeForm');
+  const assignForm = document.getElementById('assignFamilyAdminForm');
+  const invitationForm = document.getElementById('invitationForm');
+  const invitationKind = document.getElementById('invitationKind');
+  const invitationEmail = document.getElementById('invitationEmail');
+  const dateSettingsForm = document.getElementById('adminDateSettingsForm');
+  const adminDateMode = document.getElementById('adminDateMode');
+  if (dateSettingsForm) dateSettingsForm.addEventListener('submit', submitAdminDateSettings);
+  if (adminDateMode) adminDateMode.addEventListener('change', updateAdminDateFields);
+  updateAdminDateFields();
+  if (name && slug) {
+    name.addEventListener('input', () => {
+      if (!slug.dataset.manual) slug.value = slugifyCousinade(name.value);
+    });
+    slug.addEventListener('input', () => { slug.dataset.manual = '1'; });
+  }
+  if (createForm) createForm.addEventListener('submit', submitCreateCousinade);
+  const dateModeSelect = document.getElementById('newCousinadeDateMode');
+  if (dateModeSelect) dateModeSelect.addEventListener('change', updateNewCousinadeDateFields);
+  updateNewCousinadeDateFields();
+  if (assignForm) assignForm.addEventListener('submit', submitAssignFamilyAdmin);
+  if (invitationForm) invitationForm.addEventListener('submit', submitInvitation);
+  if (invitationKind) invitationKind.addEventListener('change', updateInvitationMessage);
+  if (invitationEmail) invitationEmail.addEventListener('input', updateInvitationMessage);
+  ['createCousinadeModal', 'assignFamilyAdminModal', 'invitationModal'].forEach(id => {
+    const modal = document.getElementById(id);
+    if (modal) modal.addEventListener('click', event => {
+      if (event.target === modal) closeAdminModal(id);
+    });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      closeAdminModal('createCousinadeModal');
+      closeAdminModal('assignFamilyAdminModal');
+      closeAdminModal('invitationModal');
+    }
+  });
+})();
+
+
+/* ═════════ AUTH GOOGLE / RETOUR SUPABASE ═════════ */
+async function signInCousinadeWithGoogle(context = 'household') {
+  try {
+    if (context !== 'household') throw new Error('La connexion Google est réservée à la déclaration du foyer.');
+    if (sessionStorage.getItem('cousinade_ok') !== '1') {
+      throw new Error('Saisissez d’abord le mot de passe de la cousinade.');
+    }
+    requireSupabase();
+    if (!window.CreamaxxAuth || typeof window.CreamaxxAuth.signInWithGoogle !== 'function') {
+      throw new Error('Le module d’authentification partagé est indisponible.');
+    }
+    sessionStorage.setItem('cousinade_google_household_pending', '1');
+    const { error } = await window.CreamaxxAuth.signInWithGoogle(supabaseClient, {
+      redirectTo: window.CreamaxxAuth.getRedirectUrl()
+    });
+    if (error) throw error;
+  } catch (error) {
+    sessionStorage.removeItem('cousinade_google_household_pending');
+    const info = document.getElementById('householdGoogleInfo');
+    if (info) info.textContent = error?.message || 'Connexion Google impossible.';
+    else toast(error?.message || 'Connexion Google impossible.');
+  }
+}
+
+async function restoreCousinadeAuthSession() {
+  if (!supabaseReady || !supabaseClient) return;
+  try {
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    if (data?.session && sessionStorage.getItem('cousinade_ok') === '1') {
+      if (sessionStorage.getItem('cousinade_google_household_pending') === '1') {
+        const user = data.session.user || {};
+        const metadata = user.user_metadata || {};
+        const fullName = metadata.full_name || metadata.name || metadata.display_name || '';
+        const firstName = metadata.given_name || metadata.first_name || String(fullName).trim().split(/\\s+/)[0] || '';
+        sessionStorage.setItem('cousinade_google_prefill', JSON.stringify({
+          firstName,
+          email: user.email || ''
+        }));
+        sessionStorage.removeItem('cousinade_google_household_pending');
+      }
+      openApp();
+      // Afficher directement la déclaration du foyer après le retour Google.
+      setTimeout(() => {
+        if (document.getElementById('v-foyer')) go('foyer');
+      }, 0);
+    }
+  } catch (error) {
+    console.warn('Restauration de session Cousinades impossible :', error.message || error);
+  }
+}
+restoreCousinadeAuthSession();
+
+
+// Contrôles des champs obligatoires et privilèges administrateur.
+function isCousinadeAdmin() {
+  return !!currentAdminRole || sessionStorage.getItem('cousinade_admin') === '1';
+}
+function showRequiredBubble(inputId, message) {
+  const input = document.getElementById(inputId);
+  const bubble = document.getElementById(inputId + 'Error');
+  if (bubble) { bubble.textContent = message; bubble.classList.add('show'); }
+  if (input) { input.classList.add('invalid'); input.setAttribute('aria-invalid','true'); input.focus(); }
+  return false;
+}
+function clearRequiredBubble(inputId) {
+  const input = document.getElementById(inputId);
+  const bubble = document.getElementById(inputId + 'Error');
+  if (bubble) { bubble.textContent = ''; bubble.classList.remove('show'); }
+  if (input) { input.classList.remove('invalid'); input.removeAttribute('aria-invalid'); }
+}
+['foPrenom','foEmail','foCode'].forEach(id => {
+  document.addEventListener('input', ev => { if (ev.target && ev.target.id === id) clearRequiredBubble(id); });
+});
+async function saveFoyer() {
+  const admin = isCousinadeAdmin();
+  const prenom = foPrenom.value.trim();
+  const nom = foNom.value.trim() || 'Granclement';
+  const email = foEmail.value.trim();
+  const codeInput = document.getElementById('foCode');
+  const code = codeInput.value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG) || '';
+  if (!admin) {
+    if (!prenom) return showRequiredBubble('foPrenom','Champ obligatoire : indiquez votre prénom pour continuer.');
+    if (!email) return showRequiredBubble('foEmail','Champ obligatoire : indiquez votre adresse e-mail.');
+    if (!foEmail.checkValidity()) return showRequiredBubble('foEmail','Adresse e-mail invalide. Vérifiez le format (ex. nom@domaine.fr).');
+    if (!code || code.length < 4) return showRequiredBubble('foCode','Champ obligatoire : choisissez un code de connexion de 4 caractères minimum.');
+  }
+  ['foPrenom','foEmail','foCode'].forEach(clearRequiredBubble);
+  const effectiveFirstName = prenom || '';
+  let f = myFamily();
+  if (!f && effectiveFirstName) { f = { id:uid(), prenom:effectiveFirstName, nom, conjoint:'', enfants:[], email:'', choix:{} }; DB.families.push(f); }
+  if (f) {
+    Object.assign(f, {
+      prenom:effectiveFirstName || f.prenom, nom, conjoint:foConjoint.value.trim(), email,
+      enfants:[...document.querySelectorAll('#foKids input')].map(i=>i.value.trim()).filter(Boolean),
+      ...(code ? {access_code:code} : {})
+    });
+    if (code) localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG,code);
+    sessionStorage.setItem('cousinade_prenom',f.prenom);
+  }
+  save(); renderAll();
+  if (!admin) {
+    try { await syncHouseholdToSupabase(f); toast('✓ Foyer enregistré et synchronisé dans Supabase.'); }
+    catch(err) { console.error(err); toast('Foyer enregistré localement ; synchronisation impossible : ' + (err.message || err)); }
+  } else toast('✓ Modifications enregistrées.');
+  return true;
+}
+async function continueAfterSavingFoyer() {
+  const saved = await saveFoyer();
+  if (saved) go('sondage');
+}
