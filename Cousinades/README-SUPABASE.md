@@ -92,3 +92,13 @@ Les invitations de membres utilisent `supabase.auth.signInWithOtp` : Supabase Au
 Dans la liste des foyers inscrits, le bouton **Ajouter admin** est affiché à côté de **Modifier** et **Supprimer**. Il utilise l’adresse e-mail du foyer et envoie une invitation Supabase.
 
 Après mise à jour, réexécuter le SQL fourni (`supabase.sql` pour l’application principale, ou `supabase-demo-seed.sql` pour la démonstration). Dans Supabase, vérifier également que l’URL du site est autorisée dans Authentication > URL Configuration et que l’envoi d’e-mails Auth est configuré.
+
+
+## Dernières évolutions — menus et photos
+
+- Le choix du vin se fait maintenant dans l'onglet **Menu**. L'administrateur peut modifier la liste des vins et autoriser 0, 1, 2 ou tous les choix par personne.
+- L'entrée, le plat et le dessert sont à sélection unique par personne.
+- Le bouton **Modifier mon foyer** est disponible directement depuis l'onglet Menu.
+- La déconnexion est mise en évidence en rouge et demande une confirmation.
+- Le champ du code de connexion du foyer dispose d'un bouton œil pour afficher/masquer la saisie.
+- Les photos de la galerie et la photo du foyer peuvent être affichées depuis un lien Google Drive. Le fichier doit être partagé avec **Toute personne disposant du lien** (accès lecteur). Les liens Drive de type `https://drive.google.com/file/d/ID/view` sont convertis en URL d'aperçu.

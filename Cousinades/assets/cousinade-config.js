@@ -2,7 +2,7 @@
        Renseigner l'URL et la clé publishable/anon du projet Supabase.
        Ne jamais placer la clé service_role dans le navigateur. */
     
-    const COUSINADE_SLUG = new URLSearchParams(window.location.search).get('cousinade') || 'cousinade-2027';
+    const COUSINADE_SLUG = new URLSearchParams(window.location.search).get('cousinade') || 'cousinade-Grandclément';
     const supabaseReady = !!(window.supabase && typeof window.supabase.createClient === 'function'
       && typeof window.SUPABASE_URL === 'string' && window.SUPABASE_URL.startsWith('https://')
       && !window.SUPABASE_URL.includes('VOTRE-PROJET')
@@ -18,7 +18,7 @@
     /* ═════════ BASE DE DONNÉES (localStorage + synchronisation Supabase des foyers) ═════════ */
     const DEFAULT_DB = {
       event: {
-        title: "Cousinade 2027", date: "2027-07-03", hours: "12:00 → 23:00",
+        title: "Cousinade Grandclément", date: "2027-07-03", hours: "12:00 → 23:00",
         place: "Fontaines-sur-Saône", host: "Julien", password: "cousinade2027",
         deadline: "2027-05-15",
         restoNom: "Le Guinguet de la Saône", restoAdresse: "Quai de Saône, Fontaines-sur-Saône",
@@ -37,7 +37,9 @@
           "Plat végétarien"],
         desserts: ["Feuillantine au chocolat et coulis fruits rouges", "Coupe glacée façon vacherin"],
         fromages: ["Assiette de fromages secs (+6€)"],
-        enfants: ["Steak haché / frites", "Nuggets de poulet / frites", "Filet de poisson pané / riz"]
+        enfants: ["Steak haché / frites", "Nuggets de poulet / frites", "Filet de poisson pané / riz"],
+        vins: ["Blanc", "Rosé", "Rouge", "Pétillant"],
+        maxVins: 4
       },
       options: [
         { id: "vin", name: "Préférence pour le vin", desc: "Blanc · Rosé · Rouge", type: "vin" },
@@ -57,15 +59,17 @@
       const d = JSON.parse(JSON.stringify(DEFAULT_DB));
       db = db && typeof db === 'object' ? db : {};
       ['menu', 'event', 'poll'].forEach(k => { db[k] = db[k] && typeof db[k] === 'object' ? db[k] : {}; for (const kk in d[k]) if (db[k][kk] === undefined) db[k][kk] = d[k][kk]; });
-      ['entrees', 'plats', 'desserts', 'fromages', 'enfants'].forEach(k => { if (!Array.isArray(db.menu[k])) db.menu[k] = d.menu[k]; });
+      ['entrees', 'plats', 'desserts', 'fromages', 'enfants', 'vins'].forEach(k => { if (!Array.isArray(db.menu[k])) db.menu[k] = d.menu[k]; });
       if (!Array.isArray(db.poll.dates)) db.poll.dates = d.poll.dates;
+      if (!Number.isInteger(db.menu.maxVins)) db.menu.maxVins = d.menu.maxVins;
       if (!db.poll.votes || typeof db.poll.votes !== 'object') db.poll.votes = {};
       /* normalise les anciens votes (chaînes) vers le format foyer */
       for (const k in db.poll.votes) {
-        db.poll.votes[k] = (db.poll.votes[k] || []).map(v => typeof v === 'string' ? { prenom: v, nom: 'Granclement', membres: [], email: '' } : v);
+        db.poll.votes[k] = (db.poll.votes[k] || []).map(v => typeof v === 'string' ? { prenom: v, nom: 'Grandclément', membres: [], email: '' } : v);
       }
       ['families', 'options', 'photos'].forEach(k => { if (!Array.isArray(db[k])) db[k] = d[k]; });
-      db.families.forEach(f => { f.enfants = Array.isArray(f.enfants) ? f.enfants : []; f.choix = f.choix || {}; f.nom = f.nom || 'Granclement'; f.conjoint = f.conjoint || ''; f.email = f.email || ''; });
+      db.options = db.options.filter(o => o.type !== 'vin'); // Les vins sont désormais configurés dans le menu.
+      db.families.forEach(f => { f.enfants = Array.isArray(f.enfants) ? f.enfants : []; f.choix = f.choix || {}; f.nom = f.nom || 'Grandclément'; f.conjoint = f.conjoint || ''; f.email = f.email || ''; });
       if (!db.votes || typeof db.votes !== 'object') db.votes = {};
       if (!db.payments || typeof db.payments !== 'object') db.payments = {};
       return db;
@@ -84,12 +88,12 @@
     let activeCousinadeId = null;
     let activeCousinadeSlug = COUSINADE_SLUG;
     let availableCousinades = [];
-let activeCousinadeSettings = { family_names: ['Granclement'], date_mode: 'poll', fixed_date: null, date_options: [] };
+let activeCousinadeSettings = { family_names: ['Grandclément'], date_mode: 'poll', fixed_date: null, date_options: [] };
 
 function normalizeFamilyNames(value) {
   const values = Array.isArray(value) ? value : String(value || '').split(/[\n,;]+/);
   const clean = [...new Set(values.map(v => String(v || '').trim()).filter(Boolean))];
-  return clean.length ? clean : ['Granclement'];
+  return clean.length ? clean : ['Grandclément'];
 }
 function parseDateOptions(value) {
   return String(value || '').split(/[\n,;,]+/).map(v => v.trim()).filter(Boolean).map(v => {
@@ -114,7 +118,7 @@ function applyCousinadeSettings(settings) {
     let list = document.getElementById(listId);
     if (!list) { list = document.createElement('datalist'); list.id = listId; input.insertAdjacentElement('afterend', list); input.setAttribute('list', listId); }
     list.innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
-    if (!input.value || ['Granclement','Granclement'].includes(input.value)) input.value = names[0];
+    if (!input.value || ['Grandclément','Grandclément'].includes(input.value)) input.value = names[0];
   });
   const fixed = activeCousinadeSettings.date_mode === 'fixed' && activeCousinadeSettings.fixed_date;
   const voting = document.getElementById('pollVotingArea');
@@ -231,7 +235,7 @@ async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
       const errorBox = document.getElementById('createCousinadeError');
       nameInput.value = '';
       slugInput.value = '';
-      const familyInput = document.getElementById('newCousinadeFamilies'); if (familyInput) familyInput.value = 'Granclement';
+      const familyInput = document.getElementById('newCousinadeFamilies'); if (familyInput) familyInput.value = 'Grandclément';
       const modeInput = document.getElementById('newCousinadeDateMode'); if (modeInput) modeInput.value = 'poll';
       const fixedInput = document.getElementById('newCousinadeFixedDate'); if (fixedInput) fixedInput.value = '';
       const datesInput = document.getElementById('newCousinadePollDates'); if (datesInput) datesInput.value = '';
@@ -632,11 +636,16 @@ function assignFamilyAdmin() {
       if (!button) return;
 
       const input = button.closest('.password-field')?.querySelector('input');
-      if (!input || input.id !== 'pwd') return;
-
+      if (!input) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      syncLoginPasswordVisibility(input.type === 'password');
+      if (input.id === 'pwd') syncLoginPasswordVisibility(input.type === 'password');
+      else {
+        const visible = input.type === 'password';
+        input.type = visible ? 'text' : 'password';
+        button.setAttribute('aria-label', visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+        const icon = button.querySelector('i'); if (icon) icon.className = visible ? 'far fa-eye-slash' : 'far fa-eye';
+      }
     });
 
     requestAnimationFrame(() => syncLoginPasswordVisibility(false));
@@ -651,10 +660,16 @@ function assignFamilyAdmin() {
       else { document.getElementById('loginErr').style.display = 'block'; }
     }
     document.getElementById('pwd').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-    async function logout() { if (supabaseClient) await supabaseClient.auth.signOut(); sessionStorage.clear(); location.reload(); }
+    async function logout() {
+      if (!await showConfirmModal('Déconnexion', 'Voulez-vous vraiment vous déconnecter de la cousinade ?')) return;
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      sessionStorage.clear(); location.reload();
+    }
     function openApp() {
       document.getElementById('login').style.display = 'none';
       document.getElementById('app').style.display = 'block';
+      const logoutButton = document.getElementById('navLogout');
+      if (logoutButton) { logoutButton.classList.add('danger'); logoutButton.style.color = 'var(--danger, #c0392b)'; logoutButton.style.background = 'rgba(192,57,43,.10)'; logoutButton.style.borderColor = 'rgba(192,57,43,.35)'; }
       renderAll();
     }
 
@@ -690,8 +705,9 @@ function assignFamilyAdmin() {
     /* ═════════ MON FOYER ═════════ */
     function renderFoyer() {
       const f = myFamily();
-      foPrenom.value = f?.prenom || ''; foNom.value = f?.nom || 'Granclement';
+      foPrenom.value = f?.prenom || ''; foNom.value = f?.nom || 'Grandclément';
       foConjoint.value = f?.conjoint || ''; foEmail.value = f?.email || '';
+      const foyerPhotoUrlInput = document.getElementById('foPhotoUrl'); if (foyerPhotoUrlInput) foyerPhotoUrlInput.value = f?.photo?.startsWith('http') ? f.photo : '';
       const googlePrefillRaw = sessionStorage.getItem('cousinade_google_prefill');
       if (googlePrefillRaw) {
         try {
@@ -711,7 +727,7 @@ function assignFamilyAdmin() {
     }
     function renderFoyerPhoto(f) {
       document.getElementById('foyerPhotoBox').innerHTML = f?.photo
-        ? `<img src="${esc(f.photo)}" alt="photo du foyer" style="width:100%; max-height:180px; object-fit:cover; border-radius:12px; border:1px solid var(--line)"/>`
+        ? `<img src="${esc(photoDisplayUrl(f.photo))}" alt="photo du foyer" style="width:100%; max-height:180px; object-fit:cover; border-radius:12px; border:1px solid var(--line)"/>`
         : `<div style="height:140px; border:1px dashed var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px">Aucune photo — collez une URL ci-dessous</div>
        <input id="foPhotoUrl" placeholder="https://…" style="margin-top:10px"/>`;
     }
@@ -744,7 +760,7 @@ function assignFamilyAdmin() {
     }
     document.addEventListener('input', e => { if (e.target.id === 'foPrenom' || e.target.id === 'foNom') checkDup(); });
     async function saveFoyer() {
-      const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
+      const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Grandclément';
       if (!prenom) { foPrenom.focus(); toast('Indiquez votre prénom pour continuer.'); return false; }
       const email = foEmail.value.trim();
       if (!email || !foEmail.checkValidity()) { foEmail.focus(); toast('Indiquez une adresse e-mail valide pour continuer.'); return false; }
@@ -756,7 +772,8 @@ function assignFamilyAdmin() {
         prenom, nom, conjoint: foConjoint.value.trim(), email,
         enfants: [...document.querySelectorAll('#foKids input')].map(i => i.value.trim()).filter(Boolean)
       });
-      const url = document.getElementById('foPhotoUrl'); if (url && url.value.trim()) f.photo = url.value.trim();
+      const url = document.getElementById('foPhotoUrl');
+      if (url) { if (url.value.trim()) f.photo = url.value.trim(); else if (typeof f.photo === 'string' && f.photo.startsWith('http')) delete f.photo; }
       sessionStorage.setItem('cousinade_prenom', prenom);
       save(); renderAll();
       syncHouseholdToSupabase(f).then(() => toast('✓ Foyer enregistré' + (supabaseReady ? ' et synchronisé' : '') + ' — renseignez ensuite le sondage de date !'))
@@ -862,7 +879,7 @@ function assignFamilyAdmin() {
     function renderMenu() {
       const f = myFamily();
       document.getElementById('inPrenom').value = f?.prenom || '';
-      document.getElementById('inNom').value = f?.nom || 'Granclement';
+      document.getElementById('inNom').value = f?.nom || 'Grandclément';
       const members = membersOf(f);
       if (!currentMember && members.length) currentMember = members[0].name;
       if (currentMember && !members.some(m => m.name === currentMember)) currentMember = members[0]?.name || null;
@@ -880,25 +897,41 @@ function assignFamilyAdmin() {
       const m = DB.menu, f = myFamily();
       const kid = f && f.enfants.includes(currentMember);
       const my = f?.choix?.[currentMember] || {};
+      if (!Array.isArray(my.vins) && my.vin) my.vins = [my.vin];
       const secs = kid
         ? [["entree", "Menu enfant — entrée", m.entrees], ["platEnfant", "Menu enfant 🧒 (recommandé)", m.enfants],
         ["plat", "Menu adulte — plat principal (optionnel)", m.plats],
         ["dessert", "Choix du dessert", m.desserts], ["fromage", "Supplément fromages", m.fromages]]
         : [["entree", "Choix de l'entrée", m.entrees], ["plat", "Choix du plat principal", m.plats],
         ["dessert", "Choix du dessert", m.desserts], ["fromage", "Supplément fromages", m.fromages]];
+      const wineChoices = Array.isArray(m.vins) ? m.vins : [];
+      const maxWines = Math.max(0, Math.min(wineChoices.length, Number(m.maxVins ?? wineChoices.length)));
       document.getElementById('menuSections').innerHTML = secs.map(([k, label, items]) => `
     <div class="section"><div class="head"><h3>${label}</h3>
       ${k === 'platEnfant' ? '<span class="tag kid">mis en avant pour les enfants</span>' : ''}
-      <span class="tag">${items.length} choix</span></div>
+      <span class="tag">${items.length} choix · 1 maximum</span></div>
       <div class="optgrid">${items.map(it => `
         <button class="opt ${my[k] === it ? 'sel' : ''}" data-k="${k}" data-v="${esc(it)}" onclick="pick(this)">${esc(it)}</button>`).join('')}
-      </div></div>`).join('');
+      </div></div>`).join('') + (wineChoices.length ? `
+      <div class="section"><div class="head"><h3>🍷 Choix du vin</h3><span class="tag">0 à ${maxWines} choix</span></div>
+        <p class="lead" style="font-size:13px">Vous pouvez ne choisir aucun vin, ou en sélectionner jusqu'à ${maxWines}.</p>
+        <div class="optgrid">${wineChoices.map(it => `<button class="opt ${(Array.isArray(my.vins) ? my.vins : []).includes(it) ? 'sel' : ''}" data-k="vins" data-v="${esc(it)}" onclick="pick(this)">${esc(it)}</button>`).join('')}</div>
+      </div>` : '');
     }
     function pick(btn) {
       const k = btn.dataset.k;
       if (k === 'platEnfant') { document.querySelectorAll('.opt[data-k="platEnfant"]').forEach(b => b.classList.remove('sel')); }
-      btn.classList.toggle('sel');
-      if (k === 'plat') { document.querySelectorAll('.opt[data-k="plat"]').forEach(b => { if (b !== btn) b.classList.remove('sel'); }); }
+      if (['entree', 'plat', 'dessert', 'platEnfant'].includes(k)) {
+        document.querySelectorAll(`.opt[data-k="${k}"]`).forEach(b => { if (b !== btn) b.classList.remove('sel'); });
+        btn.classList.toggle('sel');
+      } else if (k === 'vins') {
+        const selected = [...document.querySelectorAll('.opt[data-k="vins"].sel')];
+        const max = Math.max(0, Math.min(DB.menu.vins?.length || 0, Number(DB.menu.maxVins ?? DB.menu.vins?.length ?? 0)));
+        if (!btn.classList.contains('sel') && selected.length >= max) return toast(`Vous pouvez sélectionner au maximum ${max} vin(s).`);
+        btn.classList.toggle('sel');
+      } else {
+        btn.classList.toggle('sel');
+      }
     }
     function deadlinePassed() {
       if (!DB.event.deadline) return false;
@@ -914,7 +947,7 @@ function assignFamilyAdmin() {
     function confirmMenu() {
       if (deadlinePassed()) return toast('⏰ Date butoir dépassée — contactez les organisateurs.');
       const prenom = document.getElementById('inPrenom').value.trim();
-      const nom = document.getElementById('inNom').value.trim() || 'Granclement';
+      const nom = document.getElementById('inNom').value.trim() || 'Grandclément';
       if (!prenom) return toast("Indiquez d'abord votre prénom 🙂");
       let f = DB.families.find(f => f.prenom === prenom);
       if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
@@ -924,7 +957,11 @@ function assignFamilyAdmin() {
         if (!membersOf(f).some(m => m.name === currentMember)) f.choix[currentMember] = f.choix[currentMember] || {};
       }
       const choix = f.choix[currentMember] = f.choix[currentMember] || {};
-      document.querySelectorAll('#menuSections .opt.sel').forEach(b => choix[b.dataset.k] = b.dataset.v);
+      if (!Array.isArray(choix.vins)) choix.vins = typeof choix.vin === 'string' ? [choix.vin] : [];
+      ['entree', 'plat', 'dessert', 'fromage', 'platEnfant'].forEach(k => delete choix[k]);
+      choix.vins = [...document.querySelectorAll('#menuSections .opt[data-k="vins"].sel')].map(b => b.dataset.v);
+      document.querySelectorAll('#menuSections .opt.sel:not([data-k="vins"])').forEach(b => choix[b.dataset.k] = b.dataset.v);
+      if (!choix.vins.length) delete choix.vins;
       /* un menu enfant sélectionné remplace le plat adulte */
       if (choix.platEnfant) { choix.plat = choix.platEnfant; delete choix.platEnfant; }
       sessionStorage.setItem('cousinade_prenom', prenom);
@@ -947,16 +984,16 @@ function assignFamilyAdmin() {
       <tr><td><b>${esc(p)}</b>${f.enfants.includes(p) ? ' <span class="tag kid">enfant</span>' : ''}
         ${p === f.prenom ? `<br><small style="color:var(--muted)">foyer ${esc(f.prenom)} ${esc(f.nom)}${f.conjoint ? ' · ' + esc(f.conjoint) : ''}</small>` : ''}</td>
       <td>${esc(c.entree || '—')}</td><td>${esc(c.plat || '—')}</td>
-      <td>${esc(c.dessert || '—')}</td><td>${esc(c.fromage || '—')}</td>
+      <td>${esc(c.dessert || '—')}</td><td>${esc(c.vins?.join(', ') || '—')}</td><td>${esc(c.fromage || '—')}</td>
       <td>${eur(memberPrice(f, p, c))}</td>
       <td rowspan="${Object.keys(f.choix).length}">${statut}
         ${!pay.confirmed ? `<br><button class="btn ghost small" style="margin-top:6px" onclick="declarePay('${f.id}')">💳 J'ai payé</button>` : ''}</td></tr>`).join('');
-        return (lines ? `<tr><th colspan="7" style="color:var(--acc)">Foyer ${esc(f.prenom)} ${esc(f.nom)} — total : <b>${eur(price)}</b></th></tr>` + lines : '');
+        return (lines ? `<tr><th colspan="8" style="color:var(--acc)">Foyer ${esc(f.prenom)} ${esc(f.nom)} — total : <b>${eur(price)}</b></th></tr>` + lines : '');
       }).join('');
       const total = DB.families.reduce((a, f) => a + foyerPrice(f), 0);
-      r.innerHTML = `<table><tr><th>Personne</th><th>Entrée</th><th>Plat</th><th>Dessert</th><th>Fromages</th><th>Prix</th><th>Paiement</th></tr>`
-        + (rows || '<tr><td colspan="7" style="color:var(--muted)">Aucun menu renseigné pour le moment.</td></tr>')
-        + `<tr><th colspan="5">Total général</th><th colspan="2">${eur(total)}</th></tr></table>`
+      r.innerHTML = `<table><tr><th>Personne</th><th>Entrée</th><th>Plat</th><th>Dessert</th><th>Vin(s)</th><th>Fromages</th><th>Prix</th><th>Paiement</th></tr>`
+        + (rows || '<tr><td colspan="8" style="color:var(--muted)">Aucun menu renseigné pour le moment.</td></tr>')
+        + `<tr><th colspan="6">Total général</th><th colspan="2">${eur(total)}</th></tr></table>`
         + (DB.event.rib ? `<div class="banner ok" style="margin-top:14px">💳 Paiement par virement — RIB : <b>${esc(DB.event.rib)}</b></div>` : '');
     }
     function prixPlat(s) { const m = /\+(\d+(?:[.,]\d+)?)\s*€/.exec(s || ''); return m ? parseFloat(m[1].replace(',', '.')) : 0; }
@@ -972,9 +1009,15 @@ function assignFamilyAdmin() {
     }
 
     /* ═════════ PHOTOS ═════════ */
+    function photoDisplayUrl(url) {
+      const raw = String(url || '').trim();
+      const id = raw.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/)?.[1]
+        || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/)?.[1];
+      return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w1600` : raw;
+    }
     function renderPhotos() {
       document.getElementById('phGrid').innerHTML = DB.photos.map(p => `
-    <div class="ph">${p.url ? `<img src="${esc(p.url)}" alt="photo"/>` : '<span style="color:var(--muted);font-size:13px">📸 ' + esc(p.who) + '</span>'}
+    <div class="ph">${p.url ? `<img src="${esc(photoDisplayUrl(p.url))}" alt="photo" loading="lazy" onerror="this.style.display='none';this.parentElement.insertAdjacentHTML('afterbegin','<span style=&quot;color:var(--muted);padding:12px&quot;>Photo inaccessible — vérifiez le partage Google Drive</span>')"/>` : '<span style="color:var(--muted);font-size:13px">📸 ' + esc(p.who) + '</span>'}
       <div class="who">${esc(p.who)}</div></div>`).join('');
     }
     function addPhoto() {
@@ -995,7 +1038,7 @@ function assignFamilyAdmin() {
 
     /* ═════════ OPTIONS ═════════ */
     function renderOptions() {
-      document.getElementById('optsList').innerHTML = DB.options.map(o => {
+      document.getElementById('optsList').innerHTML = DB.options.filter(o => o.type !== 'vin').map(o => {
         const voters = DB.votes[o.id] || [], me = sessionStorage.getItem('cousinade_prenom');
         const mine = voters.includes(me);
         return `<div class="card"><div style="display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; align-items:center">
@@ -1025,6 +1068,8 @@ function assignFamilyAdmin() {
       adHost.value = e.host; adPwd.value = e.password;
       adDeadline.value = e.deadline || ''; adPollDates.value = DB.poll.dates.join('\n');
       adPrixAdulte.value = e.prixAdulte ?? 0; adPrixEnfant.value = e.prixEnfant ?? 0;
+      const wineInput = document.getElementById('adWines'); if (wineInput) wineInput.value = (DB.menu.vins || []).join('\n');
+      const wineMax = document.getElementById('adMaxWines'); if (wineMax) wineMax.value = (DB.menu.vins || []).length > 0 && Number(DB.menu.maxVins) >= (DB.menu.vins || []).length ? '999' : String(DB.menu.maxVins ?? 0);
       adRestoNom.value = e.restoNom || ''; adRestoAdresse.value = e.restoAdresse || ''; adRestoSite.value = e.restoSite || ''; adRib.value = e.rib || '';
       renderAdminPayments();
       const lists = [["entrees", "Entrées"], ["plats", "Plats principaux"], ["desserts", "Desserts"], ["fromages", "Supplément fromages"], ["enfants", "Menus enfant"]];
@@ -1073,6 +1118,9 @@ function assignFamilyAdmin() {
         restoNom: adRestoNom.value, restoAdresse: adRestoAdresse.value, restoSite: adRestoSite.value, rib: adRib.value
       };
       DB.poll.dates = adPollDates.value.split('\n').map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x));
+      const wineInput = document.getElementById('adWines'); const wineMax = document.getElementById('adMaxWines');
+      if (wineInput) DB.menu.vins = wineInput.value.split('\n').map(x => x.trim()).filter(Boolean);
+      if (wineMax) DB.menu.maxVins = wineMax.value === '999' ? DB.menu.vins.length : Math.max(0, Math.min(DB.menu.vins.length, Number(wineMax.value) || 0));
       DB.options.forEach((o, i) => {
         document.querySelectorAll(`[data-o="${i}"]`).forEach(inp => o[inp.dataset.f] = inp.value);
       });
@@ -1183,7 +1231,7 @@ function openAdminDateSettings() {
   const error = document.getElementById('adminDateSettingsError');
   if (mode) mode.value = settings.date_mode || 'poll';
   if (fixed) fixed.value = settings.fixed_date || '';
-  if (dates) dates.value = (settings.date_options || []).join('\\n');
+  if (dates) dates.value = (settings.date_options || []).join('\n');
   if (error) error.textContent = '';
   updateAdminDateFields();
   openAdminModal('adminDateSettingsModal');
@@ -1229,6 +1277,7 @@ async function submitAdminDateSettings(event) {
 }
 
 async function logoutAdmin() {
+  if (!await showConfirmModal('Déconnexion administrateur', 'Voulez-vous vraiment fermer votre session administrateur ?')) return;
   if (supabaseClient) await supabaseClient.auth.signOut();
   currentAdminRole = null; activeCousinadeId = null; adminPreviewMode = false;
   const bar = document.getElementById('adminSessionBar'); if (bar) bar.style.display = 'none';
@@ -1325,7 +1374,7 @@ async function syncHouseholdToSupabase(f) {
   f.supabase_id = data; f.access_code = code; save();
 }
 function saveFoyer() {
-  const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
+  const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Grandclément';
   const code = document.getElementById('foCode').value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG);
   if (!prenom) return toast('Indiquez votre prénom 🙂');
   if (!code || code.length < 4) return toast('Choisissez un code de connexion d’au moins 4 caractères.');
@@ -1351,7 +1400,9 @@ function showFormModal(title, fields) {
       const value = String(field.value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
       return `<label for="${id}" class="admin-modal-help" style="display:block;margin:12px 0 5px">${field.label}</label>` +
         (field.type === 'textarea' ? `<textarea ${common} rows="4" style="width:100%">${value}</textarea>` :
-          `<input ${common} type="${field.type || 'text'}" value="${value}" style="width:100%"/>`);
+          field.type === 'password'
+            ? `<div class="password-field" style="position:relative;display:flex;align-items:center"><input ${common} type="password" value="${value}" style="width:100%;padding-right:46px"/><button class="password-toggle" type="button" aria-label="Afficher le mot de passe" style="position:absolute;right:8px;background:transparent;border:0;cursor:pointer;padding:8px"><i class="far fa-eye"></i></button></div>`
+            : `<input ${common} type="${field.type || 'text'}" value="${value}" style="width:100%"/>`);
     }).join('');
     modal.style.display = 'flex';
     const finish = result => { modal.style.display = 'none'; form.onsubmit = null; document.getElementById('appDialogCancel').onclick = null; resolve(result); };
@@ -1533,7 +1584,7 @@ function clearRequiredBubble(inputId) {
 async function saveFoyer() {
   const admin = isCousinadeAdmin();
   const prenom = foPrenom.value.trim();
-  const nom = foNom.value.trim() || 'Granclement';
+  const nom = foNom.value.trim() || 'Grandclément';
   const email = foEmail.value.trim();
   const codeInput = document.getElementById('foCode');
   const code = codeInput.value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG) || '';

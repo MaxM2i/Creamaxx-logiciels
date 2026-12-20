@@ -658,7 +658,7 @@
   <div id="login">
     <div class="card">
       <span class="chip"><span class="dot"></span> Accès privé</span>
-      <h1 style="margin:16px 0 8px">Cousinade <span style="color:var(--acc)">2027</span></h1>
+      <h1 style="margin:16px 0 8px">Cousinade <span style="color:var(--acc)">Grandclément</span></h1>
       <p class="lead" id="loginSub">Bienvenue sur la plateforme familiale. Entrez le mot de passe fourni par les
         organisateurs.</p>
       <label for="pwd">Mot de passe</label>
@@ -686,7 +686,7 @@
   <div id="app" style="display:none">
     <header>
       <div class="wrap nav">
-        <div class="logo">🔗 Cousinade<span>Granclement</span></div>
+        <div class="logo">🔗 Cousinade<span>Grandclément</span></div>
         <button class="navlink active" data-v="foyer" onclick="go('foyer')">👨‍👩‍👧 Mon foyer</button>
         <button class="navlink" data-v="sondage" onclick="go('sondage')">🗓 Sondage date</button>
         <button class="navlink" data-v="accueil" onclick="go('accueil')">Accueil</button>
@@ -694,7 +694,7 @@
         <button class="navlink" data-v="photos" onclick="go('photos')">Photos</button>
         <button class="navlink" data-v="options" onclick="go('options')">Animations</button>
         <button class="navlink" data-v="admin" onclick="go('admin')">⚙ Admin</button>
-        <button class="navlink" onclick="logout()">Déconnexion</button>
+        <button class="navlink" id="navLogout" onclick="logout()">Déconnexion</button>
       </div>
     </header>
 
@@ -709,7 +709,10 @@
           <div class="card" style="text-align:center">
             <h3>Photo du foyer</h3>
             <div id="foyerPhotoBox" style="margin:14px 0"></div>
-            <label style="margin-top:0">Ou importer depuis l'appareil</label>
+            <label style="margin-top:0">Lien de la photo (URL ou Google Drive)</label>
+            <input id="foPhotoUrl" type="url" placeholder="https://drive.google.com/file/d/…/view" />
+            <small style="color:var(--muted)">Le fichier Drive doit être partagé avec « Toute personne disposant du lien ».</small>
+            <label style="margin-top:10px">Ou importer depuis l'appareil</label>
             <input type="file" id="foyerPhotoFile" accept="image/*" onchange="importFoyerPhoto(event)" />
             <button class="btn ghost small" style="margin-top:10px" onclick="removeFoyerPhoto()">Supprimer la
               photo</button>
@@ -717,7 +720,7 @@
           <div class="card">
             <div class="grid" style="grid-template-columns:1fr 1fr">
               <div class="required-field"><label>Votre prénom *</label><input id="foPrenom" placeholder="Ex : Marie" /><div class="field-bubble" id="foPrenomError" role="alert"></div></div>
-              <div><label>Nom de famille</label><input id="foNom" value="Granclement" /></div>
+              <div><label>Nom de famille</label><input id="foNom" value="Grandclément" /></div>
             </div>
             <div id="dupWarn"></div>
             <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
@@ -764,7 +767,7 @@
     <section class="view" id="v-accueil">
       <div class="wrap">
         <span class="chip blue" id="chipDate">ÉVÉNEMENT</span>
-        <h1 style="margin:14px 0 10px" id="titleHome">Cousinade 2027</h1>
+        <h1 style="margin:14px 0 10px" id="titleHome">Cousinade Grandclément</h1>
         <p class="lead" style="max-width:640px" id="leadHome"></p>
         <div style="display:flex; gap:12px; margin-top:22px; flex-wrap:wrap">
           <button class="btn" onclick="go('menu')">Choisir mon menu →</button>
@@ -814,7 +817,7 @@
         <div class="card" style="margin:20px 0">
           <div class="grid" style="grid-template-columns:1fr 1fr">
             <div><label>Votre prénom</label><input id="inPrenom" placeholder="Ex : Marie" /></div>
-            <div><label>Nom de famille</label><input id="inNom" value="Granclement" /></div>
+            <div><label>Nom de famille</label><input id="inNom" value="Grandclément" /></div>
           </div>
           <label style="margin-top:14px">Pour qui choisissez-vous ?</label>
           <div class="persoSel" id="memberSel"></div>
@@ -822,6 +825,7 @@
         <div id="menuSections"></div>
         <div style="display:flex; gap:12px; flex-wrap:wrap">
           <button class="btn" onclick="confirmMenu()">✓ Enregistrer les choix de cette personne</button>
+          <button class="btn ghost" onclick="go('foyer')">✎ Modifier mon foyer</button>
           <button class="btn ghost" onclick="resetMenu()">Réinitialiser</button>
         </div>
         <div class="card" style="margin-top:30px">
@@ -839,7 +843,8 @@
         <p class="lead">Ajoutez vos photos de la cousinade, visibles par toute la famille.</p>
         <div class="card" style="margin:20px 0">
           <div class="grid" style="grid-template-columns:2fr 1fr auto; align-items:end">
-            <div><label>URL de la photo</label><input id="phUrl" placeholder="https://… (ou data:image après import)" />
+            <div><label>URL de la photo ou lien Google Drive</label><input id="phUrl" placeholder="https://drive.google.com/file/d/…/view" />
+              <small style="color:var(--muted)">Pour Google Drive : partagez le fichier en « Toute personne disposant du lien ».</small>
             </div>
             <div><label>Votre prénom</label><input id="phWho" placeholder="Ex : Paul" /></div>
             <button class="btn" onclick="addPhoto()">+ Ajouter</button>
@@ -916,7 +921,18 @@
         </div>
 
         <div class="card" style="margin-top:16px">
-          <h3>🎯 Options supplémentaires (vin, babyfoot, tireuse…)</h3>
+          <h3>🍷 Choix du vin</h3>
+          <p class="lead" style="font-size:13px">Définissez les vins proposés et le nombre maximum de choix par personne (0, 1, 2 ou tous).</p>
+          <label>Vins proposés (un par ligne)</label>
+          <textarea id="adWines" rows="3"></textarea>
+          <label>Nombre maximum de vins sélectionnables</label>
+          <select id="adMaxWines">
+            <option value="0">Aucun</option><option value="1">1 vin</option><option value="2">2 vins</option><option value="999">Tous les vins</option>
+          </select>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3>🎯 Options supplémentaires (animations…)</h3>
           <p class="lead" style="font-size:13px">Chaque option : nom, description / coût, et type (vin ou animation).
           </p>
           <div id="adOpts"></div>
@@ -937,7 +953,7 @@
   "event":   { "title", "date", "hours", "place", "host",
                "password", "deadline" },
   "poll":    { "dates": [], "votes": { "date": [ { "prenom","nom","membres","email" } ] } },
-  "menu":    { "entrees":[], "plats":[], "desserts":[], "fromages":[], "enfants":[] },
+  "menu":    { "entrees":[], "plats":[], "desserts":[], "fromages":[], "enfants":[], "vins":[], "maxVins": 0 },
   "options": [ { "id", "name", "desc", "type" } ],
   "families":[ { "id", "prenom", "nom", "conjoint", "enfants": [], "email",
                  "choix": { "personne": { "entree","plat","dessert","fromage" } } } ],
@@ -948,7 +964,7 @@
       </div>
     </section>
 
-    <footer>Cousinade 2027 · Plateforme familiale privée · Accessible à tous les âges ❤<br><small>Copyright © · <a href="https://maxm2i.github.io/Creamaxx-logiciels/" target="_blank" rel="noopener noreferrer">Créamaxx</a></small></footer>
+    <footer>Cousinade Grandclément · Plateforme familiale privée · Accessible à tous les âges ❤<br><small>Copyright © · <a href="https://maxm2i.github.io/Creamaxx-logiciels/" target="_blank" rel="noopener noreferrer">Créamaxx</a></small></footer>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -998,7 +1014,7 @@
         <p class="admin-modal-help">Utilisé dans l’adresse du site. Lettres minuscules, chiffres et tirets uniquement.</p>
 
         <label for="newCousinadeFamilies">Nom(s) de famille par défaut</label>
-        <textarea id="newCousinadeFamilies" rows="2" placeholder="Granclement&#10;Dupont">Granclement</textarea>
+        <textarea id="newCousinadeFamilies" rows="2" placeholder="Grandclément&#10;Dupont">Grandclément</textarea>
         <p class="admin-modal-help">Un nom par ligne ou séparé par une virgule. Ils seront proposés par défaut dans les formulaires des foyers et des votes.</p>
 
         <label for="newCousinadeDateMode">Définition de la date</label>
