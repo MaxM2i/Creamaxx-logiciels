@@ -819,17 +819,22 @@
             <div><label>Votre prénom</label><input id="inPrenom" placeholder="Ex : Marie" /></div>
             <div><label>Nom de famille</label><input id="inNom" value="Grandclément" /></div>
           </div>
-          <label style="margin-top:14px">Pour qui choisissez-vous ?</label>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px">
+            <label style="margin:0">POUR QUI CHOISISSEZ-VOUS ?</label>
+            <button class="btn ghost small" type="button" onclick="go('foyer')">✎ Modifier mon foyer</button>
+          </div>
           <div class="persoSel" id="memberSel"></div>
         </div>
         <div id="menuSections"></div>
         <div style="display:flex; gap:12px; flex-wrap:wrap">
           <button class="btn" onclick="confirmMenu()">✓ Enregistrer les choix de cette personne</button>
-          <button class="btn ghost" onclick="go('foyer')">✎ Modifier mon foyer</button>
           <button class="btn ghost" onclick="resetMenu()">Réinitialiser</button>
         </div>
         <div class="card" style="margin-top:30px">
-          <h3>📊 Réponses des familles</h3>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <h3 style="margin:0">📊 Récapitulatifs de vos choix</h3>
+            <button class="btn ghost small" id="toggleOtherChoices" type="button" onclick="toggleOtherHouseholdsChoices()">Afficher les choix des autres foyers</button>
+          </div>
           <div id="recapMenu" style="margin-top:12px"></div>
         </div>
       </div>

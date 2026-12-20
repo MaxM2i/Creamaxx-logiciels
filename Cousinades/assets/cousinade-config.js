@@ -603,8 +603,33 @@ function assignFamilyAdmin() {
       if (!await showConfirmModal('Supprimer le foyer', `Supprimer définitivement le foyer ${h.first_name} ${h.last_name} ?`)) return;
       const { error } = await supabaseClient.from('Couz_foyers').delete().eq('id', id);
       if (error) return toast('Erreur de suppression : ' + error.message);
-      DB.families = DB.families.filter(f => f.supabase_id !== id);
-      save(); await loadAdminHouseholds(); renderAdminPayments(); toast('✓ Foyer supprimé');
+      const localFamily = DB.families.find(f =>
+        String(f.supabase_id) === String(id) ||
+        (f.prenom === h.first_name && (f.nom || '') === (h.last_name || ''))
+      );
+      const removedHead = localFamily?.prenom || h.first_name;
+      const removedLast = localFamily?.nom || h.last_name || '';
+      const removedNames = [removedHead, localFamily?.conjoint || h.spouse, ...(localFamily?.enfants || h.children || [])].filter(Boolean);
+      const removedLocalId = localFamily?.id;
+      DB.families = DB.families.filter(f =>
+        String(f.supabase_id) !== String(id) &&
+        !(f.prenom === h.first_name && (f.nom || '') === (h.last_name || ''))
+      );
+      if (removedLocalId != null) delete DB.payments[removedLocalId];
+      delete DB.payments[id];
+      Object.keys(DB.votes || {}).forEach(key => {
+        DB.votes[key] = (DB.votes[key] || []).filter(v => !removedNames.includes(v));
+      });
+      Object.keys(DB.poll?.votes || {}).forEach(date => {
+        DB.poll.votes[date] = (DB.poll.votes[date] || []).filter(v =>
+          !(v.prenom === removedHead && (v.nom || '') === removedLast)
+        );
+      });
+      if (removedLocalId != null) selectedPaymentHouseholds.delete(String(removedLocalId));
+      save();
+      renderHome(); renderRecap(); renderAdminPayments();
+      await loadAdminHouseholds();
+      toast('✓ Foyer supprimé des familles, participants, menus et paiements');
     }
 
     /* ═════════ LOGIN ═════════ */
@@ -854,7 +879,7 @@ function assignFamilyAdmin() {
       const nbPers = DB.families.reduce((a, f) => a + 1 + (f.conjoint ? 1 : 0) + f.enfants.length, 0);
       document.getElementById('statsHome').innerHTML = `
     <div class="stat"><b>${DB.families.length}</b><span>familles inscrites</span></div>
-    <div class="stat"><b>${nbPers}</b><span>participants déclarés</span></div>
+    <div class="stat"><b>${nbPers}</b><span>participants</span></div>
     <div class="stat"><b>${DB.options.length}</b><span>options & animations</span></div>
     <div class="stat"><b>${DB.photos.length}</b><span>photos partagées</span></div>`;
       document.getElementById('tblInfos').innerHTML = `
@@ -969,32 +994,82 @@ function assignFamilyAdmin() {
       save(); renderMenu(); renderHome(); toast(`✓ Menu enregistré pour ${currentMember} !`);
     }
     function resetMenu() { renderMenu(); toast('Formulaire réinitialisé'); }
+    let showOtherHouseholdsChoices = false;
+    let selectedPaymentHouseholds = new Set();
+    function toggleOtherHouseholdsChoices() {
+      showOtherHouseholdsChoices = !showOtherHouseholdsChoices;
+      renderRecap();
+    }
+    function declarePaySelectedHouseholds() {
+      const ids = [...selectedPaymentHouseholds].filter(id => DB.families.some(f => String(f.id) === String(id)));
+      if (!ids.length) return toast('Sélectionnez au moins un foyer.');
+      ids.forEach(id => {
+        DB.payments[id] = DB.payments[id] || { declared: false, confirmed: false };
+        DB.payments[id].declared = true;
+      });
+      selectedPaymentHouseholds.clear();
+      save(); renderRecap();
+      toast(`Paiement déclaré pour ${ids.length} foyer(s).`);
+    }
+    function togglePaymentHousehold(id, checked) {
+      if (checked) selectedPaymentHouseholds.add(String(id));
+      else selectedPaymentHouseholds.delete(String(id));
+      const action = document.getElementById('paySelectedHouseholds');
+      if (action) {
+        action.textContent = `💳 Déclarer le paiement des foyers sélectionnés (${selectedPaymentHouseholds.size})`;
+        action.disabled = selectedPaymentHouseholds.size === 0;
+      }
+    }
     function renderRecap() {
       const r = document.getElementById('recapMenu');
-      if (!DB.families.length) { r.innerHTML = '<p class="lead">Aucune réponse pour le moment — soyez les premiers !</p>'; return; }
+      const families = DB.families || [];
+      if (!families.length) { r.innerHTML = '<p class="lead">Aucune réponse pour le moment — soyez les premiers !</p>'; return; }
       const eur = n => n.toFixed(2).replace('.', ',') + ' €';
-      const rows = DB.families.map(f => {
+      const myName = sessionStorage.getItem('cousinade_prenom');
+      const own = families.filter(f => f.prenom === myName);
+      const others = families.filter(f => f.prenom !== myName);
+      const makeFamilyBlock = (f, isOther) => {
         const pay = DB.payments[f.id] || {};
         const price = foyerPrice(f);
         const statut = pay.confirmed
           ? '<span style="color:var(--ok)">✓ Payé (validé)</span>'
           : pay.declared ? '<span style="color:var(--warn)">⏳ Virement déclaré</span>'
             : '<span style="color:var(--muted)">En attente</span>';
-        const lines = Object.entries(f.choix || {}).map(([p, c]) => `
-      <tr><td><b>${esc(p)}</b>${f.enfants.includes(p) ? ' <span class="tag kid">enfant</span>' : ''}
-        ${p === f.prenom ? `<br><small style="color:var(--muted)">foyer ${esc(f.prenom)} ${esc(f.nom)}${f.conjoint ? ' · ' + esc(f.conjoint) : ''}</small>` : ''}</td>
-      <td>${esc(c.entree || '—')}</td><td>${esc(c.plat || '—')}</td>
-      <td>${esc(c.dessert || '—')}</td><td>${esc(c.vins?.join(', ') || '—')}</td><td>${esc(c.fromage || '—')}</td>
-      <td>${eur(memberPrice(f, p, c))}</td>
-      <td rowspan="${Object.keys(f.choix).length}">${statut}
-        ${!pay.confirmed ? `<br><button class="btn ghost small" style="margin-top:6px" onclick="declarePay('${f.id}')">💳 J'ai payé</button>` : ''}</td></tr>`).join('');
-        return (lines ? `<tr><th colspan="8" style="color:var(--acc)">Foyer ${esc(f.prenom)} ${esc(f.nom)} — total : <b>${eur(price)}</b></th></tr>` + lines : '');
-      }).join('');
-      const total = DB.families.reduce((a, f) => a + foyerPrice(f), 0);
-      r.innerHTML = `<table><tr><th>Personne</th><th>Entrée</th><th>Plat</th><th>Dessert</th><th>Vin(s)</th><th>Fromages</th><th>Prix</th><th>Paiement</th></tr>`
-        + (rows || '<tr><td colspan="8" style="color:var(--muted)">Aucun menu renseigné pour le moment.</td></tr>')
-        + `<tr><th colspan="6">Total général</th><th colspan="2">${eur(total)}</th></tr></table>`
-        + (DB.event.rib ? `<div class="banner ok" style="margin-top:14px">💳 Paiement par virement — RIB : <b>${esc(DB.event.rib)}</b></div>` : '');
+        const people = Object.entries(f.choix || {});
+        if (!people.length) return '';
+        const lines = people.map(([p, c]) => `
+          <tr><td><b>${esc(p)}</b>${(f.enfants || []).includes(p) ? ' <span class="tag kid">enfant</span>' : ''}</td>
+          <td>${esc(c.entree || '—')}</td><td>${esc(c.plat || '—')}</td>
+          <td>${esc(c.dessert || '—')}</td><td>${esc(c.vins?.join(', ') || '—')}</td><td>${esc(c.fromage || '—')}</td>
+          <td>${eur(memberPrice(f, p, c))}</td></tr>`).join('');
+        const selection = isOther ? `<label style="display:flex;align-items:center;gap:7px;margin:0 0 8px;font-size:13px">
+          <input type="checkbox" ${selectedPaymentHouseholds.has(String(f.id)) ? 'checked' : ''} onchange="togglePaymentHousehold('${esc(String(f.id))}',this.checked)"/>
+          Inclure ce foyer dans mon paiement
+        </label>` : '';
+        return `<div class="card" style="padding:12px;margin:10px 0">
+          ${selection}
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+            <b>Foyer ${esc(f.prenom)} ${esc(f.nom)} — total : ${eur(price)}</b><span>${statut}</span>
+          </div>
+          <div style="overflow-x:auto"><table><tr><th>Personne</th><th>Entrée</th><th>Plat</th><th>Dessert</th><th>Vin(s)</th><th>Fromages</th><th>Prix</th></tr>${lines}</table></div>
+          ${!pay.confirmed ? `<button class="btn ghost small" style="margin-top:8px" onclick="declarePay('${esc(String(f.id))}')">💳 Déclarer le paiement de ce foyer</button>` : ''}
+        </div>`;
+      };
+      const ownHtml = own.map(f => makeFamilyBlock(f, false)).join('');
+      const otherHtml = others.map(f => makeFamilyBlock(f, true)).join('');
+      const total = families.reduce((a, f) => a + foyerPrice(f), 0);
+      r.innerHTML = `${ownHtml || '<p class="lead">Aucun choix enregistré pour votre foyer.</p>'}
+        <div id="otherHouseholdsChoices" style="display:${showOtherHouseholdsChoices ? 'block' : 'none'}">
+          <p class="lead" style="font-size:13px">Choix des autres foyers. Cochez un ou plusieurs foyers si vous souhaitez déclarer leur paiement avec le vôtre.</p>
+          ${otherHtml || '<p class="lead">Aucun autre foyer n’a encore enregistré de choix.</p>'}
+          <button class="btn" id="paySelectedHouseholds" type="button" onclick="declarePaySelectedHouseholds()" ${selectedPaymentHouseholds.size ? '' : 'disabled'}>
+            💳 Déclarer le paiement des foyers sélectionnés (${selectedPaymentHouseholds.size})
+          </button>
+        </div>
+        <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-weight:700">Total des choix enregistrés : ${eur(total)}</div>
+        ${DB.event.rib ? `<div class="banner ok" style="margin-top:14px">💳 Paiement par virement — RIB : <b>${esc(DB.event.rib)}</b></div>` : ''}`;
+      const toggle = document.getElementById('toggleOtherChoices');
+      if (toggle) toggle.textContent = showOtherHouseholdsChoices ? 'Masquer les choix des autres foyers' : 'Afficher les choix des autres foyers';
     }
     function prixPlat(s) { const m = /\+(\d+(?:[.,]\d+)?)\s*€/.exec(s || ''); return m ? parseFloat(m[1].replace(',', '.')) : 0; }
     function memberPrice(f, p, c) {
