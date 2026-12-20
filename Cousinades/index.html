@@ -587,6 +587,10 @@
     }
 
     @media(max-width:640px) {
+      .admin-event-grid { display:grid !important; grid-template-columns:1fr !important; }
+      .admin-event-card { order:1; }
+      .admin-restaurant-card { order:2; }
+
       .foyer-layout { grid-template-columns:1fr !important; }
       .foyer-layout > .card:first-child { order:2; }
       .foyer-layout > .card:nth-child(2) { order:1; }
@@ -891,8 +895,8 @@
         <h2 style="margin:14px 0 6px">Paramètres de l'événement</h2>
         <p class="lead">Modifiez les informations, le menu, les options et la date butoir. Les paramètres, menus, votes, paiements et photos sont synchronisés dans les tables Cousinade de Supabase.</p>
 
-        <div class="grid" style="grid-template-columns:1fr 1fr; margin-top:22px">
-          <div class="card">
+        <div class="grid admin-event-grid" style="grid-template-columns:1fr 1fr; margin-top:22px">
+          <div class="card admin-event-card">
             <h3>📍 Événement</h3>
             <label>Titre</label><input id="adTitle" />
             <label>Date</label><input id="adDate" type="date" />
@@ -906,7 +910,7 @@
             <label>🍽 Prix par adulte (€)</label><input id="adPrixAdulte" type="number" min="0" step="0.5" />
             <label>🧒 Prix par enfant (€)</label><input id="adPrixEnfant" type="number" min="0" step="0.5" />
           </div>
-          <div class="card">
+          <div class="card admin-restaurant-card">
             <h3>🏠 Restaurant / Guinguette</h3>
             <label>Nom</label><input id="adRestoNom" />
             <label>Adresse</label><input id="adRestoAdresse" />
@@ -919,29 +923,26 @@
           </div>
         </div>
 
-        <div class="card" style="margin-top:16px">
-          <h3>🍽 Éléments du menu</h3>
-          <p class="lead" style="font-size:13px">Modifiez librement les propositions. Une ligne vide sera ignorée.</p>
+        <div class="card admin-menu-card" style="margin-top:16px">
+          <h3>🍽 Menu et choix du vin</h3>
+          <p class="lead" style="font-size:13px">Ajoutez, modifiez ou retirez chaque proposition avec les boutons dédiés.</p>
           <div id="adMenuLists"></div>
-        </div>
-
-        <div class="card" style="margin-top:16px">
+          <div class="divider" style="margin:18px 0;border-top:1px solid var(--line)"></div>
           <h3>🍷 Choix du vin</h3>
-          <p class="lead" style="font-size:13px">Définissez les vins proposés et le nombre maximum de choix par personne (0, 1, 2 ou tous).</p>
-          <label>Vins proposés (un par ligne)</label>
-          <textarea id="adWines" rows="3"></textarea>
+          <p class="lead" style="font-size:13px">Gérez les vins proposés et le nombre maximum de choix par personne.</p>
+          <div id="adWineList"></div>
+          <button class="btn ghost small" type="button" onclick="addAdminMenuItem('vins')">＋ Ajouter un vin</button>
           <label>Nombre maximum de vins sélectionnables</label>
           <select id="adMaxWines">
             <option value="0">Aucun</option><option value="1">1 vin</option><option value="2">2 vins</option><option value="999">Tous les vins</option>
           </select>
         </div>
 
-        <div class="card" style="margin-top:16px">
-          <h3>🎯 Options supplémentaires (animations…)</h3>
-          <p class="lead" style="font-size:13px">Chaque option : nom, description / coût, et type (vin ou animation).
-          </p>
+        <div class="card admin-options-card" style="margin-top:16px">
+          <h3>🎯 Options supplémentaires</h3>
+          <p class="lead" style="font-size:13px">Ajoutez ou retirez facilement des animations et activités proposées aux familles.</p>
           <div id="adOpts"></div>
-          <button class="btn ghost small" onclick="addAdminOpt()">+ Ajouter une option</button>
+          <button class="btn ghost small" type="button" onclick="addAdminOpt()">＋ Ajouter une option</button>
         </div>
 
         <div style="display:flex; gap:12px; margin-top:18px; flex-wrap:wrap">

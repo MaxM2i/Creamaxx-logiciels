@@ -879,7 +879,7 @@ function assignFamilyAdmin() {
       const nbPers = DB.families.reduce((a, f) => a + 1 + (f.conjoint ? 1 : 0) + f.enfants.length, 0);
       document.getElementById('statsHome').innerHTML = `
     <div class="stat"><b>${DB.families.length}</b><span>familles inscrites</span></div>
-    <div class="stat"><b>${nbPers}</b><span>participants</span></div>
+    <div class="stat"><b>${nbPers}</b><span>participants déclarés</span></div>
     <div class="stat"><b>${DB.options.length}</b><span>options & animations</span></div>
     <div class="stat"><b>${DB.photos.length}</b><span>photos partagées</span></div>`;
       document.getElementById('tblInfos').innerHTML = `
@@ -1143,16 +1143,51 @@ function assignFamilyAdmin() {
       adHost.value = e.host; adPwd.value = e.password;
       adDeadline.value = e.deadline || ''; adPollDates.value = DB.poll.dates.join('\n');
       adPrixAdulte.value = e.prixAdulte ?? 0; adPrixEnfant.value = e.prixEnfant ?? 0;
-      const wineInput = document.getElementById('adWines'); if (wineInput) wineInput.value = (DB.menu.vins || []).join('\n');
       const wineMax = document.getElementById('adMaxWines'); if (wineMax) wineMax.value = (DB.menu.vins || []).length > 0 && Number(DB.menu.maxVins) >= (DB.menu.vins || []).length ? '999' : String(DB.menu.maxVins ?? 0);
       adRestoNom.value = e.restoNom || ''; adRestoAdresse.value = e.restoAdresse || ''; adRestoSite.value = e.restoSite || ''; adRib.value = e.rib || '';
       renderAdminPayments();
       const lists = [["entrees", "Entrées"], ["plats", "Plats principaux"], ["desserts", "Desserts"], ["fromages", "Supplément fromages"], ["enfants", "Menus enfant"]];
       document.getElementById('adMenuLists').innerHTML = lists.map(([k, l]) => `
-    <label>${l}</label>
-    <textarea rows="3" data-menu="${k}">${esc(DB.menu[k].join('\n'))}</textarea>`).join('');
+        <div class="admin-menu-list" style="margin:12px 0 18px">
+          <h4 style="margin:0 0 8px">${l}</h4>
+          <div id="adminMenuItems-${k}">${(DB.menu[k] || []).map((item, i) => adminMenuItemRow(k, item, i)).join('')}</div>
+          <button class="btn ghost small" type="button" onclick="addAdminMenuItem('${k}')">＋ Ajouter un élément</button>
+        </div>`).join('');
+      renderAdminWineList();
       renderAdminOpts();
     }
+    function adminMenuItemRow(key, value, index) {
+      return `<div class="admin-row" style="gap:8px;margin:6px 0">
+        <input data-menu-item="${key}" data-menu-index="${index}" value="${esc(value)}" placeholder="Nouvel élément" style="flex:1;min-width:120px" />
+        <button class="btn danger small" type="button" onclick="removeAdminMenuItem('${key}',${index})" aria-label="Retirer cet élément">✕</button>
+      </div>`;
+    }
+    function collectAdminMenuList(key) {
+      return [...document.querySelectorAll(`[data-menu-item="${key}"]`)].map(x => x.value.trim()).filter(Boolean);
+    }
+    function addAdminMenuItem(key) {
+      const current = key === 'vins' ? [...document.querySelectorAll('[data-menu-item="vins"]')].map(x => x.value) : collectAdminMenuList(key);
+      current.push('');
+      DB.menu[key] = current;
+      if (key === 'vins') renderAdminWineList();
+      else {
+        const labels = {entrees:'Entrées',plats:'Plats principaux',desserts:'Desserts',fromages:'Supplément fromages',enfants:'Menus enfant'};
+        const host = document.getElementById(`adminMenuItems-${key}`);
+        if (host) host.innerHTML = current.map((v,i) => adminMenuItemRow(key,v,i)).join('');
+      }
+      const inputs = document.querySelectorAll(`[data-menu-item="${key}"]`); inputs[inputs.length-1]?.focus();
+    }
+    function removeAdminMenuItem(key, index) {
+      const current = [...document.querySelectorAll(`[data-menu-item="${key}"]`)].map(x => x.value.trim());
+      current.splice(index,1); DB.menu[key] = current;
+      if (key === 'vins') renderAdminWineList();
+      else { const host=document.getElementById(`adminMenuItems-${key}`); if(host) host.innerHTML=current.map((v,i)=>adminMenuItemRow(key,v,i)).join(''); }
+    }
+    function renderAdminWineList() {
+      const host = document.getElementById('adWineList'); if (!host) return;
+      host.innerHTML = (DB.menu.vins || []).map((v,i) => adminMenuItemRow('vins',v,i)).join('');
+    }
+
     function renderAdminPayments() {
       const box = document.getElementById('adPayments'); if (!box) return;
       const eur = n => n.toFixed(2).replace('.', ',') + ' €';
@@ -1172,19 +1207,23 @@ function assignFamilyAdmin() {
       save(); renderAdminPayments(); renderRecap();
     }
     function renderAdminOpts() {
-      document.getElementById('adOpts').innerHTML = DB.options.map((o, i) => `
+      document.getElementById('adOpts').innerHTML = DB.options.filter(o => o.type !== 'vin').map((o, i) => `
     <div class="admin-row">
       <input data-o="${i}" data-f="name" value="${esc(o.name)}" placeholder="Nom"/>
       <input data-o="${i}" data-f="desc" value="${esc(o.desc)}" placeholder="Description / coût" style="flex:1.4"/>
       <select data-o="${i}" data-f="type" style="width:130px">
-        <option value="anim" ${o.type === 'anim' ? 'selected' : ''}>Animation</option>
-        <option value="vin" ${o.type === 'vin' ? 'selected' : ''}>Vin</option>
+        <option value="anim" selected>Animation / activité</option>
       </select>
       <button class="btn danger small" onclick="delOpt(${i})">✕</button>
     </div>`).join('');
     }
-    function addAdminOpt() { DB.options.push({ id: uid(), name: '', desc: '', type: 'anim' }); renderAdminOpts(); }
-    function delOpt(i) { DB.options.splice(i, 1); renderAdminOpts(); }
+    function collectAdminOpts() {
+      DB.options.filter(o => o.type !== 'vin').forEach((o, i) => {
+        document.querySelectorAll(`[data-o="${i}"]`).forEach(inp => o[inp.dataset.f] = inp.value);
+      });
+    }
+    function addAdminOpt() { collectAdminOpts(); DB.options.push({ id: uid(), name: '', desc: '', type: 'anim' }); renderAdminOpts(); }
+    function delOpt(i) { collectAdminOpts(); const visible = DB.options.filter(o => o.type !== 'vin'); const target = visible[i]; if (!target) return; DB.options = DB.options.filter(o => o.id !== target.id); delete DB.votes[target.id]; renderAdminOpts(); }
     function saveAdmin() {
       DB.event = {
         title: adTitle.value, date: adDate.value, hours: adHours.value, place: adPlace.value, host: adHost.value,
@@ -1193,12 +1232,12 @@ function assignFamilyAdmin() {
         restoNom: adRestoNom.value, restoAdresse: adRestoAdresse.value, restoSite: adRestoSite.value, rib: adRib.value
       };
       DB.poll.dates = adPollDates.value.split('\n').map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x));
-      const wineInput = document.getElementById('adWines'); const wineMax = document.getElementById('adMaxWines');
-      if (wineInput) DB.menu.vins = wineInput.value.split('\n').map(x => x.trim()).filter(Boolean);
-      if (wineMax) DB.menu.maxVins = wineMax.value === '999' ? DB.menu.vins.length : Math.max(0, Math.min(DB.menu.vins.length, Number(wineMax.value) || 0));
-      DB.options.forEach((o, i) => {
-        document.querySelectorAll(`[data-o="${i}"]`).forEach(inp => o[inp.dataset.f] = inp.value);
+      ['entrees','plats','desserts','fromages','enfants','vins'].forEach(k => {
+        DB.menu[k] = [...document.querySelectorAll(`[data-menu-item="${k}"]`)].map(x => x.value.trim()).filter(Boolean);
       });
+      const wineMax = document.getElementById('adMaxWines');
+      if (wineMax) DB.menu.maxVins = wineMax.value === '999' ? DB.menu.vins.length : Math.max(0, Math.min(DB.menu.vins.length, Number(wineMax.value) || 0));
+      collectAdminOpts();
       save(); renderAll(); toast('✓ Modifications enregistrées');
     }
     function exportDB() {
@@ -1286,7 +1325,7 @@ async function ensureAdminAccess() {
   const bar = document.getElementById('adminSessionBar');
   if (bar) {
     bar.style.display = 'block';
-    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour voir comme un administrateur familial" onclick="toggleAdminPreview()">${esc(user.email || 'administrateur')}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()" >${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+    bar.innerHTML = `👋 Bienvenue, <b>${esc(user.email || 'administrateur')}</b>${currentAdminRole === 'global' ? ` · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button>` : ''} · <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
   }
   if (!saved?.payload) save(); // Première migration automatique des données locales vers les tables Couz_.
 }
@@ -1360,12 +1399,13 @@ async function logoutAdmin() {
   go('accueil');
 }
 function toggleAdminPreview() {
+  if (currentAdminRole !== 'global') return;
   adminPreviewMode = !adminPreviewMode;
   renderAdminCousinadeControls();
   const bar = document.getElementById('adminSessionBar');
   if (bar) {
     const email = bar.querySelector('b')?.textContent || 'administrateur';
-    bar.innerHTML = `👋 Bienvenue, <b style="cursor:pointer;text-decoration:underline" title="Cliquer pour basculer la vue" onclick="toggleAdminPreview()">${esc(email)}</b> · <button class="btn ghost small" onclick="toggleAdminPreview()" aria-describedby="Cliquer pour basculer la vue">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button> <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+    bar.innerHTML = `👋 Bienvenue, <b>${esc(email)}</b>${currentAdminRole === 'global' ? ` · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button>` : ''} · <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
   }
   toast(adminPreviewMode ? 'Aperçu : interface d’un administrateur familial.' : 'Vue administrateur global rétablie.');
 }
