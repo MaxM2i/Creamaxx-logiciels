@@ -362,10 +362,10 @@
       if (!db.poll.votes || typeof db.poll.votes !== 'object') db.poll.votes = {};
       /* normalise les anciens votes (chaînes) vers le format foyer */
       for (const k in db.poll.votes) {
-        db.poll.votes[k] = (db.poll.votes[k] || []).map(v => typeof v === 'string' ? { prenom: v, nom: 'Granclement', membres: [], email: '' } : v);
+        db.poll.votes[k] = (db.poll.votes[k] || []).map(v => typeof v === 'string' ? { prenom: v, nom: 'Démo', membres: [], email: '' } : v);
       }
       ['families', 'options', 'photos'].forEach(k => { if (!Array.isArray(db[k])) db[k] = d[k]; });
-      db.families.forEach(f => { f.enfants = Array.isArray(f.enfants) ? f.enfants : []; f.choix = f.choix || {}; f.nom = f.nom || 'Granclement'; f.conjoint = f.conjoint || ''; f.email = f.email || ''; });
+      db.families.forEach(f => { f.enfants = Array.isArray(f.enfants) ? f.enfants : []; f.choix = f.choix || {}; f.nom = f.nom || 'Démo'; f.conjoint = f.conjoint || ''; f.email = f.email || ''; });
       if (!db.votes || typeof db.votes !== 'object') db.votes = {};
       if (!db.payments || typeof db.payments !== 'object') db.payments = {};
       return db;
@@ -389,7 +389,7 @@ let activeCousinadeSettings = { family_names: ['Démo'], date_mode: 'poll', fixe
 function normalizeFamilyNames(value) {
   const values = Array.isArray(value) ? value : String(value || '').split(/[\n,;]+/);
   const clean = [...new Set(values.map(v => String(v || '').trim()).filter(Boolean))];
-  return clean.length ? clean : ['Granclement'];
+  return clean.length ? clean : ['Démo'];
 }
 function parseDateOptions(value) {
   return String(value || '').split(/[\n,;,]+/).map(v => v.trim()).filter(Boolean).map(v => {
@@ -414,7 +414,7 @@ function applyCousinadeSettings(settings) {
     let list = document.getElementById(listId);
     if (!list) { list = document.createElement('datalist'); list.id = listId; input.insertAdjacentElement('afterend', list); input.setAttribute('list', listId); }
     list.innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
-    if (!input.value || ['Granclement','Granclement'].includes(input.value)) input.value = names[0];
+    if (!input.value || ['Démo','Démo'].includes(input.value)) input.value = names[0];
   });
   const fixed = activeCousinadeSettings.date_mode === 'fixed' && activeCousinadeSettings.fixed_date;
   const voting = document.getElementById('pollVotingArea');
@@ -531,7 +531,7 @@ async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
       const errorBox = document.getElementById('createCousinadeError');
       nameInput.value = '';
       slugInput.value = '';
-      const familyInput = document.getElementById('newCousinadeFamilies'); if (familyInput) familyInput.value = 'Granclement';
+      const familyInput = document.getElementById('newCousinadeFamilies'); if (familyInput) familyInput.value = 'Démo';
       const modeInput = document.getElementById('newCousinadeDateMode'); if (modeInput) modeInput.value = 'poll';
       const fixedInput = document.getElementById('newCousinadeFixedDate'); if (fixedInput) fixedInput.value = '';
       const datesInput = document.getElementById('newCousinadePollDates'); if (datesInput) datesInput.value = '';
@@ -911,7 +911,7 @@ function assignFamilyAdmin() {
     /* ═════════ MON FOYER ═════════ */
     function renderFoyer() {
       const f = myFamily();
-      foPrenom.value = f?.prenom || ''; foNom.value = f?.nom || 'Granclement';
+      foPrenom.value = f?.prenom || ''; foNom.value = f?.nom || 'Démo';
       foConjoint.value = f?.conjoint || ''; foEmail.value = f?.email || '';
       const googlePrefillRaw = sessionStorage.getItem('cousinade_google_prefill');
       if (googlePrefillRaw) {
@@ -956,7 +956,7 @@ function assignFamilyAdmin() {
     /* avertit si un autre foyer porte déjà le même prénom + nom */
     function checkDup() {
       const w = document.getElementById('dupWarn');
-      const prenom = foPrenom.value.trim().toLowerCase(), nom = (foNom.value.trim() || 'granclement').toLowerCase();
+      const prenom = foPrenom.value.trim().toLowerCase(), nom = (foNom.value.trim() || 'Démo').toLowerCase();
       const me = sessionStorage.getItem('cousinade_prenom') || '';
       const dup = DB.families.find(f => f.prenom.toLowerCase() === prenom && f.nom.toLowerCase() === nom && f.prenom !== me);
       w.innerHTML = dup
@@ -965,7 +965,7 @@ function assignFamilyAdmin() {
     }
     document.addEventListener('input', e => { if (e.target.id === 'foPrenom' || e.target.id === 'foNom') checkDup(); });
     async function saveFoyer() {
-      const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
+      const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Démo';
       if (!prenom) { foPrenom.focus(); toast('Indiquez votre prénom pour continuer.'); return false; }
       const email = foEmail.value.trim();
       if (!email || !foEmail.checkValidity()) { foEmail.focus(); toast('Indiquez une adresse e-mail valide pour continuer.'); return false; }
@@ -1083,7 +1083,7 @@ function assignFamilyAdmin() {
     function renderMenu() {
       const f = myFamily();
       document.getElementById('inPrenom').value = f?.prenom || '';
-      document.getElementById('inNom').value = f?.nom || 'Granclement';
+      document.getElementById('inNom').value = f?.nom || 'Démo';
       const members = membersOf(f);
       if (!currentMember && members.length) currentMember = members[0].name;
       if (currentMember && !members.some(m => m.name === currentMember)) currentMember = members[0]?.name || null;
@@ -1135,7 +1135,7 @@ function assignFamilyAdmin() {
     function confirmMenu() {
       if (deadlinePassed()) return toast('⏰ Date butoir dépassée — contactez les organisateurs.');
       const prenom = document.getElementById('inPrenom').value.trim();
-      const nom = document.getElementById('inNom').value.trim() || 'Granclement';
+      const nom = document.getElementById('inNom').value.trim() || 'Démo';
       if (!prenom) return toast("Indiquez d'abord votre prénom 🙂");
       let f = DB.families.find(f => f.prenom === prenom);
       if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
@@ -1546,7 +1546,7 @@ async function syncHouseholdToSupabase(f) {
   f.supabase_id = data; f.access_code = code; save();
 }
 function saveFoyer() {
-  const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Granclement';
+  const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Démo';
   const code = document.getElementById('foCode').value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG);
   if (!prenom) return toast('Indiquez votre prénom 🙂');
   if (!code || code.length < 4) return toast('Choisissez un code de connexion d’au moins 4 caractères.');
@@ -1754,7 +1754,7 @@ function clearRequiredBubble(inputId) {
 async function saveFoyer() {
   const admin = isCousinadeAdmin();
   const prenom = foPrenom.value.trim();
-  const nom = foNom.value.trim() || 'Granclement';
+  const nom = foNom.value.trim() || 'Démo';
   const email = foEmail.value.trim();
   const codeInput = document.getElementById('foCode');
   const code = codeInput.value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG) || '';
