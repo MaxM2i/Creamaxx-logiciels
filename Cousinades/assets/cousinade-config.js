@@ -604,6 +604,43 @@ function assignFamilyAdmin() {
     }
 
     /* ═════════ LOGIN ═════════ */
+    function syncLoginPasswordVisibility(visible) {
+      const input = document.getElementById('pwd');
+      const checkbox = document.getElementById('showPwd');
+      if (!input || !checkbox) return;
+
+      input.type = visible ? 'text' : 'password';
+      checkbox.checked = visible;
+
+      const button = input.closest('.password-field')?.querySelector('.password-toggle');
+      if (button) {
+        button.setAttribute('aria-label', visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+        const icon = button.querySelector('i');
+        if (icon) icon.className = visible ? 'far fa-eye-slash' : 'far fa-eye';
+      }
+    }
+
+    const showPwdCheckbox = document.getElementById('showPwd');
+    if (showPwdCheckbox) {
+      showPwdCheckbox.addEventListener('change', () => {
+        syncLoginPasswordVisibility(showPwdCheckbox.checked);
+      });
+    }
+
+    document.addEventListener('click', event => {
+      const button = event.target.closest?.('.password-toggle');
+      if (!button) return;
+
+      const input = button.closest('.password-field')?.querySelector('input');
+      if (!input || input.id !== 'pwd') return;
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      syncLoginPasswordVisibility(input.type === 'password');
+    });
+
+    requestAnimationFrame(() => syncLoginPasswordVisibility(false));
+
     function doLogin() {
       const v = document.getElementById('pwd').value;
       if (v === DB.event.password) {

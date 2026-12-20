@@ -662,16 +662,14 @@
       <p class="lead" id="loginSub">Bienvenue sur la plateforme familiale. Entrez le mot de passe fourni par les
         organisateurs.</p>
       <label for="pwd">Mot de passe</label>
-      <input type="password" id="pwd" placeholder="••••••••"
-        style="text-align:center; font-size:18px; letter-spacing:.2em" />
+      <input type="password" id="pwd" placeholder="••••••••" style="text-align:center; font-size:18px; letter-spacing:.2em" />
       <div style="display:flex; gap:16px; justify-content:center; margin-top:12px; font-size:13px; color:var(--muted)">
         <label
           style="display:flex; align-items:center; gap:6px; margin:0; text-transform:none; letter-spacing:0; font-size:13px">
           <input type="checkbox" id="rememberPwd" style="width:auto" /> Se souvenir du mot de passe</label>
         <label
           style="display:flex; align-items:center; gap:6px; margin:0; text-transform:none; letter-spacing:0; font-size:13px">
-          <input type="checkbox" id="showPwd" style="width:auto"
-            onchange="document.getElementById('pwd').type=this.checked?'text':'password'" /> Afficher</label>
+          <input type="checkbox" id="showPwd" style="width:auto" /> Afficher</label>
       </div>
       <button class="btn" style="width:100%; margin-top:18px; justify-content:center" onclick="doLogin()">Entrer
         →</button>
