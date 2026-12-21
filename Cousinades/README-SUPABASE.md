@@ -80,7 +80,7 @@ Les administrateurs disposent de deux boutons dans leur espace :
 - **Inviter un membre** : génère un message contenant le lien direct de la cousinade, à copier et transmettre. Le destinataire crée ensuite son foyer depuis le site.
 - **Inviter un administrateur** : attribue les droits sur la cousinade à une adresse e-mail déjà inscrite dans Supabase Authentication, puis permet de copier le message d'invitation.
 
-L'application ne transmet pas elle-même les e-mails. Pour un administrateur, le compte Auth doit donc être créé avant l'attribution des droits. La fonction `Couz_attribuer_admin_famille` autorise un administrateur global ou un administrateur familial à ajouter un administrateur sur la cousinade qu'il est autorisé à gérer ; ce contrôle est fait côté Supabase.
+Les invitations de comptes administrateurs reposent sur Supabase Auth : le compte Auth doit exister avant l'attribution des droits, ou être créé via le flux d'invitation prévu. La fonction `Couz_attribuer_admin_famille` autorise un administrateur global ou un administrateur familial à ajouter un administrateur sur la cousinade qu'il est autorisé à gérer ; ce contrôle est fait côté Supabase. Les alertes et messages des participants utilisent séparément la fonction Edge `couz-notifications` décrite plus bas.
 
 **À faire avant utilisation :** réexécuter `supabase.sql` pour mettre à jour cette fonction RPC.
 
@@ -102,3 +102,30 @@ Après mise à jour, réexécuter le SQL fourni (`supabase.sql` pour l’applica
 - La déconnexion est mise en évidence en rouge et demande une confirmation.
 - Le champ du code de connexion du foyer dispose d'un bouton œil pour afficher/masquer la saisie.
 - Les photos de la galerie et la photo du foyer peuvent être affichées depuis un lien Google Drive. Le fichier doit être partagé avec **Toute personne disposant du lien** (accès lecteur). Les liens Drive de type `https://drive.google.com/file/d/ID/view` sont convertis en URL d'aperçu.
+
+
+## Notifications e-mail et contact organisateur
+
+L'application propose désormais un panneau **Notifications et contact organisateur** dans l'administration :
+- adresse e-mail de destination ;
+- notification lors d'un virement déclaré ;
+- notification lors d'une nouvelle inscription ;
+- notification lors de l'enregistrement d'un menu.
+
+Les participants disposent d'un bouton **Message à l'organisateur** dans les onglets Foyer et Menu. Le formulaire transmet le message à l'adresse configurée par l'administrateur.
+
+L'envoi est réalisé côté serveur par la fonction Supabase Edge `couz-notifications` avec Resend. Aucune clé privée d'e-mail ni clé `service_role` n'est placée dans le navigateur.
+
+### Mise en service obligatoire
+
+1. Créer/configurer un compte Resend et vérifier le domaine d'envoi.
+2. Depuis le dossier du projet Supabase, déployer la fonction :
+   `supabase functions deploy couz-notifications`
+3. Définir les secrets serveur :
+   `supabase secrets set RESEND_API_KEY=re_xxxxxxxxx EMAIL_FROM="Cousinade <noreply@votre-domaine.fr>"`
+4. Réexécuter le fichier `supabase.sql` pour créer la table technique `Couz_notifications_log` utilisée pour limiter le spam des messages participants.
+5. Dans l'administration de la cousinade, saisir l'adresse de l'organisateur, cocher les notifications souhaitées, puis cliquer sur **Enregistrer**.
+
+La fonction utilise les variables Supabase `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` côté serveur. Ne jamais copier la clé `service_role` dans `index.html` ni dans `cousinade-config.js`.
+
+Par défaut, les alertes « virement déclaré » et « nouvelle inscription » sont activées ; « menu enregistré » est désactivée. Les messages des participants sont toujours transmis, indépendamment de ces trois cases. Le formulaire public est limité à cinq messages par adresse IP et par heure pour chaque cousinade.

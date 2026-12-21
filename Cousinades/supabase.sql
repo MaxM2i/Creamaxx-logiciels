@@ -152,6 +152,19 @@ values('cousinade-2027','Cousinade 2027') on conflict(slug) do nothing;
 
 
 -- Contenu applicatif complet : menus, votes, paiements, photos, options et paramètres.
+-- Journal technique pour limiter les messages publics envoyés à l'organisateur.
+create table if not exists public."Couz_notifications_log" (
+  id uuid primary key default gen_random_uuid(),
+  cousinade_id uuid not null references public."Couz_cousinades"(id) on delete cascade,
+  ip_hash text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists "Couz_notifications_log_rate_idx"
+  on public."Couz_notifications_log"(cousinade_id, ip_hash, created_at);
+alter table public."Couz_notifications_log" enable row level security;
+revoke all on public."Couz_notifications_log" from anon, authenticated;
+grant all on public."Couz_notifications_log" to service_role;
+
 create table if not exists public."Couz_contenus" (
   cousinade_id uuid primary key references public."Couz_cousinades"(id) on delete cascade,
   payload jsonb not null default '{}'::jsonb,
@@ -224,15 +237,18 @@ grant execute on function public."Couz_connecter_foyer"(text,text,text) to anon,
 create or replace function public."Couz_sauver_donnees_foyer"(p_slug text,p_access_token text,p_payload jsonb)
 returns boolean language plpgsql security definer set search_path = public, extensions, auth
 as $$
-declare v_cousinade uuid; v_foyer uuid;
+declare v_cousinade uuid; v_foyer uuid; v_notifications jsonb;
 begin
   select id into v_cousinade from public."Couz_cousinades" where slug=p_slug;
   if v_cousinade is null then raise exception 'Cousinade inconnue'; end if;
   select id into v_foyer from public."Couz_foyers"
     where cousinade_id=v_cousinade and access_token_hash=digest(p_access_token,'sha256');
   if v_foyer is null then raise exception 'Session foyer invalide, reconnectez-vous'; end if;
+  -- Les participants ne peuvent pas modifier les réglages e-mail réservés à l'administration.
+  select payload->'notifications' into v_notifications
+    from public."Couz_contenus" where cousinade_id=v_cousinade;
   insert into public."Couz_contenus"(cousinade_id,payload,updated_at)
-  values(v_cousinade,p_payload,now())
+  values(v_cousinade,p_payload || jsonb_build_object('notifications',coalesce(v_notifications,p_payload->'notifications','{}'::jsonb)),now())
   on conflict(cousinade_id) do update set payload=excluded.payload,updated_at=now();
   insert into public."Couz_menus"(cousinade_id,payload,updated_at) values(v_cousinade,coalesce(p_payload->'menu','{}'::jsonb),now())
     on conflict(cousinade_id) do update set payload=excluded.payload,updated_at=now();

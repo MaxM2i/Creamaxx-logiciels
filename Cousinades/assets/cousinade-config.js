@@ -46,7 +46,8 @@
         { id: "baby", name: "Babyfoot + cible de fléchettes", desc: "90€ à répartir, en attente confirmation du restaurant", type: "anim" },
         { id: "biere", name: "Tireuse à bière", desc: "380€ à répartir", type: "anim" }
       ],
-      families: [], votes: {}, photos: []
+      families: [], votes: {}, photos: [],
+      notifications: { adminEmail: '', onPaymentDeclared: true, onNewRegistration: true, onMenuSaved: false }
     };
     let DB = load();
     function load() {
@@ -72,6 +73,13 @@
       db.families.forEach(f => { f.enfants = Array.isArray(f.enfants) ? f.enfants : []; f.choix = f.choix || {}; f.nom = f.nom || 'Grandclément'; f.conjoint = f.conjoint || ''; f.email = f.email || ''; });
       if (!db.votes || typeof db.votes !== 'object') db.votes = {};
       if (!db.payments || typeof db.payments !== 'object') db.payments = {};
+      db.notifications = db.notifications && typeof db.notifications === 'object' ? db.notifications : {};
+      db.notifications = {
+        adminEmail: String(db.notifications.adminEmail || ''),
+        onPaymentDeclared: db.notifications.onPaymentDeclared !== false,
+        onNewRegistration: db.notifications.onNewRegistration !== false,
+        onMenuSaved: db.notifications.onMenuSaved === true
+      };
       return db;
     }
     function save() { localStorage.setItem('cousinade_db', JSON.stringify(DB)); }
@@ -79,6 +87,12 @@
     function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); }
     const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    function isEventDateFixed() {
+      return activeCousinadeSettings?.date_mode === 'fixed' && !!activeCousinadeSettings?.fixed_date;
+    }
+    function eventDateLabel() {
+      return isEventDateFixed() ? fmtDate(activeCousinadeSettings.fixed_date) : 'date à définir';
+    }
 
     /* ═════════ SUPABASE : AUTH ADMIN & GESTION DES FOYERS ═════════ */
     function requireSupabase() {
@@ -873,9 +887,11 @@ function assignFamilyAdmin() {
       const e = DB.event;
       document.getElementById('titleHome').textContent = e.title;
       document.getElementById('leadHome').textContent =
-        `Rendez-vous le ${fmtDate(e.date)} à ${e.place}. Indiquez vos menus, votez pour les animations et partagez vos photos — le tout au même endroit, accessible à toute la famille.`;
+        `Rendez-vous le ${eventDateLabel()} à ${e.place}. Indiquez vos menus, votez pour les animations et partagez vos photos — le tout au même endroit, accessible à toute la famille.`;
       document.getElementById('chipDate').textContent =
-        new Date(e.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase() + ' · ' + e.hours;
+        (isEventDateFixed()
+          ? new Date(activeCousinadeSettings.fixed_date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase()
+          : 'DATE À DÉFINIR') + ' · ' + e.hours;
       const nbPers = DB.families.reduce((a, f) => a + 1 + (f.conjoint ? 1 : 0) + f.enfants.length, 0);
       document.getElementById('statsHome').innerHTML = `
     <div class="stat"><b>${DB.families.length}</b><span>familles inscrites</span></div>
@@ -883,7 +899,7 @@ function assignFamilyAdmin() {
     <div class="stat"><b>${DB.options.length}</b><span>options & animations</span></div>
     <div class="stat"><b>${DB.photos.length}</b><span>photos partagées</span></div>`;
       document.getElementById('tblInfos').innerHTML = `
-    <tr><th>Date</th><td>${fmtDate(e.date)} · ${esc(e.hours)}</td></tr>
+    <tr><th>Date</th><td>${eventDateLabel()} · ${esc(e.hours)}</td></tr>
     <tr><th>Lieu</th><td>📍 ${esc(e.place)}</td></tr>
     ${e.restoNom ? `<tr><th>Restaurant</th><td>🍽 ${esc(e.restoNom)}${e.restoAdresse ? ' — ' + esc(e.restoAdresse) : ''}${e.restoSite ? ` — <a href="${esc(e.restoSite)}" target="_blank" style="color:var(--acc2)">site web</a>` : ''}</td></tr>` : ''}
     <tr><th>Organisateur</th><td>${esc(e.host)}</td></tr>
@@ -991,7 +1007,7 @@ function assignFamilyAdmin() {
       if (choix.platEnfant) { choix.plat = choix.platEnfant; delete choix.platEnfant; }
       sessionStorage.setItem('cousinade_prenom', prenom);
       sessionStorage.setItem('cousinade_voted', '1');
-      save(); renderMenu(); renderHome(); toast(`✓ Menu enregistré pour ${currentMember} !`);
+      save(); renderMenu(); renderHome(); notifyCousinadeAdmin('menu_saved', { household: `${f.prenom} ${f.nom}`, member: currentMember }); toast(`✓ Menu enregistré pour ${currentMember} !`);
     }
     function resetMenu() { renderMenu(); toast('Formulaire réinitialisé'); }
     let showOtherHouseholdsChoices = false;
@@ -1000,27 +1016,38 @@ function assignFamilyAdmin() {
       showOtherHouseholdsChoices = !showOtherHouseholdsChoices;
       renderRecap();
     }
-    function declarePaySelectedHouseholds() {
+    async function declarePaySelectedHouseholds() {
       const ids = [...selectedPaymentHouseholds].filter(id => DB.families.some(f => String(f.id) === String(id)));
       if (!ids.length) return toast('Sélectionnez au moins un foyer.');
-      ids.forEach(id => {
-        DB.payments[id] = DB.payments[id] || { declared: false, confirmed: false };
-        DB.payments[id].declared = true;
-      });
-      selectedPaymentHouseholds.clear();
-      save(); renderRecap();
-      toast(`Paiement déclaré pour ${ids.length} foyer(s).`);
+      const allDeclared = ids.every(id => DB.payments[id]?.declared === true);
+      if (allDeclared) {
+        if (!await showConfirmModal('Annuler la déclaration', `Annuler la déclaration de paiement pour ces ${ids.length} foyer(s) ?`)) return;
+        ids.forEach(id => {
+          DB.payments[id] = DB.payments[id] || { declared: false, confirmed: false };
+          if (!DB.payments[id].confirmed) DB.payments[id].declared = false;
+        });
+        save(); renderRecap();
+        toast(`Déclaration annulée pour ${ids.length} foyer(s).`);
+      } else {
+        ids.forEach(id => {
+          DB.payments[id] = DB.payments[id] || { declared: false, confirmed: false };
+          if (!DB.payments[id].confirmed) DB.payments[id].declared = true;
+        });
+        save(); renderRecap();
+        notifyCousinadeAdmin('payment_declared', { households: ids.map(id => {
+          const f = DB.families.find(x => String(x.id) === String(id));
+          return f ? `${f.prenom} ${f.nom}` : id;
+        }) });
+        toast(`Paiement déclaré pour ${ids.length} foyer(s).`);
+      }
     }
     function togglePaymentHousehold(id, checked) {
       if (checked) selectedPaymentHouseholds.add(String(id));
       else selectedPaymentHouseholds.delete(String(id));
-      const action = document.getElementById('paySelectedHouseholds');
-      if (action) {
-        action.textContent = `💳 Déclarer le paiement des foyers sélectionnés (${selectedPaymentHouseholds.size})`;
-        action.disabled = selectedPaymentHouseholds.size === 0;
-      }
+      renderRecap();
     }
-    function renderRecap() {
+
+function renderRecap() {
       const r = document.getElementById('recapMenu');
       const families = DB.families || [];
       if (!families.length) { r.innerHTML = '<p class="lead">Aucune réponse pour le moment — soyez les premiers !</p>'; return; }
@@ -1044,16 +1071,17 @@ function assignFamilyAdmin() {
           <td>${eur(memberPrice(f, p, c))}</td></tr>`).join('');
         const selection = isOther ? `<label style="display:flex;align-items:center;justify-content:left;gap:7px;margin:0 0 8px;font-size:13px">
           Inclure ce foyer dans mon paiement
-          <input type="checkbox" style="width:auto" ${selectedPaymentHouseholds.has(String(f.id)) ? 'checked' : ''} onchange="togglePaymentHousehold('${esc(String(f.id))}',this.checked)"/>
+          <input type="checkbox" style="width:auto" ${selectedPaymentHouseholds.has(String(f.id)) ? 'checked' : ''} ${pay.confirmed ? 'disabled' : ''} onchange="togglePaymentHousehold('${esc(String(f.id))}',this.checked)"/>
           <br><br>
         </label>` : '';
-        return `<div class="card" style="padding:12px;margin:10px 0">
+        const isSelected = selectedPaymentHouseholds.has(String(f.id));
+        return `<div class="card" style="padding:12px;margin:10px 0;${isSelected ? 'border:2px solid var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 18%,transparent)' : ''}">
           ${selection}
           <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
             <b>Foyer ${esc(f.prenom)} ${esc(f.nom)} — total : ${eur(price)}</b><span>${statut}</span>
           </div>
           <div style="overflow-x:auto"><table><tr><th>Personne</th><th>Entrée</th><th>Plat</th><th>Dessert</th><th>Vin(s)</th><th>Fromages</th><th>Prix</th></tr>${lines}</table></div>
-          ${!pay.confirmed ? `<button class="btn ghost small" style="margin-top:8px" onclick="declarePay('${esc(String(f.id))}')">💳 Déclarer le paiement de ce foyer</button>` : ''}
+          ${!pay.confirmed ? `<button class="btn ghost small" style="margin-top:8px" onclick="declarePay('${esc(String(f.id))}')">${pay.declared ? '↩ Annuler la déclaration de ce foyer' : '💳 Déclarer le paiement de ce foyer'}</button>` : ''}
         </div>`;
       };
       const ownHtml = own.map(f => makeFamilyBlock(f, false)).join('');
@@ -1064,7 +1092,9 @@ function assignFamilyAdmin() {
           <p class="lead" style="font-size:13px">Choix des autres foyers. Cochez un ou plusieurs foyers si vous souhaitez déclarer leur paiement avec le vôtre.</p>
           ${otherHtml || '<p class="lead">Aucun autre foyer n’a encore enregistré de choix.</p>'}
           <button class="btn" id="paySelectedHouseholds" type="button" onclick="declarePaySelectedHouseholds()" ${selectedPaymentHouseholds.size ? '' : 'disabled'}>
-            💳 Déclarer le paiement des foyers sélectionnés (${selectedPaymentHouseholds.size})
+            ${selectedPaymentHouseholds.size && [...selectedPaymentHouseholds].every(id => DB.payments[id]?.declared === true)
+              ? `↩ Annuler la déclaration pour ces ${selectedPaymentHouseholds.size} foyers`
+              : `💳 Déclarer le paiement de ces ${selectedPaymentHouseholds.size} foyers`}
           </button>
         </div>
         <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-weight:700">Total des choix enregistrés : ${eur(total)}</div>
@@ -1078,10 +1108,20 @@ function assignFamilyAdmin() {
       return base + prixPlat(c.plat) + prixPlat(c.fromage);
     }
     function foyerPrice(f) { return Object.entries(f.choix || {}).reduce((a, [p, c]) => a + memberPrice(f, p, c), 0); }
-    function declarePay(id) {
+    async function declarePay(id) {
       DB.payments[id] = DB.payments[id] || { declared: false, confirmed: false };
-      DB.payments[id].declared = true;
-      save(); renderRecap(); toast('💳 Virement déclaré — l\'administrateur va le valider.');
+      if (DB.payments[id].confirmed) return toast('Ce paiement est déjà validé par l’organisateur.');
+      if (DB.payments[id].declared) {
+        if (!await showConfirmModal('Annuler la déclaration', 'Voulez-vous annuler cette déclaration de virement ?')) return;
+        DB.payments[id].declared = false;
+        save(); renderRecap(); toast('Déclaration de virement annulée.');
+      } else {
+        DB.payments[id].declared = true;
+        save(); renderRecap();
+        const f = DB.families.find(x => String(x.id) === String(id));
+        notifyCousinadeAdmin('payment_declared', { households: [f ? `${f.prenom} ${f.nom}` : id] });
+        toast('💳 Virement déclaré — l’organisateur va le valider.');
+      }
     }
 
     /* ═════════ PHOTOS ═════════ */
@@ -1146,6 +1186,12 @@ function assignFamilyAdmin() {
       adPrixAdulte.value = e.prixAdulte ?? 0; adPrixEnfant.value = e.prixEnfant ?? 0;
       const wineMax = document.getElementById('adMaxWines'); if (wineMax) wineMax.value = (DB.menu.vins || []).length > 0 && Number(DB.menu.maxVins) >= (DB.menu.vins || []).length ? '999' : String(DB.menu.maxVins ?? 0);
       adRestoNom.value = e.restoNom || ''; adRestoAdresse.value = e.restoAdresse || ''; adRestoSite.value = e.restoSite || ''; adRib.value = e.rib || '';
+      const notif = DB.notifications || {};
+      const notifEmail = document.getElementById('adNotifyEmail');
+      if (notifEmail) notifEmail.value = notif.adminEmail || '';
+      [['adNotifyPayment','onPaymentDeclared',true],['adNotifyRegistration','onNewRegistration',true],['adNotifyMenu','onMenuSaved',false]].forEach(([id,key,defaultValue]) => {
+        const input = document.getElementById(id); if (input) input.checked = notif[key] ?? defaultValue;
+      });
       renderAdminPayments();
       const lists = [["entrees", "Entrées"], ["plats", "Plats principaux"], ["desserts", "Desserts"], ["fromages", "Supplément fromages"], ["enfants", "Menus enfant"]];
       document.getElementById('adMenuLists').innerHTML = lists.map(([k, l]) => `
@@ -1232,6 +1278,12 @@ function assignFamilyAdmin() {
         deadline: adDeadline.value, prixAdulte: +adPrixAdulte.value || 0, prixEnfant: +adPrixEnfant.value || 0,
         restoNom: adRestoNom.value, restoAdresse: adRestoAdresse.value, restoSite: adRestoSite.value, rib: adRib.value
       };
+      DB.notifications = {
+        adminEmail: document.getElementById('adNotifyEmail')?.value.trim() || '',
+        onPaymentDeclared: !!document.getElementById('adNotifyPayment')?.checked,
+        onNewRegistration: !!document.getElementById('adNotifyRegistration')?.checked,
+        onMenuSaved: !!document.getElementById('adNotifyMenu')?.checked
+      };
       DB.poll.dates = adPollDates.value.split('\n').map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x));
       ['entrees','plats','desserts','fromages','enfants','vins'].forEach(k => {
         DB.menu[k] = [...document.querySelectorAll(`[data-menu-item="${k}"]`)].map(x => x.value.trim()).filter(Boolean);
@@ -1253,7 +1305,51 @@ function assignFamilyAdmin() {
     }
     async function resetDB() { if (await showConfirmModal('Réinitialiser les données', 'Réinitialiser toutes les données enregistrées sur cet appareil ?')) { localStorage.removeItem('cousinade_db'); DB = load(); renderAll(); toast('Base réinitialisée'); } }
 
-    /* ═════════ INIT ═════════ */
+    /* Notifications e-mail : l'envoi réel est assuré par la fonction Supabase Edge côté serveur. */
+async function notifyCousinadeAdmin(type, details = {}) {
+  if (!supabaseReady || !supabaseClient) return;
+  try {
+    await new Promise(resolve => setTimeout(resolve, 900));
+    const { error } = await supabaseClient.functions.invoke('couz-notifications', {
+      body: { slug: COUSINADE_SLUG, type, details }
+    });
+    if (error) console.warn('Notification e-mail non envoyée :', error.message || error);
+  } catch (error) { console.warn('Service de notification indisponible :', error.message || error); }
+}
+function openOrganizerMessageModal() {
+  const f = myFamily();
+  const name = document.getElementById('organizerMessageName');
+  const email = document.getElementById('organizerMessageEmail');
+  if (name && f) name.value = [f.prenom, f.nom].filter(Boolean).join(' ');
+  if (email && f) email.value = f.email || '';
+  const error = document.getElementById('organizerMessageError'); if (error) error.textContent = '';
+  openAdminModal('organizerMessageModal');
+}
+async function sendOrganizerMessage(event) {
+  event.preventDefault();
+  const name = document.getElementById('organizerMessageName').value.trim();
+  const email = document.getElementById('organizerMessageEmail').value.trim();
+  const message = document.getElementById('organizerMessageBody').value.trim();
+  const errorBox = document.getElementById('organizerMessageError');
+  if (!name || !email || !message) { errorBox.textContent = 'Merci de compléter votre nom, votre e-mail et votre message.'; return; }
+  if (!document.getElementById('organizerMessageEmail').checkValidity()) { errorBox.textContent = 'Adresse e-mail invalide.'; return; }
+  const submit = document.querySelector('#organizerMessageForm button[type="submit"]');
+  if (submit) { submit.disabled = true; submit.textContent = 'Envoi…'; }
+  errorBox.textContent = '';
+  try {
+    if (!supabaseReady || !supabaseClient) throw new Error('Le service de messagerie n’est pas configuré.');
+    const { error } = await supabaseClient.functions.invoke('couz-notifications', {
+      body: { slug: COUSINADE_SLUG, type: 'participant_message', details: { name, email, message } }
+    });
+    if (error) throw error;
+    closeAdminModal('organizerMessageModal');
+    document.getElementById('organizerMessageBody').value = '';
+    toast('Message envoyé à l’organisateur. Merci !');
+  } catch (e) { errorBox.textContent = 'Envoi impossible : ' + (e.message || e); }
+  finally { if (submit) { submit.disabled = false; submit.textContent = 'Envoyer le message'; } }
+}
+
+/* ═════════ INIT ═════════ */
     const savedPwd = localStorage.getItem('cousinade_pwd');
     if (savedPwd) { document.getElementById('pwd').value = savedPwd; document.getElementById('rememberPwd').checked = true; }
     if (sessionStorage.getItem('cousinade_ok')) openApp();
@@ -1713,7 +1809,8 @@ async function saveFoyer() {
   ['foPrenom','foEmail','foCode'].forEach(clearRequiredBubble);
   const effectiveFirstName = prenom || '';
   let f = myFamily();
-  if (!f && effectiveFirstName) { f = { id:uid(), prenom:effectiveFirstName, nom, conjoint:'', enfants:[], email:'', choix:{} }; DB.families.push(f); }
+  const isNewRegistration = !f && !!effectiveFirstName;
+  if (isNewRegistration) { f = { id:uid(), prenom:effectiveFirstName, nom, conjoint:'', enfants:[], email:'', choix:{} }; DB.families.push(f); }
   if (f) {
     Object.assign(f, {
       prenom:effectiveFirstName || f.prenom, nom, conjoint:foConjoint.value.trim(), email,
@@ -1725,7 +1822,11 @@ async function saveFoyer() {
   }
   save(); renderAll();
   if (!admin) {
-    try { await syncHouseholdToSupabase(f); toast('✓ Foyer enregistré et synchronisé dans Supabase.'); }
+    try {
+      await syncHouseholdToSupabase(f);
+      if (isNewRegistration) notifyCousinadeAdmin('new_registration', { household: `${f.prenom} ${f.nom}`, email: f.email || '' });
+      toast('✓ Foyer enregistré et synchronisé dans Supabase.');
+    }
     catch(err) { console.error(err); toast('Foyer enregistré localement ; synchronisation impossible : ' + (err.message || err)); }
   } else toast('✓ Modifications enregistrées.');
   return true;

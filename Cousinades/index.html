@@ -740,7 +740,7 @@
             <label>Enfants — un champ par enfant</label>
             <div id="foKids" style="display:grid; gap:10px"></div>
             <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="continueAfterSavingFoyer()">💾 Enregistrer mon foyer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="continueAfterSavingFoyer()">💾 Enregistrer mon foyer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button><button class="btn ghost" type="button" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button></div>
     </div>
   </div>
 </div></section>
@@ -836,7 +836,7 @@
         <div id="menuSections"></div>
         <div style="display:flex; gap:12px; flex-wrap:wrap">
           <button class="btn" onclick="confirmMenu()">✓ Enregistrer les choix de cette personne</button>
-          <button class="btn ghost" onclick="resetMenu()">Réinitialiser</button>
+          <button class="btn ghost" onclick="resetMenu()">Réinitialiser</button><button class="btn ghost" type="button" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button>
         </div>
         <div class="card" style="margin-top:30px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -925,6 +925,19 @@
             <p class="lead" style="font-size:13px">Validez les virements déclarés par les foyers.</p>
             <div id="adPayments" style="margin-top:10px"></div>
           </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3>✉️ Notifications et contact organisateur</h3>
+          <p class="lead" style="font-size:13px">Choisissez les e-mails automatiques à recevoir. L’adresse sert aussi à recevoir les messages des participants.</p>
+          <label>Adresse e-mail de l’organisateur / administrateur</label>
+          <input id="adNotifyEmail" type="email" placeholder="organisateur@exemple.fr"/>
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:12px">
+            <label style="display:flex;align-items:center;gap:8px"><input id="adNotifyPayment" type="checkbox" style="width:auto"/> Virement déclaré</label>
+            <label style="display:flex;align-items:center;gap:8px"><input id="adNotifyRegistration" type="checkbox" style="width:auto"/> Nouvelle inscription</label>
+            <label style="display:flex;align-items:center;gap:8px"><input id="adNotifyMenu" type="checkbox" style="width:auto"/> Menu enregistré</label>
+          </div>
+          <small style="color:var(--muted)">Les réglages sont enregistrés avec le bouton « Enregistrer les modifications » en bas de cette page.</small>
         </div>
 
         <div class="card admin-menu-card" style="margin-top:16px">
@@ -1096,6 +1109,23 @@
           <button class="btn ghost" type="button" onclick="closeAdminModal('invitationModal')">Fermer</button>
           <button class="btn ghost" type="button" id="copyInvitationButton" onclick="copyInvitationMessage()">Copier le message</button>
           <button class="btn" type="submit" id="sendAdminInvitationButton" style="display:none">Envoyer l’invitation Supabase</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="organizerMessageModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="organizerMessageTitle">
+    <div class="admin-modal-card" style="width:min(520px,100%)">
+      <div class="admin-modal-head"><h2 id="organizerMessageTitle">✉️ Message à l’organisateur</h2></div>
+      <p class="admin-modal-help">Décrivez votre difficulté. L’organisateur pourra vous répondre à l’adresse indiquée.</p>
+      <form id="organizerMessageForm" onsubmit="sendOrganizerMessage(event)">
+        <label>Votre nom</label><input id="organizerMessageName" required/>
+        <label>Votre adresse e-mail</label><input id="organizerMessageEmail" type="email" required/>
+        <label>Votre message</label><textarea id="organizerMessageBody" rows="5" required maxlength="4000" placeholder="Expliquez-nous ce qui vous bloque…"></textarea>
+        <p id="organizerMessageError" style="color:var(--bad);font-size:13px"></p>
+        <div class="admin-modal-actions">
+          <button class="btn ghost" type="button" onclick="closeAdminModal('organizerMessageModal')">Annuler</button>
+          <button class="btn" type="submit">Envoyer le message</button>
         </div>
       </form>
     </div>
