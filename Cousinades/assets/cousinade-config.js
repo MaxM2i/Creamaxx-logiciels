@@ -1042,9 +1042,10 @@ function assignFamilyAdmin() {
           <td>${esc(c.entree || '—')}</td><td>${esc(c.plat || '—')}</td>
           <td>${esc(c.dessert || '—')}</td><td>${esc(c.vins?.join(', ') || '—')}</td><td>${esc(c.fromage || '—')}</td>
           <td>${eur(memberPrice(f, p, c))}</td></tr>`).join('');
-        const selection = isOther ? `<label style="display:flex;align-items:center;gap:7px;margin:0 0 8px;font-size:13px">
-          <input type="checkbox" ${selectedPaymentHouseholds.has(String(f.id)) ? 'checked' : ''} onchange="togglePaymentHousehold('${esc(String(f.id))}',this.checked)"/>
+        const selection = isOther ? `<label style="display:flex;align-items:center;justify-content:left;gap:7px;margin:0 0 8px;font-size:13px">
           Inclure ce foyer dans mon paiement
+          <input type="checkbox" style="width:auto" ${selectedPaymentHouseholds.has(String(f.id)) ? 'checked' : ''} onchange="togglePaymentHousehold('${esc(String(f.id))}',this.checked)"/>
+          <br><br>
         </label>` : '';
         return `<div class="card" style="padding:12px;margin:10px 0">
           ${selection}
