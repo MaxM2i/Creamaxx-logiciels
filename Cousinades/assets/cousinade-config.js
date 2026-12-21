@@ -1188,7 +1188,7 @@ function renderRecap() {
       adRestoNom.value = e.restoNom || ''; adRestoAdresse.value = e.restoAdresse || ''; adRestoSite.value = e.restoSite || ''; adRib.value = e.rib || '';
       const notif = DB.notifications || {};
       const notifEmail = document.getElementById('adNotifyEmail');
-      if (notifEmail) notifEmail.value = notif.adminEmail || notif.userEmail || '';
+      if (notifEmail) notifEmail.value = notif.adminEmail || 'maxime@danion.fr';
       [['adNotifyPayment','onPaymentDeclared',true],['adNotifyRegistration','onNewRegistration',true],['adNotifyMenu','onMenuSaved',false]].forEach(([id,key,defaultValue]) => {
         const input = document.getElementById(id); if (input) input.checked = notif[key] ?? defaultValue;
       });
