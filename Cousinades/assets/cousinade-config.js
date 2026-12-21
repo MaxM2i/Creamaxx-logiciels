@@ -91,7 +91,7 @@
       return activeCousinadeSettings?.date_mode === 'fixed' && !!activeCousinadeSettings?.fixed_date;
     }
     function eventDateLabel() {
-      return isEventDateFixed() ? fmtDate(activeCousinadeSettings.fixed_date) : 'date à définir';
+      return isEventDateFixed() ? fmtDate(activeCousinadeSettings.fixed_date) : 'à définir';
     }
 
     /* ═════════ SUPABASE : AUTH ADMIN & GESTION DES FOYERS ═════════ */
@@ -887,7 +887,7 @@ function assignFamilyAdmin() {
       const e = DB.event;
       document.getElementById('titleHome').textContent = e.title;
       document.getElementById('leadHome').textContent =
-        `Rendez-vous le ${eventDateLabel()} à ${e.place}. Indiquez vos menus, votez pour les animations et partagez vos photos — le tout au même endroit, accessible à toute la famille.`;
+        `Rendez-vous ${eventDateLabel()==='à définir'?'cet été':'le ' + eventDateLabel()} à ${e.place}. Indiquez vos menus, votez pour les animations et partagez vos photos — le tout au même endroit, accessible à toute la famille.`;
       document.getElementById('chipDate').textContent =
         (isEventDateFixed()
           ? new Date(activeCousinadeSettings.fixed_date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase()
@@ -1188,7 +1188,7 @@ function renderRecap() {
       adRestoNom.value = e.restoNom || ''; adRestoAdresse.value = e.restoAdresse || ''; adRestoSite.value = e.restoSite || ''; adRib.value = e.rib || '';
       const notif = DB.notifications || {};
       const notifEmail = document.getElementById('adNotifyEmail');
-      if (notifEmail) notifEmail.value = notif.adminEmail || '';
+      if (notifEmail) notifEmail.value = notif.adminEmail || notif.userEmail || '';
       [['adNotifyPayment','onPaymentDeclared',true],['adNotifyRegistration','onNewRegistration',true],['adNotifyMenu','onMenuSaved',false]].forEach(([id,key,defaultValue]) => {
         const input = document.getElementById(id); if (input) input.checked = notif[key] ?? defaultValue;
       });
