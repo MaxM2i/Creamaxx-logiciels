@@ -651,7 +651,14 @@
     .google-auth-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff!important;color:#263445!important;border:1px solid #d8dee7!important;box-shadow:0 1px 2px #172b4010}
     .google-auth-btn:hover{background:#f8fafc!important;border-color:#b8c4d2!important}
     .google-g{font-family:Arial,sans-serif;font-weight:700;font-size:18px;background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 0 50%,#fbbc05 0 75%,#ea4335 0);color:transparent;background-clip:text;-webkit-background-clip:text}
-  </style>
+  
+    /* Panneaux repliables de la console d’administration */
+    #v-admin .admin-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    #v-admin .admin-panel-toggle { flex:0 0 auto; border:1px solid var(--line); border-radius:9px; padding:7px 10px; background:var(--panel2); color:var(--txt); cursor:pointer; font:inherit; font-size:12px; }
+    #v-admin .admin-panel-toggle:hover { border-color:var(--acc); }
+    #v-admin .admin-panel-content[hidden] { display:none !important; }
+    #v-admin .admin-panel.is-collapsed { padding-bottom:14px; }
+</style>
 
   <style>
     .required-field{position:relative}
@@ -1173,6 +1180,62 @@
   <script src="../assets/oeil.js"></script>
   <script>
   
+  </script>
+
+  <script>
+  // Replier/déplier chaque panneau de la console admin. L'état est mémorisé sur cet appareil.
+  (function () {
+    const storageKey = 'couz-admin-panels-v1';
+    function initAdminPanels() {
+      const root = document.getElementById('v-admin');
+      if (!root || root.dataset.panelsReady === '1') return;
+      root.dataset.panelsReady = '1';
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (_) {}
+      const panels = root.querySelectorAll(':scope > .wrap > .card, :scope .admin-event-grid > .card');
+      panels.forEach((panel, index) => {
+        if (panel.dataset.collapsibleReady === '1') return;
+        const first = panel.firstElementChild;
+        if (!first) return;
+        const heading = first.matches('h1,h2,h3,h4') ? first : first.querySelector('h1,h2,h3,h4');
+        if (!heading) return;
+        const title = (heading.textContent || '').replace(/\s+/g, ' ').trim() || ('Panneau ' + (index + 1));
+        const id = panel.id || ('admin-panel-' + index + '-' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+        panel.dataset.collapsibleReady = '1';
+        panel.dataset.adminPanelId = id;
+        const header = first.matches('h1,h2,h3,h4') ? first : first;
+        header.classList.add('admin-panel-heading');
+        const content = document.createElement('div');
+        content.className = 'admin-panel-content';
+        let node = first.nextSibling;
+        while (node) {
+          const next = node.nextSibling;
+          content.appendChild(node);
+          node = next;
+        }
+        panel.appendChild(content);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'admin-panel-toggle';
+        button.setAttribute('aria-controls', id + '-content');
+        content.id = id + '-content';
+        const isCollapsed = saved[id] === true;
+        function apply(collapsed) {
+          content.hidden = collapsed;
+          panel.classList.toggle('is-collapsed', collapsed);
+          button.textContent = collapsed ? '＋ Afficher' : '− Masquer';
+          button.setAttribute('aria-expanded', String(!collapsed));
+          saved[id] = collapsed;
+          try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch (_) {}
+        }
+        button.addEventListener('click', () => apply(!content.hidden));
+        header.appendChild(button);
+        apply(isCollapsed);
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAdminPanels);
+    else initAdminPanels();
+  })();
   </script>
 </body>
 </html>
