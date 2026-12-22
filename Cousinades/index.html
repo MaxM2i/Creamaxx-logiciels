@@ -906,7 +906,7 @@
               <button class="btn ghost small" onclick="loadAdminHouseholds()">↻ Actualiser</button>
             </div>
           </div>
-          <div id="adminCousinadeControls"></div><div id="adminSessionBar" style="display:none;margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)"></div><div id="adminHouseholds" style="margin-top:14px"><p class="lead">Connectez-vous avec un compte administrateur Supabase pour afficher les foyers.</p></div>
+          <div id="adminCousinadeControls"></div><div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 6px">♙ Administrateurs de cette cousinade</h3><p class="lead" style="font-size:13px;margin:0 0 8px">Liste visible par le super-administrateur et les administrateurs familiaux autorisés.</p><div id="adminAccountsList"><p class="lead" style="font-size:13px">Connectez-vous pour afficher les administrateurs.</p></div></div><div id="adminSessionBar" style="display:none;margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)"></div><div id="adminHouseholds" style="margin-top:14px"><p class="lead">Connectez-vous avec un compte administrateur Supabase pour afficher les foyers.</p></div>
         </div>
         <h2 style="margin:14px 0 6px">Paramètres de l'événement</h2>
         <p class="lead">Modifiez les informations, le menu, les options et la date butoir. Les paramètres, menus, votes, paiements et photos sont synchronisés dans les tables Cousinade de Supabase.</p>
@@ -1088,11 +1088,11 @@
         </div>
         <label for="familyAdminEmail">Adresse e-mail du compte</label>
         <input id="familyAdminEmail" type="email" autocomplete="email" placeholder="prenom@exemple.fr" required />
-        <p class="admin-modal-help">La personne doit déjà disposer d’un compte sur cette plateforme (Supabase Auth).</p>
+        <p class="admin-modal-help">Une invitation sera envoyée par e-mail. La personne devra ouvrir le lien reçu pour activer son compte, puis pourra définir un mot de passe si nécessaire.</p>
         <div id="assignFamilyAdminError" class="admin-modal-help" role="alert"></div>
         <div class="admin-modal-actions">
           <button class="btn ghost" type="button" onclick="closeAdminModal('assignFamilyAdminModal')">Annuler</button>
-          <button class="btn" type="submit">Attribuer les droits</button>
+          <button class="btn" type="submit">Inviter et attribuer les droits</button>
         </div>
       </form>
     </div>

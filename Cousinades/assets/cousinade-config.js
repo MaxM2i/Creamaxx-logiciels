@@ -442,22 +442,19 @@ function assignFamilyAdmin() {
       const errorBox = document.getElementById('assignFamilyAdminError');
       const submit = document.querySelector('#assignFamilyAdminForm button[type="submit"]');
       if (!email) return;
-      submit.disabled = true;
-      submit.textContent = 'Attribution…';
-      errorBox.textContent = '';
+      submit.disabled = true; submit.textContent = 'Invitation…'; errorBox.textContent = '';
       try {
-        const { error } = await supabaseClient.rpc('Couz_attribuer_admin_famille', {
-          p_email: email, p_cousinade_id: activeCousinadeId
-        });
+        requireSupabase();
+        const { error } = await supabaseClient.rpc('Couz_inviter_admin_famille', { p_email: email, p_cousinade_id: activeCousinadeId });
         if (error) throw error;
+        const { error: authError } = await supabaseClient.auth.signInWithOtp({ email, options: { emailRedirectTo: currentCousinadeInviteUrl() } });
+        if (authError) throw authError;
         closeAdminModal('assignFamilyAdminModal');
-        toast('Administrateur familial ajouté.');
+        await loadAdminAccounts();
+        toast('Invitation envoyée. La personne doit ouvrir le lien reçu par e-mail pour activer son accès.');
       } catch (error) {
-        errorBox.textContent = 'Attribution impossible : ' + (error.message || error);
-      } finally {
-        submit.disabled = false;
-        submit.textContent = 'Attribuer les droits';
-      }
+        errorBox.textContent = 'Invitation impossible : ' + (error.message || error);
+      } finally { submit.disabled = false; submit.textContent = 'Inviter et attribuer les droits'; }
     }
 
     function renderAdminCousinadeControls() {
@@ -530,6 +527,19 @@ function assignFamilyAdmin() {
         toast(`Import interrompu après ${count} foyer(s) : ${err.message || err}`);
       }
     }
+    async function loadAdminAccounts() {
+      const host = document.getElementById('adminAccountsList');
+      if (!host || !activeCousinadeId || !currentAdminRole) return;
+      try {
+        const { data, error } = await supabaseClient.rpc('Couz_lister_admins_famille', { p_cousinade_id: activeCousinadeId });
+        if (error) throw error;
+        const admins = data || [];
+        host.innerHTML = admins.length ? admins.map(a => `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)"><span><b>${esc(a.email || 'Compte sans e-mail')}</b></span><small style="color:var(--muted)">${a.role === 'global' ? 'Super-administrateur' : 'Administrateur familial'}</small></div>`).join('') : '<p class="lead" style="font-size:13px">Aucun administrateur attribué à cette cousinade.</p>';
+      } catch (e) {
+        host.innerHTML = `<p style="color:var(--bad);font-size:13px">Liste des administrateurs indisponible : ${esc(e.message || e)}. Vérifiez que le SQL de mise à jour a été exécuté.</p>`;
+      }
+    }
+
     async function loadAdminHouseholds() {
       const box = document.getElementById('adminHouseholds');
       if (!box) return;
@@ -540,6 +550,7 @@ function assignFamilyAdmin() {
           .select('*').eq('cousinade_id', activeCousinadeId).order('created_at', { ascending: false });
         if (error) throw error;
         adminHouseholds = data || [];
+        await loadAdminAccounts();
         if (!adminHouseholds.length) {
           box.innerHTML = '<p class="lead" style="font-size:13px">Aucun foyer inscrit dans Supabase pour cette cousinade.</p>';
           return;

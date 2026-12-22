@@ -442,3 +442,26 @@ drop trigger if exists "Couz_auth_user_admin_invite" on auth.users;
 create trigger "Couz_auth_user_admin_invite"
 after insert on auth.users
 for each row execute function public."Couz_activer_admin_invite"();
+
+
+-- Liste des administrateurs de la cousinade active (e-mails issus de Supabase Auth).
+-- Accessible uniquement au super-admin ou à un admin familial de la cousinade concernée.
+create or replace function public."Couz_lister_admins_famille"(p_cousinade_id uuid)
+returns table(email text, role text)
+language plpgsql stable security definer set search_path = public, auth
+as $$
+begin
+  if p_cousinade_id is null or not public."Couz_est_admin_famille"(p_cousinade_id) then
+    raise exception 'Droits administrateur requis pour cette cousinade';
+  end if;
+  return query
+    select u.email::text, 'global'::text
+    from public."Couz_admins_global" g join auth.users u on u.id = g.user_id
+    union
+    select u.email::text, 'family'::text
+    from public."Couz_admins_famille" a join auth.users u on u.id = a.user_id
+    where a.cousinade_id = p_cousinade_id
+    order by 1;
+end; $$;
+revoke all on function public."Couz_lister_admins_famille"(uuid) from public;
+grant execute on function public."Couz_lister_admins_famille"(uuid) to authenticated;
