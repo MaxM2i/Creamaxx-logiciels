@@ -534,9 +534,25 @@ function assignFamilyAdmin() {
         const { data, error } = await supabaseClient.rpc('Couz_lister_admins_famille', { p_cousinade_id: activeCousinadeId });
         if (error) throw error;
         const admins = data || [];
-        host.innerHTML = admins.length ? admins.map(a => `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)"><span><b>${esc(a.email || 'Compte sans e-mail')}</b></span><small style="color:var(--muted)">${a.role === 'global' ? 'Super-administrateur' : 'Administrateur familial'}</small></div>`).join('') : '<p class="lead" style="font-size:13px">Aucun administrateur attribué à cette cousinade.</p>';
+        host.innerHTML = admins.length ? admins.map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)"><span><b>${esc(a.email || 'Compte sans e-mail')}</b></span><span style="display:flex;align-items:center;gap:8px"><small style="color:var(--muted)">${a.role === 'global' ? 'Super-administrateur' : 'Administrateur familial'}</small>${currentAdminRole === 'global' && a.role !== 'global' ? `<button class="btn danger small" onclick="removeFamilyAdmin('${esc(a.email || '')}')">Supprimer admin</button>` : ''}</span></div>`).join('') : '<p class="lead" style="font-size:13px">Aucun administrateur attribué à cette cousinade.</p>';
       } catch (e) {
         host.innerHTML = `<p style="color:var(--bad);font-size:13px">Liste des administrateurs indisponible : ${esc(e.message || e)}. Vérifiez que le SQL de mise à jour a été exécuté.</p>`;
+      }
+    }
+
+    async function removeFamilyAdmin(email) {
+      if (currentAdminRole !== 'global') return toast('Seul le super-administrateur peut supprimer un administrateur familial.');
+      if (!email) return toast('Adresse e-mail de l’administrateur introuvable.');
+      if (!await showConfirmModal('Supprimer cet administrateur', `Retirer les droits administrateur de ${email} pour cette cousinade ? Son compte Supabase et son accès éventuel aux autres cousinades ne seront pas supprimés.`)) return;
+      try {
+        const { error } = await supabaseClient.rpc('Couz_supprimer_admin_famille', {
+          p_email: email, p_cousinade_id: activeCousinadeId
+        });
+        if (error) throw error;
+        await loadAdminAccounts();
+        toast(`Les droits administrateur de ${email} ont été retirés pour cette cousinade.`);
+      } catch (e) {
+        toast('Suppression impossible : ' + (e.message || e));
       }
     }
 

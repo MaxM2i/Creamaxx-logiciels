@@ -465,3 +465,29 @@ begin
 end; $$;
 revoke all on function public."Couz_lister_admins_famille"(uuid) from public;
 grant execute on function public."Couz_lister_admins_famille"(uuid) to authenticated;
+
+-- Retrait d'un administrateur familial : réservé au super-administrateur.
+-- Le compte Auth est conservé ; seul son rôle pour la cousinade cible est retiré.
+create or replace function public."Couz_supprimer_admin_famille"(p_email text, p_cousinade_id uuid)
+returns boolean
+language plpgsql security definer set search_path = public, auth
+as $$
+declare v_user_id uuid; v_email text;
+begin
+  if not public."Couz_est_admin_global"() then
+    raise exception 'Seul le super-administrateur peut supprimer un administrateur familial';
+  end if;
+  if p_cousinade_id is null then raise exception 'Cousinade obligatoire'; end if;
+  v_email := lower(trim(coalesce(p_email,'')));
+  if v_email = '' then raise exception 'Adresse e-mail obligatoire'; end if;
+  select id into v_user_id from auth.users where lower(email) = v_email limit 1;
+  if v_user_id is not null then
+    delete from public."Couz_admins_famille"
+    where user_id = v_user_id and cousinade_id = p_cousinade_id;
+  end if;
+  delete from public."Couz_admin_invitations"
+  where cousinade_id = p_cousinade_id and lower(email) = v_email;
+  return true;
+end; $$;
+revoke all on function public."Couz_supprimer_admin_famille"(text,uuid) from public;
+grant execute on function public."Couz_supprimer_admin_famille"(text,uuid) to authenticated;

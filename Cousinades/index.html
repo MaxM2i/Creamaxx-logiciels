@@ -1194,6 +1194,13 @@
       let saved = {};
       try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (_) {}
       const panels = root.querySelectorAll(':scope > .wrap > .card, :scope .admin-event-grid > .card');
+      const eventGrid = root.querySelector('.admin-event-grid');
+      function syncEventGrid() {
+        if (!eventGrid) return;
+        const eventPanels = Array.from(eventGrid.children).filter(el => el.classList.contains('admin-event-card') || el.classList.contains('admin-restaurant-card'));
+        const collapsedCount = eventPanels.filter(el => el.querySelector('.admin-panel-content')?.hidden).length;
+        eventGrid.style.gridTemplateColumns = collapsedCount === 1 ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))';
+      }
       panels.forEach((panel, index) => {
         if (panel.dataset.collapsibleReady === '1') return;
         const first = panel.firstElementChild;
@@ -1228,6 +1235,7 @@
           button.setAttribute('aria-expanded', String(!collapsed));
           saved[id] = collapsed;
           try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch (_) {}
+          syncEventGrid();
         }
         button.addEventListener('click', () => apply(!content.hidden));
         header.appendChild(button);
