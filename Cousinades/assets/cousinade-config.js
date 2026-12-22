@@ -830,7 +830,7 @@ function assignFamilyAdmin() {
       const my = myFamily();
       const title = document.getElementById('pollWelcomeTitle');
       const message = document.getElementById('pollWelcomeMessage');
-      if (title) title.textContent = my?.prenom ? `Bienvenue dans la cousinade ${my.prenom} !` : 'Bienvenue dans la cousinade des !';
+      if (title) title.textContent = my?.prenom ? `Bienvenue dans la cousinade ${my.prenom} !` : 'Bienvenue dans la cousinade !';
       if (message) message.textContent = my?.prenom
         ? `Ton foyer est associé à ce sondage. Vote pour les dates qui te conviennent avant de poursuivre.`
         : 'Connectez-vous à votre foyer pour enregistrer vos disponibilités.';
