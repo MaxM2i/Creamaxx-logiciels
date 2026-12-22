@@ -129,3 +129,14 @@ L'envoi est réalisé côté serveur par la fonction Supabase Edge `couz-notific
 La fonction utilise les variables Supabase `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` côté serveur. Ne jamais copier la clé `service_role` dans `index.html` ni dans `cousinade-config.js`.
 
 Par défaut, les alertes « virement déclaré » et « nouvelle inscription » sont activées ; « menu enregistré » est désactivée. Les messages des participants sont toujours transmis, indépendamment de ces trois cases. Le formulaire public est limité à cinq messages par adresse IP et par heure pour chaque cousinade.
+
+
+## Connexion persistante des foyers et récupération des choix
+
+Le formulaire du foyer et la fenêtre de connexion proposent **Se souvenir de moi**. Si la case est cochée, un jeton aléatoire du foyer est conservé sur cet appareil et permet de restaurer la session sans ressaisir l'adresse e-mail et le code. Si elle n'est pas cochée, le jeton reste limité à la session du navigateur. Le bouton **Déconnexion** supprime le jeton mémorisé.
+
+Après reconnexion, les informations du foyer ainsi que les votes et les menus déjà enregistrés sont rechargés depuis Supabase. L'onglet **Mon foyer** affiche un message d'accueil et permet de rouvrir le formulaire avec les informations existantes grâce à **Modifier mon foyer**. Dans l'onglet **Menu**, un message indique si tous les membres ont un menu ou précise les personnes pour lesquelles il manque un choix.
+
+Les votes restent modifiables tant que le sondage est ouvert. Les menus restent modifiables avant la date butoir configurée et tant que le paiement du foyer n'a pas été validé par l'organisateur. Un paiement simplement déclaré n'est pas considéré comme validé.
+
+**Mise à jour Supabase requise :** réexécuter `supabase.sql` dans le SQL Editor. Cette version ajoute uniquement la fonction RPC `Couz_reconnecter_foyer`, qui vérifie le jeton du foyer et restitue ses informations et le contenu de la cousinade. Elle n'ajoute ni ne modifie de table Creamaxx.

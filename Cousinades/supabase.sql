@@ -234,6 +234,31 @@ end; $$;
 revoke all on function public."Couz_connecter_foyer"(text,text,text) from public;
 grant execute on function public."Couz_connecter_foyer"(text,text,text) to anon,authenticated;
 
+-- Reconnexion persistante d'un foyer ayant explicitement choisi « Se souvenir de moi ».
+-- Le jeton est un secret aléatoire conservé côté navigateur ; seule son empreinte est stockée ici.
+create or replace function public."Couz_reconnecter_foyer"(p_slug text,p_access_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions, auth
+as $$
+declare v_cousinade uuid; v_row public."Couz_foyers"%rowtype; v_payload jsonb;
+begin
+  if p_access_token is null or length(p_access_token) < 40 then raise exception 'Session foyer invalide, reconnectez-vous'; end if;
+  select id into v_cousinade from public."Couz_cousinades" where slug=p_slug;
+  if v_cousinade is null then raise exception 'Cousinade inconnue'; end if;
+  select * into v_row from public."Couz_foyers"
+    where cousinade_id=v_cousinade and access_token_hash=digest(p_access_token,'sha256') limit 1;
+  if v_row.id is null then raise exception 'Session foyer expirée ou invalide, reconnectez-vous'; end if;
+  select payload into v_payload from public."Couz_contenus" where cousinade_id=v_cousinade;
+  return jsonb_build_object(
+    'cousinade_id',v_cousinade,
+    'foyer',jsonb_build_object('id',v_row.id,'first_name',v_row.first_name,'last_name',v_row.last_name,
+      'spouse',v_row.spouse,'email',v_row.email,'children',v_row.children,'photo_url',v_row.photo_url),
+    'payload',v_payload
+  );
+end; $$;
+revoke all on function public."Couz_reconnecter_foyer"(text,text) from public;
+grant execute on function public."Couz_reconnecter_foyer"(text,text) to anon,authenticated;
+
+
 create or replace function public."Couz_sauver_donnees_foyer"(p_slug text,p_access_token text,p_payload jsonb)
 returns boolean language plpgsql security definer set search_path = public, extensions, auth
 as $$

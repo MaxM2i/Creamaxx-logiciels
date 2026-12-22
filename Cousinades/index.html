@@ -651,14 +651,14 @@
     .google-auth-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff!important;color:#263445!important;border:1px solid #d8dee7!important;box-shadow:0 1px 2px #172b4010}
     .google-auth-btn:hover{background:#f8fafc!important;border-color:#b8c4d2!important}
     .google-g{font-family:Arial,sans-serif;font-weight:700;font-size:18px;background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 0 50%,#fbbc05 0 75%,#ea4335 0);color:transparent;background-clip:text;-webkit-background-clip:text}
-  
+ 
     /* Panneaux repliables de la console d’administration */
     #v-admin .admin-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
     #v-admin .admin-panel-toggle { flex:0 0 auto; border:1px solid var(--line); border-radius:9px; padding:7px 10px; background:var(--panel2); color:var(--txt); cursor:pointer; font:inherit; font-size:12px; }
     #v-admin .admin-panel-toggle:hover { border-color:var(--acc); }
     #v-admin .admin-panel-content[hidden] { display:none !important; }
     #v-admin .admin-panel.is-collapsed { padding-bottom:14px; }
-</style>
+  </style>
 
   <style>
     .required-field{position:relative}
@@ -721,8 +721,8 @@
         <h2 style="margin:14px 0 6px">Mon foyer 👨‍👩‍👧</h2>
         <p class="lead">Déclarez les membres de votre foyer : ces informations seront reportées automatiquement dans le
           sondage et les menus (et restent modifiables).</p>
-        <div class="grid foyer-layout" style="grid-template-columns:1fr 2fr; margin-top:22px">
-          <div class="card" style="text-align:center">
+        <div class="grid foyer-layout" style="grid-template-columns:1fr /* 2fr */; margin-top:22px">
+          <div class="card" style="text-align:center" hidden>
             <h3>Photo du foyer (facultative)</h3>
             <div id="foyerPhotoBox" style="margin:14px 0"></div>
             <!-- <label style="margin-top:0">Lien de la photo (URL ou Google Drive)</label>
@@ -734,6 +734,8 @@
               photo</button>
           </div>
           <div class="card">
+            <div id="foyerWelcomePanel" style="display:none;margin-bottom:16px"></div>
+            <div id="foyerEditPanel">
             <div class="grid" style="grid-template-columns:1fr 1fr">
               <div class="required-field"><label>Votre prénom *</label><input id="foPrenom" placeholder="Ex : Marie" /><div class="field-bubble" id="foPrenomError" role="alert"></div></div>
               <div><label>Nom de famille</label><input id="foNom" value="Grandclément" /></div>
@@ -744,10 +746,12 @@
             <input id="foEmail" type="email" placeholder="Ex : marie@exemple.fr" /><div class="field-bubble" id="foEmailError" role="alert"></div></div>
             <div class="required-field"><label>Code de connexion du foyer (4 caractères minimum) *</label>
             <input id="foCode" type="password" minlength="4" placeholder="Choisissez un code personnel" /><div class="field-bubble" id="foCodeError" role="alert"></div></div>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="rememberHousehold" type="checkbox" style="width:auto"/> Se souvenir de moi (rester connecté à mon foyer sur cet appareil)</label>
             <label>Enfants — un champ par enfant</label>
             <div id="foKids" style="display:grid; gap:10px"></div>
             <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="continueAfterSavingFoyer()">💾 Enregistrer mon foyer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button><button class="btn ghost" type="button" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button></div>
+            </div>
     </div>
   </div>
 </div></section>
@@ -830,10 +834,11 @@
         <p class="lead">Sélectionnez une personne du foyer, sélectionnez ses choix, puis enregistrez les. Répétez pour chaque membre du foyer</p><p class="lead">Les enfants ont un menu enfant mis en avant mais peuvent aussi choisir le menu adulte.</p>
         <div id="deadlineBanner"></div>
         <div class="card" style="margin:20px 0">
-          <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div id="menuIdentityInputs" class="grid" style="grid-template-columns:1fr 1fr">
             <div><label>Votre prénom</label><input id="inPrenom" placeholder="Ex : Marie" /></div>
             <div><label>Nom de famille</label><input id="inNom" value="Grandclément" /></div>
           </div>
+          <div id="menuHouseholdStatus" style="display:none"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px">
             <label style="margin:0">POUR QUI CHOISISSEZ-VOUS ?</label>
             <button class="btn ghost small" type="button" onclick="go('foyer')">✎ Modifier mon foyer</button>
@@ -1178,10 +1183,6 @@
   <script src="../assets/supabase-auth.js"></script>
   <script src="assets/cousinade-config.js"></script>
   <script src="../assets/oeil.js"></script>
-  <script>
-  
-  </script>
-
   <script>
   // Replier/déplier chaque panneau de la console admin. L'état est mémorisé sur cet appareil.
   (function () {
