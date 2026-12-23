@@ -348,6 +348,11 @@ function updateInvitationMessage() {
   }
 }
 function openInvitationModal(kind = 'member') {
+  if (kind === 'admin') {
+    if (currentAdminRole !== 'global') return toast('Seul le super-administrateur peut ajouter ou promouvoir un administrateur familial.');
+    assignFamilyAdmin();
+    return;
+  }
   if (!currentAdminRole || !activeCousinadeId) return toast('Accès administrateur requis.');
   const modal = document.getElementById('invitationModal');
   const type = document.getElementById('invitationKind');
@@ -432,6 +437,8 @@ function assignFamilyAdmin() {
       const selected = availableCousinades.find(c => c.id === activeCousinadeId);
       document.getElementById('assignFamilyAdminCousinade').textContent = selected?.name || activeCousinadeSlug;
       document.getElementById('familyAdminEmail').value = '';
+      document.getElementById('familyAdminFirstName').value = '';
+      document.getElementById('familyAdminPassword').value = 'GloireAmax';
       document.getElementById('assignFamilyAdminError').textContent = '';
       openAdminModal('assignFamilyAdminModal');
     }
@@ -491,7 +498,6 @@ function assignFamilyAdmin() {
         host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
           <p class="lead" style="font-size:13px;margin:0">Administration familiale : ${esc(c?.name || activeCousinadeSlug)}</p>
           <button class="btn ghost small" type="button" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
-          <button class="btn ghost small" type="button" onclick="openInvitationModal('admin')">♙ Inviter un administrateur</button>
           <button class="btn ghost small" type="button" onclick="openAdminDateSettings()">📅 Modifier le choix de la date</button>
         </div>`;
       }
@@ -1519,9 +1525,31 @@ async function ensureAdminAccess() {
     const adminFirstName = user.user_metadata?.first_name || user.user_metadata?.prenom || (user.email || 'administrateur').split('@')[0];
     bar.innerHTML = `👋 Bienvenue, <b>${esc(adminFirstName)}</b>${currentAdminRole === 'global' ? ` · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button>` : ''} · <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
   }
+  restoreAdminMembersPanel();
   await loadAdminInbox();
   if (!saved?.payload) save(); // Première migration automatique des données locales vers les tables Couz_.
 }
+async function toggleAdminMembers() {
+  const content = document.getElementById('adminHouseholdsContent');
+  const button = document.getElementById('adminMembersToggle');
+  if (!content || !button) return;
+  const collapsed = !content.hidden;
+  content.hidden = collapsed;
+  button.textContent = collapsed ? '＋ Afficher' : '− Masquer';
+  button.setAttribute('aria-expanded', String(!collapsed));
+  try { localStorage.setItem('couz-admin-members-collapsed', collapsed ? '1' : '0'); } catch (_) {}
+}
+function restoreAdminMembersPanel() {
+  const collapsed = localStorage.getItem('couz-admin-members-collapsed') === '1';
+  const content = document.getElementById('adminHouseholdsContent');
+  const button = document.getElementById('adminMembersToggle');
+  if (content && button) {
+    content.hidden = collapsed;
+    button.textContent = collapsed ? '＋ Afficher' : '− Masquer';
+    button.setAttribute('aria-expanded', String(!collapsed));
+  }
+}
+
 async function loadAdminInbox() {
   const host = document.getElementById('adminInboxList');
   if (!host || !currentAdminRole || !activeCousinadeId) return;

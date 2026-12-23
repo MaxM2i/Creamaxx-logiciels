@@ -897,16 +897,24 @@
     <section class="view" id="v-admin">
       <div class="wrap">
         <span class="chip"><span class="dot"></span> Console d'administration</span>
-        <div class="card" style="margin:18px 0">
+        <h2 style="margin:18px 0 6px">🏠 Administration des foyers</h2>
+        <p class="lead" style="margin:0 0 12px">Gestion des inscriptions, des membres et des accès aux foyers.</p>
+        <div class="card" style="margin:0 0 18px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-            <div><h3>🏠 Foyers et membres inscrits</h3>
-              <p class="lead" style="font-size:13px">Vue globale. L’administrateur peut consulter, modifier et supprimer chaque foyer.</p></div>
+            <div><h3 style="margin:0">Vue d’ensemble</h3>
+              <p class="lead" style="font-size:13px">Consultez et gérez les foyers inscrits à cette cousinade.</p></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <!-- <button class="btn ghost small" onclick="migrateLocalHouseholdsToSupabase()">⇧ Importer les foyers de cet appareil</button> -->
               <button class="btn ghost small" onclick="loadAdminHouseholds()">↻ Actualiser</button>
             </div>
           </div>
-          <div id="adminSessionBar" style="display:none;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)"></div><div class="card" id="adminInboxPanel" style="padding:14px;margin:0 0 12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">✉️ Messages des participants <span id="adminInboxCount" class="chip">0</span></h3><button class="btn ghost small" type="button" onclick="loadAdminInbox()">Actualiser</button></div><div id="adminInboxList" class="admin-modal-help" style="margin-top:10px">Les nouveaux messages apparaîtront ici.</div></div><div id="adminCousinadeControls"></div><div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 6px">♙ Administrateurs de cette cousinade</h3><p class="lead" style="font-size:13px;margin:0 0 8px">Liste visible par le super-administrateur et les administrateurs familiaux autorisés.</p><div id="adminAccountsList"><p class="lead" style="font-size:13px">Connectez-vous pour afficher les administrateurs.</p></div></div><div id="adminHouseholds" style="margin-top:14px"><p class="lead">Connectez-vous avec un compte administrateur Supabase pour afficher les foyers.</p></div>
+          <div id="adminSessionBar" style="display:none;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)"></div><div class="card" id="adminInboxPanel" style="padding:14px;margin:0 0 12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">✉️ Messages des participants <span id="adminInboxCount" class="chip">0</span></h3><button class="btn ghost small" type="button" onclick="loadAdminInbox()">Actualiser</button></div><div id="adminInboxList" class="admin-modal-help" style="margin-top:10px">Les nouveaux messages apparaîtront ici.</div></div><div id="adminCousinadeControls"></div><div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 6px">♙ Administrateurs de cette cousinade</h3><p class="lead" style="font-size:13px;margin:0 0 8px">Liste visible par le super-administrateur et les administrateurs familiaux autorisés.</p><div id="adminAccountsList"><p class="lead" style="font-size:13px">Connectez-vous pour afficher les administrateurs.</p></div></div><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <h3 style="margin:0">👥 Membres inscrits</h3>
+              <button class="btn ghost small" id="adminMembersToggle" type="button" aria-expanded="true" onclick="toggleAdminMembers()">− Masquer</button>
+            </div>
+            <div id="adminHouseholdsContent"><div id="adminHouseholds" style="margin-top:12px"><p class="lead">Connectez-vous avec un compte administrateur Supabase pour afficher les foyers.</p></div></div>
+          </div>
         </div>
         <h2 style="margin:14px 0 6px">Paramètres de l'événement</h2>
         <p class="lead">Modifiez les informations, le menu, les options et la date butoir. Les paramètres, menus, votes, paiements et photos sont synchronisés dans les tables Cousinade de Supabase.</p>
