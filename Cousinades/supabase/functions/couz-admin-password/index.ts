@@ -13,6 +13,19 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
+function readableError(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object") {
+    const value = error as Record<string, unknown>;
+    const parts = [value.message, value.details, value.hint, value.code]
+      .filter((part) => typeof part === "string" && part.trim())
+      .map(String);
+    if (parts.length) return parts.join(" — ");
+    try { return JSON.stringify(error); } catch { return "Erreur serveur non détaillée."; }
+  }
+  return String(error);
+}
+
 Deno.serve(async (req) => {
   // Supabase envoie d'abord une requête OPTIONS (preflight CORS).
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -85,6 +98,6 @@ Deno.serve(async (req) => {
 
     return jsonResponse({ ok: true, user_id: userId, email });
   } catch (error) {
-    return jsonResponse({ error: error instanceof Error ? error.message : String(error) }, 400);
+    return jsonResponse({ error: readableError(error) }, 400);
   }
 });

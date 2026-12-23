@@ -441,7 +441,7 @@ function assignFamilyAdmin(householdId = null) {
       document.getElementById('assignFamilyAdminCousinade').textContent = selected?.name || activeCousinadeSlug;
       document.getElementById('familyAdminEmail').value = household?.email || '';
       document.getElementById('familyAdminFirstName').value = household?.first_name || '';
-      document.getElementById('familyAdminPassword').value = 'Gloire@max28';
+      document.getElementById('familyAdminPassword').value = '';
       document.getElementById('assignFamilyAdminError').textContent = '';
       const title = document.getElementById('assignFamilyAdminTitle');
       if (title) title.textContent = household ? 'Ajouter ce foyer comme administrateur' : 'Ajouter un administrateur familial';
@@ -467,15 +467,31 @@ function assignFamilyAdmin(householdId = null) {
           headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}
         });
         if (authError) {
-          let detail = authError.message || String(authError);
-          try { const payload = await authError.context?.json?.(); if (payload?.error) detail = payload.error; } catch (_) {}
-          throw new Error(detail);
+          let detail = authError.message || 'Erreur inconnue lors de la création du compte.';
+          const context = authError.context;
+          try {
+            if (context && typeof context.json === 'function') {
+              const payload = await context.json();
+              if (payload?.error) detail = typeof payload.error === 'string' ? payload.error : JSON.stringify(payload.error);
+              else if (payload?.message) detail = payload.message;
+              else if (payload) detail = JSON.stringify(payload);
+            } else if (context && typeof context === 'object') {
+              detail = context.message || context.error_description || context.error || JSON.stringify(context);
+            }
+          } catch (_) {
+            if (context && typeof context === 'object' && context.message) detail = context.message;
+          }
+          throw new Error(String(detail));
         }
         closeAdminModal('assignFamilyAdminModal');
         await loadAdminAccounts();
         toast('Compte administrateur créé ou mis à jour avec le mot de passe défini.');
       } catch (error) {
-        errorBox.textContent = 'Ajout administrateur impossible : ' + (error.message || error);
+        const detail = error?.message && typeof error.message === 'string'
+          ? error.message
+          : (typeof error === 'string' ? error : JSON.stringify(error));
+        errorBox.textContent = 'Ajout administrateur impossible : ' + (detail || 'Erreur inconnue.');
+        console.error('Erreur ajout administrateur familial', error);
       } finally { submit.disabled = false; submit.textContent = 'Ajouter l’administrateur'; }
     }
 
