@@ -158,3 +158,16 @@ La fonction utilise les secrets Supabase `SUPABASE_URL`, `SUPABASE_ANON_KEY` et 
 ### Où trouver les champs d'ajout/promotion d'un administrateur
 
 Dans l'onglet Administration, connectez-vous avec un compte super-administrateur ou administrateur familial puis cliquez sur « Inviter un administrateur » / « Ajouter un administrateur » dans les actions de la cousinade. Le formulaire dédié affiche l'adresse e-mail, le prénom et le mot de passe initial (prérempli avec `GloireAmax`). Un administrateur familial ne peut ajouter un administrateur que pour sa propre cousinade.
+
+
+### Ajout d'un administrateur depuis un foyer
+
+Le bouton « Ajouter admin » d'un foyer ouvre le formulaire d'administration avec l'adresse e-mail et le prénom du foyer préremplis. L'administrateur autorisé choisit le mot de passe initial puis valide. La fonction Edge `couz-admin-password` crée ou met à jour le compte Supabase Auth et attribue le compte à `Couz_admins_famille` pour la cousinade active. Aucun magic link n'est utilisé pour ce parcours.
+
+Le fichier `sql-admins-famille.sql` contient la migration SQL ciblée (table/index si nécessaire et politique de lecture des admins familiaux). Il est également possible de retrouver ces changements dans `supabase.sql`. Exécuter le SQL dans Supabase, puis déployer la fonction Edge :
+
+```bash
+npx supabase functions deploy couz-admin-password --project-ref VOTRE_PROJECT_REF
+```
+
+Le mot de passe n'est jamais stocké dans une table `Couz_` : Supabase Auth le conserve sous forme de hash. La clé `service_role` reste côté Edge Function uniquement.

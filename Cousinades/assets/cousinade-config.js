@@ -347,10 +347,10 @@ function updateInvitationMessage() {
     if (message) message.value = `Bonjour${email ? '' : ' à tous'},\\n\\nNous t’invitons à participer à « ${name} ». Ouvre ce lien pour accéder à la cousinade :\\n${link}\\n\\nTu pourras enregistrer ton foyer, ajouter les membres de ta famille, répondre au sondage de dates et renseigner les menus.\\n\\nÀ bientôt !`;
   }
 }
-function openInvitationModal(kind = 'member') {
+function openInvitationModal(kind = 'member', householdId = null) {
   if (kind === 'admin') {
-    if (!currentAdminRole) return toast('Accès administrateur requis.');
-    assignFamilyAdmin();
+    if (!currentAdminRole || !activeCousinadeId) return toast('Accès administrateur requis.');
+    assignFamilyAdmin(householdId);
     return;
   }
   if (!currentAdminRole || !activeCousinadeId) return toast('Accès administrateur requis.');
@@ -432,15 +432,21 @@ async function submitInvitation(event) {
   }
 }
 
-function assignFamilyAdmin() {
+function assignFamilyAdmin(householdId = null) {
       if (!currentAdminRole || !activeCousinadeId) return;
       const selected = availableCousinades.find(c => c.id === activeCousinadeId);
+      const household = householdId ? adminHouseholds.find(h => h.id === householdId) : null;
+      if (householdId && !household) return toast('Foyer introuvable.');
+      if (household && !String(household.email || '').trim()) return toast('Ce foyer ne possède pas d’adresse e-mail.');
       document.getElementById('assignFamilyAdminCousinade').textContent = selected?.name || activeCousinadeSlug;
-      document.getElementById('familyAdminEmail').value = '';
-      document.getElementById('familyAdminFirstName').value = '';
-      document.getElementById('familyAdminPassword').value = 'GloireAmax';
+      document.getElementById('familyAdminEmail').value = household?.email || '';
+      document.getElementById('familyAdminFirstName').value = household?.first_name || '';
+      document.getElementById('familyAdminPassword').value = 'Gloire@max28';
       document.getElementById('assignFamilyAdminError').textContent = '';
+      const title = document.getElementById('assignFamilyAdminTitle');
+      if (title) title.textContent = household ? 'Ajouter ce foyer comme administrateur' : 'Ajouter un administrateur familial';
       openAdminModal('assignFamilyAdminModal');
+      document.getElementById('familyAdminPassword')?.focus();
     }
     async function submitAssignFamilyAdmin(event) {
       event.preventDefault();
@@ -469,7 +475,7 @@ function assignFamilyAdmin() {
         await loadAdminAccounts();
         toast('Compte administrateur créé ou mis à jour avec le mot de passe défini.');
       } catch (error) {
-        errorBox.textContent = 'Invitation impossible : ' + (error.message || error);
+        errorBox.textContent = 'Ajout administrateur impossible : ' + (error.message || error);
       } finally { submit.disabled = false; submit.textContent = 'Ajouter l’administrateur'; }
     }
 
@@ -599,7 +605,7 @@ function assignFamilyAdmin() {
               </div>
               <div style="display:flex;gap:7px;flex-wrap:wrap">
                 <button class="btn ghost small" onclick="editAdminHousehold('${h.id}')">✎ Modifier</button>
-                <button class="btn ghost small" onclick="addHouseholdAdmin('${h.id}')" ${h.email ? '' : 'disabled title="Aucune adresse e-mail enregistrée"'}>♙ Ajouter admin</button>
+                <button class="btn ghost small" onclick="openInvitationModal('admin','${h.id}')" ${h.email ? '' : 'disabled title="Aucune adresse e-mail enregistrée"'}>♙ Ajouter admin</button>
                 <button class="btn danger small" onclick="deleteAdminHousehold('${h.id}')">Supprimer</button>
               </div>
             </div></div>`;
@@ -608,32 +614,6 @@ function assignFamilyAdmin() {
         box.innerHTML = `<p style="color:var(--bad);font-size:13px">${esc(err.message || err)}</p>`;
       }
     }
-    async function addHouseholdAdmin(id) {
-      const h = adminHouseholds.find(x => x.id === id);
-      if (!h) return;
-      if (!h.email) return toast('Ce foyer ne possède pas d’adresse e-mail.');
-      const confirmed = await showConfirmModal(
-        'Ajouter un administrateur',
-        `Envoyer une invitation Supabase à ${h.email} et lui attribuer les droits administrateur de cette cousinade après confirmation du compte ?`
-      );
-      if (!confirmed) return;
-      try {
-        requireSupabase();
-        const { error } = await supabaseClient.rpc('Couz_inviter_admin_famille', {
-          p_email: h.email, p_cousinade_id: activeCousinadeId
-        });
-        if (error) throw error;
-        const { error: authError } = await supabaseClient.auth.signInWithOtp({
-          email: h.email,
-          options: { emailRedirectTo: currentCousinadeInviteUrl() }
-        });
-        if (authError) throw authError;
-        toast(`Invitation Supabase envoyée à ${h.email}. Les droits admin seront activés après confirmation du compte.`);
-      } catch (e) {
-        toast('Ajout administrateur impossible : ' + (e.message || e));
-      }
-    }
-
     async function editAdminHousehold(id) {
       const h = adminHouseholds.find(x => x.id === id); if (!h) return;
       const values = await showFormModal('Modifier le foyer', [

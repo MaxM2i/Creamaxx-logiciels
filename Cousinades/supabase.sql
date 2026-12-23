@@ -79,7 +79,11 @@ create policy "Couz_global_admin_self_read" on public."Couz_admins_global"
 for select to authenticated using (user_id = auth.uid());
 drop policy if exists "Couz_family_admin_read" on public."Couz_admins_famille";
 create policy "Couz_family_admin_read" on public."Couz_admins_famille"
-for select to authenticated using (user_id = auth.uid() or public."Couz_est_admin_global"());
+for select to authenticated using (
+  user_id = auth.uid()
+  or public."Couz_est_admin_global"()
+  or public."Couz_est_admin_famille"(cousinade_id)
+);
 drop policy if exists "Couz_family_admin_global_manage" on public."Couz_admins_famille";
 create policy "Couz_family_admin_global_manage" on public."Couz_admins_famille"
 for all to authenticated using (public."Couz_est_admin_global"())
