@@ -164,11 +164,21 @@ async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
       if (!session) {
         const credentials = await showFormModal('Connexion administrateur', [
           { name: 'email', label: 'Adresse e-mail', type: 'email', required: true },
-          { name: 'password', label: 'Mot de passe', type: 'password', required: true }
+          { name: 'password', label: 'Code de connexion du foyer', type: 'password', required: true }
         ]);
         if (!credentials) throw new Error('Connexion annulée');
-        const result = await supabaseClient.auth.signInWithPassword(credentials);
-        if (result.error) throw result.error;
+        // Les administrateurs familiaux utilisent les identifiants du foyer :
+        // le code est synchronisé côté Edge avec Supabase Auth uniquement si le foyer est admin.
+        const { data: householdAuth, error: householdAuthError } = await supabaseClient.functions.invoke('couz-household-auth', {
+          body: { action: 'login', slug: COUSINADE_SLUG, email: credentials.email, access_code: credentials.password }
+        });
+        if (!householdAuthError && householdAuth?.is_admin) {
+          const signed = await supabaseClient.auth.signInWithPassword({ email: householdAuth.auth_email, password: credentials.password });
+          if (signed.error) throw signed.error;
+        } else {
+          const result = await supabaseClient.auth.signInWithPassword(credentials);
+          if (result.error) throw result.error;
+        }
       }
       const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
       if (userError || !user) throw new Error('Session Supabase invalide.');
@@ -348,11 +358,7 @@ function updateInvitationMessage() {
   }
 }
 function openInvitationModal(kind = 'member', householdId = null) {
-  if (kind === 'admin') {
-    if (!currentAdminRole || !activeCousinadeId) return toast('Accès administrateur requis.');
-    assignFamilyAdmin(householdId);
-    return;
-  }
+  if (kind === 'admin') return toast('Utilisez le bouton Ajouter admin dans la liste des foyers inscrits.');
   if (!currentAdminRole || !activeCousinadeId) return toast('Accès administrateur requis.');
   const modal = document.getElementById('invitationModal');
   const type = document.getElementById('invitationKind');
@@ -514,17 +520,12 @@ function assignFamilyAdmin(householdId = null) {
             <span class="admin-action-icon">✉</span>
             <span class="admin-action-copy"><strong>Inviter un membre</strong><small>Partager le lien de la cousinade</small></span>
           </button>
-          <button class="admin-action" type="button" onclick="openInvitationModal('admin')">
-            <span class="admin-action-icon">♙</span>
-            <span class="admin-action-copy"><strong>Inviter un administrateur</strong><small>Attribuer les droits sur cette cousinade</small></span>
-          </button>
         </div>`;
       } else {
         const c = availableCousinades[0];
         host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
           <p class="lead" style="font-size:13px;margin:0">Administration familiale : ${esc(c?.name || activeCousinadeSlug)}</p>
           <button class="btn ghost small" type="button" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
-          <button class="btn ghost small" type="button" onclick="openInvitationModal('admin')">♙ Ajouter un administrateur</button>
           <button class="btn ghost small" type="button" onclick="openAdminDateSettings()">📅 Modifier le choix de la date</button>
         </div>`;
       }
@@ -604,6 +605,11 @@ function assignFamilyAdmin(householdId = null) {
           .select('*').eq('cousinade_id', activeCousinadeId).order('created_at', { ascending: false });
         if (error) throw error;
         adminHouseholds = data || [];
+        const { data: adminRows, error: adminRowsError } = await supabaseClient.from('Couz_admins_famille')
+          .select('foyer_id').eq('cousinade_id', activeCousinadeId);
+        if (adminRowsError) throw adminRowsError;
+        const adminFoyerIds = new Set((adminRows || []).map(row => row.foyer_id).filter(Boolean));
+        adminHouseholds.forEach(h => { h.is_admin = adminFoyerIds.has(h.id); });
         await loadAdminAccounts();
         if (!adminHouseholds.length) {
           box.innerHTML = '<p class="lead" style="font-size:13px">Aucun foyer inscrit dans Supabase pour cette cousinade.</p>';
@@ -621,7 +627,7 @@ function assignFamilyAdmin(householdId = null) {
               </div>
               <div style="display:flex;gap:7px;flex-wrap:wrap">
                 <button class="btn ghost small" onclick="editAdminHousehold('${h.id}')">✎ Modifier</button>
-                <button class="btn ghost small" onclick="openInvitationModal('admin','${h.id}')" ${h.email ? '' : 'disabled title="Aucune adresse e-mail enregistrée"'}>♙ Ajouter admin</button>
+                <button class="btn ${h.is_admin ? 'danger' : 'ghost'} small" onclick="toggleHouseholdAdmin('${h.id}', ${h.is_admin ? 'false' : 'true'})" ${h.email ? '' : 'disabled title="Aucune adresse e-mail enregistrée"'}>${h.is_admin ? '♙ Retirer admin' : '♙ Ajouter admin'}</button>
                 <button class="btn danger small" onclick="deleteAdminHousehold('${h.id}')">Supprimer</button>
               </div>
             </div></div>`;
@@ -630,6 +636,26 @@ function assignFamilyAdmin(householdId = null) {
         box.innerHTML = `<p style="color:var(--bad);font-size:13px">${esc(err.message || err)}</p>`;
       }
     }
+    async function toggleHouseholdAdmin(householdId, enabled) {
+      if (!currentAdminRole || !activeCousinadeId) return toast('Accès administrateur requis.');
+      const household = adminHouseholds.find(item => item.id === householdId);
+      if (!household) return toast('Foyer introuvable.');
+      const action = enabled ? 'attribuer' : 'retirer';
+      if (!await showConfirmModal(enabled ? 'Ajouter cet administrateur' : 'Retirer cet administrateur',
+        `Voulez-vous ${action} les droits administrateur à ${household.first_name} ${household.last_name} ?`)) return;
+      try {
+        const { error } = await supabaseClient.rpc('Couz_definir_admin_foyer', {
+          p_foyer_id: householdId, p_enabled: !!enabled
+        });
+        if (error) throw error;
+        await loadAdminHouseholds();
+        toast(enabled ? 'Droits administrateur attribués au foyer.' : 'Droits administrateur retirés.');
+      } catch (error) {
+        toast('Modification des droits impossible : ' + (error.message || error));
+        console.error('Couz_definir_admin_foyer', error);
+      }
+    }
+
     async function editAdminHousehold(id) {
       const h = adminHouseholds.find(x => x.id === id); if (!h) return;
       const values = await showFormModal('Modifier le foyer', [
@@ -765,8 +791,12 @@ function assignFamilyAdmin(householdId = null) {
           v = 'sondage';
         }
       }
-      if (!isCousinadeAdmin() && v !== 'foyer' && v !== 'sondage' && v !== 'admin' && !sessionStorage.getItem('cousinade_voted')) {
-        toast('🗳 Votez d’abord pour la date, puis accédez au reste du site !');
+      const hasRegisteredHousehold = !!(sessionStorage.getItem('cousinade_family_id') || localStorage.getItem('cousinade_household_id_' + COUSINADE_SLUG));
+      if (!isCousinadeAdmin() && v !== 'foyer' && v !== 'admin' && !hasRegisteredHousehold) {
+        toast('Enregistrez d’abord votre foyer pour continuer.');
+        v = 'foyer';
+      } else if (!isCousinadeAdmin() && v !== 'foyer' && v !== 'sondage' && v !== 'admin' && !sessionStorage.getItem('cousinade_voted')) {
+        toast('🗳 Répondez d’abord au sondage pour accéder au reste du site !');
         v = 'sondage';
       }
       document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
@@ -1658,14 +1688,12 @@ function renderAdminCousinadeControls() {
       </select>
       <button class="btn ghost small" onclick="createCousinadeFromAdmin()">＋ Nouvelle cousinade</button>
       <button class="btn ghost small" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
-      <button class="btn ghost small" onclick="openInvitationModal('admin')">♙ Inviter un administrateur</button>
     </div>`;
   } else {
     const c = availableCousinades[0] || { name: activeCousinadeSlug };
     host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
       <p class="lead" style="font-size:13px;margin:0">Administration familiale : ${esc(c.name || activeCousinadeSlug)}</p>
       <button class="btn ghost small" type="button" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
-      <button class="btn ghost small" type="button" onclick="openInvitationModal('admin')">♙ Inviter un administrateur</button>
       <button class="btn ghost small" type="button" onclick="openAdminDateSettings()">📅 Modifier le choix de la date</button>
     </div>`;
   }
@@ -1748,7 +1776,7 @@ async function syncHouseholdToSupabase(f) {
     const { data: ev, error: evErr } = await supabaseClient.from('Couz_cousinades').select('id').eq('slug', COUSINADE_SLUG).single();
     if (evErr) throw evErr; activeCousinadeId = ev.id;
   }
-  if (!code || code.length < 4) throw new Error('Choisissez un code de connexion d’au moins 4 caractères.');
+  if (!code || code.length < 8) throw new Error('Choisissez un code de connexion d’au moins 8 caractères.');
   const { data, error } = await supabaseClient.rpc('Couz_upsert_foyer_v2', {
     p_slug: COUSINADE_SLUG, p_access_token: accessToken, p_first_name: f.prenom, p_last_name: f.nom,
     p_spouse: f.conjoint || '', p_email: f.email || '', p_children: f.enfants || [],
@@ -1762,7 +1790,7 @@ function saveFoyer() {
   const prenom = foPrenom.value.trim(), nom = foNom.value.trim() || 'Grandclément';
   const code = document.getElementById('foCode').value || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG);
   if (!prenom) return toast('Indiquez votre prénom 🙂');
-  if (!code || code.length < 4) return toast('Choisissez un code de connexion d’au moins 4 caractères.');
+  if (!code || code.length < 8) return toast('Choisissez un code de connexion d’au moins 8 caractères.');
   let f = myFamily();
   if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
   Object.assign(f, { prenom, nom, conjoint: foConjoint.value.trim(), email: foEmail.value.trim(),
@@ -1770,7 +1798,7 @@ function saveFoyer() {
   localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, code);
   sessionStorage.setItem('cousinade_prenom', prenom);
   save(); renderAll();
-  syncHouseholdToSupabase(f).then(() => toast('✓ Foyer enregistré et synchronisé dans Supabase.'))
+  syncHouseholdToSupabase(f).then(() => { sessionStorage.setItem('cousinade_family_id', String(f.supabase_id)); toast('✓ Foyer enregistré et synchronisé dans Supabase.'); })
     .catch(err => toast('Foyer enregistré localement ; synchronisation impossible : ' + (err.message || err)));
 }
 // Boîtes de dialogue cohérentes : aucun prompt/confirm natif du navigateur.
@@ -1831,6 +1859,25 @@ async function connectHousehold() {
     });
     if (error) throw error;
     const h = data.foyer; activeCousinadeId = data.cousinade_id;
+    sessionStorage.setItem('cousinade_family_id', String(h.id));
+    // Si ce foyer a reçu les droits admin, la fonction Edge synchronise son code
+    // comme mot de passe Auth et lie son compte à Couz_admins_famille.
+    try {
+      const { data: householdAuth, error: householdAuthError } = await supabaseClient.functions.invoke('couz-household-auth', {
+        body: { action: 'login', slug: COUSINADE_SLUG, email, access_code: code }
+      });
+      if (!householdAuthError && householdAuth?.is_admin) {
+        const { error: signInError } = await supabaseClient.auth.signInWithPassword({ email: householdAuth.auth_email, password: code });
+        if (signInError) throw signInError;
+        currentAdminRole = 'family';
+        activeCousinadeId = data.cousinade_id;
+        activeCousinadeSlug = COUSINADE_SLUG;
+        availableCousinades = [{ id: data.cousinade_id, slug: COUSINADE_SLUG, name: DB.event?.title || COUSINADE_SLUG }];
+        sessionStorage.setItem('cousinade_admin', '1');
+      }
+    } catch (adminAuthError) {
+      console.warn('Synchronisation Auth administrateur familial différée :', adminAuthError.message || adminAuthError);
+    }
     if (data.payload) DB = migrate(data.payload);
     let f = DB.families.find(x => x.supabase_id === h.id || (x.prenom === h.first_name && x.nom === h.last_name));
     if (!f) { f = { id: uid(), choix: {} }; DB.families.push(f); }
@@ -1847,7 +1894,7 @@ async function connectHousehold() {
     }
     sessionStorage.setItem('cousinade_prenom', h.first_name || '');
     save(); renderAll(); renderRecap?.();
-    toast(`Ravi de vous revoir, foyer ${h.first_name} ${h.last_name} !`);
+    toast(currentAdminRole === 'family' ? `Bienvenue ${h.first_name}, accès administrateur activé.` : `Ravi de vous revoir, foyer ${h.first_name} ${h.last_name} !`);
   } catch (e) {
     if (codeError) codeError.textContent = 'Connexion impossible : vérifiez votre adresse e-mail et votre code.';
     console.warn('Connexion foyer:', e);
@@ -1871,7 +1918,7 @@ async function restoreRememberedHousehold() {
     Object.assign(f, { supabase_id:h.id, prenom:h.first_name, nom:h.last_name, conjoint:h.spouse || '', email:h.email || '', enfants:h.children || [], photo:h.photo_url || f.photo || '' });
     sessionStorage.setItem('cousinade_prenom',f.prenom);
     sessionStorage.setItem('cousinade_nom',f.nom);
-    sessionStorage.setItem('cousinade_family_id',String(f.id));
+    sessionStorage.setItem('cousinade_family_id',String(h.id));
     const votedDates = Object.entries(DB.poll?.votes || {}).filter(([date, voters]) => (voters || []).some(v => v.prenom === f.prenom && v.nom === f.nom)).map(([date]) => date);
     if (votedDates.length) { sessionStorage.setItem('cousinade_voted','1'); sessionStorage.setItem('cousinade_poll',JSON.stringify(votedDates)); }
     save();
@@ -2031,7 +2078,7 @@ async function saveFoyer() {
     if (!prenom) return showRequiredBubble('foPrenom','Champ obligatoire : indiquez votre prénom pour continuer.');
     if (!email) return showRequiredBubble('foEmail','Champ obligatoire : indiquez votre adresse e-mail.');
     if (!foEmail.checkValidity()) return showRequiredBubble('foEmail','Adresse e-mail invalide. Vérifiez le format (ex. nom@domaine.fr).');
-    if (!code || code.length < 4) return showRequiredBubble('foCode','Champ obligatoire : choisissez un code de connexion de 4 caractères minimum.');
+    if (!code || code.length < 8) return showRequiredBubble('foCode','Choisissez un code de connexion de 8 caractères minimum. Ce code servira aussi de mot de passe administrateur si nécessaire.');
   }
   ['foPrenom','foEmail','foCode'].forEach(clearRequiredBubble);
   const effectiveFirstName = prenom || '';
@@ -2047,7 +2094,7 @@ async function saveFoyer() {
     if (code) localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG,code);
     sessionStorage.setItem('cousinade_prenom',f.prenom);
     sessionStorage.setItem('cousinade_nom',f.nom);
-    sessionStorage.setItem('cousinade_family_id',String(f.id));
+    sessionStorage.setItem('cousinade_family_id',String(h.id));
   }
   const remember = document.getElementById('rememberHousehold')?.checked === true;
   if (remember) localStorage.setItem(householdRememberKey(),'1');

@@ -171,3 +171,31 @@ npx supabase functions deploy couz-admin-password --project-ref VOTRE_PROJECT_RE
 ```
 
 Le mot de passe n'est jamais stocké dans une table `Couz_` : Supabase Auth le conserve sous forme de hash. La clé `service_role` reste côté Edge Function uniquement.
+
+
+## Accès administrateur simplifié par foyer
+
+La gestion des administrateurs familiaux est désormais rattachée à `Couz_foyers` : depuis la liste des membres inscrits, le bouton **Ajouter admin** attribue le rôle au foyer et devient **Retirer admin**. Le bouton d'invitation d'administrateur est masqué. Le code de connexion du foyer sert de mot de passe Auth technique uniquement pour les foyers auxquels le rôle admin a été attribué.
+
+### Migration SQL
+
+Exécuter le bloc ajouté à la fin de `supabase.sql` dans le SQL Editor Supabase. Il ajoute `foyer_id`, la table de liaison `Couz_foyer_auth`, la fonction `Couz_definir_admin_foyer` et la fonction de recherche Auth réservée à `service_role`.
+
+### Déploiement Edge
+
+Déployer la nouvelle fonction :
+
+```bash
+npx supabase functions deploy couz-household-auth --project-ref ypzhlreiytyblbiwndoo
+```
+
+Elle utilise les secrets Supabase Edge `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`. La clé service_role ne doit jamais être exposée dans le navigateur. Une adresse Auth technique distincte est générée pour chaque foyer/cousinade : aucun compte Auth existant utilisé par une autre application Creamaxx n’est modifié. L’e-mail réel reste celui affiché dans l’application.
+
+### Parcours
+
+1. Un administrateur attribue le rôle au foyer depuis **Membres inscrits**.
+2. Le responsable du foyer se connecte avec son e-mail et son code foyer.
+3. La fonction Edge crée ou synchronise son identité Auth, puis lie cette identité au rôle familial.
+4. Il peut ouvrir l'onglet Administration avec les mêmes identifiants.
+
+Les utilisateurs ordinaires continuent à enregistrer leur foyer puis à répondre au sondage avant d'accéder aux autres rubriques.
