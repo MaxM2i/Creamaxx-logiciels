@@ -491,3 +491,69 @@ begin
 end; $$;
 revoke all on function public."Couz_supprimer_admin_famille"(text,uuid) from public;
 grant execute on function public."Couz_supprimer_admin_famille"(text,uuid) to authenticated;
+
+
+-- Messagerie interne participant -> administrateurs (aucun e-mail envoyé).
+create table if not exists public."Couz_messages_organisateur" (
+  id uuid primary key default gen_random_uuid(),
+  cousinade_id uuid not null references public."Couz_cousinades"(id) on delete cascade,
+  sender_name text not null,
+  sender_email text not null,
+  message text not null,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+alter table public."Couz_messages_organisateur" enable row level security;
+revoke all on public."Couz_messages_organisateur" from anon, authenticated;
+
+create or replace function public."Couz_envoyer_message_organisateur"(
+  p_slug text, p_name text, p_email text, p_message text
+) returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare v_cousinade uuid; v_id uuid;
+begin
+  select id into v_cousinade from public."Couz_cousinades" where slug = p_slug limit 1;
+  if v_cousinade is null then raise exception 'Cousinade introuvable'; end if;
+  if length(trim(coalesce(p_name,''))) < 2 or position('@' in coalesce(p_email,'')) < 2
+     or length(trim(coalesce(p_message,''))) < 3 then raise exception 'Informations du message incomplètes'; end if;
+  insert into public."Couz_messages_organisateur"(cousinade_id,sender_name,sender_email,message)
+  values(v_cousinade,left(trim(p_name),160),left(trim(p_email),254),left(trim(p_message),4000))
+  returning id into v_id;
+  return v_id;
+end; $$;
+revoke all on function public."Couz_envoyer_message_organisateur"(text,text,text,text) from public;
+grant execute on function public."Couz_envoyer_message_organisateur"(text,text,text,text) to anon, authenticated;
+
+create or replace function public."Couz_lister_messages_organisateur"(p_cousinade_id uuid)
+returns table(id uuid,sender_name text,sender_email text,message text,created_at timestamptz,read_at timestamptz)
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not (public."Couz_est_admin_global"() or exists (
+    select 1 from public."Couz_admins_famille" a
+    where a.user_id = auth.uid() and a.cousinade_id = p_cousinade_id
+  )) then raise exception 'Accès administrateur requis'; end if;
+  return query select m.id,m.sender_name,m.sender_email,m.message,m.created_at,m.read_at
+  from public."Couz_messages_organisateur" m where m.cousinade_id=p_cousinade_id
+  order by m.created_at desc limit 100;
+end; $$;
+revoke all on function public."Couz_lister_messages_organisateur"(uuid) from public;
+grant execute on function public."Couz_lister_messages_organisateur"(uuid) to authenticated;
+
+create or replace function public."Couz_marquer_message_lu"(p_message_id uuid)
+returns boolean language plpgsql security definer set search_path = public
+as $$
+declare v_cousinade uuid;
+begin
+  select cousinade_id into v_cousinade from public."Couz_messages_organisateur" where id=p_message_id;
+  if v_cousinade is null then return false; end if;
+  if not (public."Couz_est_admin_global"() or exists (
+    select 1 from public."Couz_admins_famille" a
+    where a.user_id=auth.uid() and a.cousinade_id=v_cousinade
+  )) then raise exception 'Accès administrateur requis'; end if;
+  update public."Couz_messages_organisateur" set read_at=coalesce(read_at,now()) where id=p_message_id;
+  return true;
+end; $$;
+revoke all on function public."Couz_marquer_message_lu"(uuid) from public;
+grant execute on function public."Couz_marquer_message_lu"(uuid) to authenticated;

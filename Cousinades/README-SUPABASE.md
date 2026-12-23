@@ -140,3 +140,16 @@ Après reconnexion, les informations du foyer ainsi que les votes et les menus d
 Les votes restent modifiables tant que le sondage est ouvert. Les menus restent modifiables avant la date butoir configurée et tant que le paiement du foyer n'a pas été validé par l'organisateur. Un paiement simplement déclaré n'est pas considéré comme validé.
 
 **Mise à jour Supabase requise :** réexécuter `supabase.sql` dans le SQL Editor. Cette version ajoute uniquement la fonction RPC `Couz_reconnecter_foyer`, qui vérifie le jeton du foyer et restitue ses informations et le contenu de la cousinade. Elle n'ajoute ni ne modifie de table Creamaxx.
+
+
+## Messagerie interne et accès administrateurs
+
+Le fichier `supabase.sql` ajoute la boîte de réception interne `Couz_messages_organisateur` et ses RPC. Les messages des participants ne déclenchent plus de notification e-mail : ils apparaissent dans le panneau « Messages des participants » de l’onglet Administration. Les administrateurs peuvent actualiser la liste et marquer un message comme lu.
+
+Pour créer ou promouvoir un administrateur familial avec le mot de passe choisi par le super-administrateur, déployer également la fonction Edge :
+
+```bash
+npx supabase functions deploy couz-admin-password --project-ref VOTRE_PROJECT_REF
+```
+
+La fonction utilise les secrets Supabase `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY` fournis automatiquement à l'environnement Edge. Ne jamais placer la clé `service_role` dans le navigateur. Seul un utilisateur présent dans `Couz_admins_global` peut appeler cette fonction. Le formulaire demande le prénom, l'adresse e-mail et le mot de passe initial (par défaut `GloireAmax`, à changer idéalement pour un mot de passe unique). Le compte Auth est créé ou son mot de passe est mis à jour, puis les droits sont attribués à la cousinade sélectionnée.

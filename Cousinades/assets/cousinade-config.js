@@ -442,16 +442,21 @@ function assignFamilyAdmin() {
       const errorBox = document.getElementById('assignFamilyAdminError');
       const submit = document.querySelector('#assignFamilyAdminForm button[type="submit"]');
       if (!email) return;
+      if (!document.getElementById('familyAdminFirstName')?.value.trim()) { errorBox.textContent = 'Indiquez le prénom de l’administrateur.'; return; }
       submit.disabled = true; submit.textContent = 'Invitation…'; errorBox.textContent = '';
       try {
         requireSupabase();
-        const { error } = await supabaseClient.rpc('Couz_inviter_admin_famille', { p_email: email, p_cousinade_id: activeCousinadeId });
-        if (error) throw error;
-        const { error: authError } = await supabaseClient.auth.signInWithOtp({ email, options: { emailRedirectTo: currentCousinadeInviteUrl() } });
+        const password = document.getElementById('familyAdminPassword')?.value || '';
+        if (password.length < 8) throw new Error('Le mot de passe doit contenir au moins 8 caractères.');
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        const { error: authError } = await supabaseClient.functions.invoke('couz-admin-password', {
+          body: { email, password, first_name: document.getElementById('familyAdminFirstName')?.value.trim(), cousinade_id: activeCousinadeId },
+          headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}
+        });
         if (authError) throw authError;
         closeAdminModal('assignFamilyAdminModal');
         await loadAdminAccounts();
-        toast('Invitation envoyée. La personne doit ouvrir le lien reçu par e-mail pour activer son accès.');
+        toast('Compte administrateur créé ou mis à jour avec le mot de passe défini.');
       } catch (error) {
         errorBox.textContent = 'Invitation impossible : ' + (error.message || error);
       } finally { submit.disabled = false; submit.textContent = 'Inviter et attribuer les droits'; }
@@ -1426,14 +1431,14 @@ async function sendOrganizerMessage(event) {
   if (submit) { submit.disabled = true; submit.textContent = 'Envoi…'; }
   errorBox.textContent = '';
   try {
-    if (!supabaseReady || !supabaseClient) throw new Error('Le service de messagerie n’est pas configuré.');
-    const { error } = await supabaseClient.functions.invoke('couz-notifications', {
-      body: { slug: COUSINADE_SLUG, type: 'participant_message', details: { name, email, message } }
+    if (!supabaseReady || !supabaseClient) throw new Error('La messagerie interne n’est pas configurée.');
+    const { error } = await supabaseClient.rpc('Couz_envoyer_message_organisateur', {
+      p_slug: COUSINADE_SLUG, p_name: name, p_email: email, p_message: message
     });
     if (error) throw error;
     closeAdminModal('organizerMessageModal');
     document.getElementById('organizerMessageBody').value = '';
-    toast('Message envoyé à l’organisateur. Merci !');
+    toast('Message transmis aux administrateurs dans leur boîte de réception.');
   } catch (e) { errorBox.textContent = 'Envoi impossible : ' + (e.message || e); }
   finally { if (submit) { submit.disabled = false; submit.textContent = 'Envoyer le message'; } }
 }
@@ -1511,10 +1516,29 @@ async function ensureAdminAccess() {
   const bar = document.getElementById('adminSessionBar');
   if (bar) {
     bar.style.display = 'block';
-    bar.innerHTML = `👋 Bienvenue, <b>${esc(user.email || 'administrateur')}</b>${currentAdminRole === 'global' ? ` · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button>` : ''} · <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+    const adminFirstName = user.user_metadata?.first_name || user.user_metadata?.prenom || (user.email || 'administrateur').split('@')[0];
+    bar.innerHTML = `👋 Bienvenue, <b>${esc(adminFirstName)}</b>${currentAdminRole === 'global' ? ` · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button>` : ''} · <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
   }
+  await loadAdminInbox();
   if (!saved?.payload) save(); // Première migration automatique des données locales vers les tables Couz_.
 }
+async function loadAdminInbox() {
+  const host = document.getElementById('adminInboxList');
+  if (!host || !currentAdminRole || !activeCousinadeId) return;
+  try {
+    const { data, error } = await supabaseClient.rpc('Couz_lister_messages_organisateur', { p_cousinade_id: activeCousinadeId });
+    if (error) throw error;
+    const rows = data || [];
+    const count = document.getElementById('adminInboxCount'); if (count) count.textContent = String(rows.filter(x => !x.read_at).length);
+    host.innerHTML = rows.length ? rows.map(m => `<article style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(m.sender_name)}</b><small>${new Date(m.created_at).toLocaleString('fr-FR')}</small></div><div>${esc(m.sender_email)}</div><p style="white-space:pre-wrap;margin:8px 0">${esc(m.message)}</p><button class="btn ghost small" onclick="markOrganizerMessageRead('${m.id}')">${m.read_at ? 'Lu' : 'Marquer comme lu'}</button></article>`).join('') : 'Aucun message pour le moment.';
+  } catch (e) { host.textContent = 'Messagerie indisponible : ' + (e.message || e); }
+}
+async function markOrganizerMessageRead(id) {
+  const { error } = await supabaseClient.rpc('Couz_marquer_message_lu', { p_message_id: id });
+  if (error) toast('Impossible de mettre à jour le message : ' + error.message);
+  else loadAdminInbox();
+}
+
 function updateAdminDateFields() {
   const mode = document.getElementById('adminDateMode')?.value || 'poll';
   const fixedBox = document.getElementById('adminFixedDateBox');
@@ -1590,8 +1614,8 @@ function toggleAdminPreview() {
   renderAdminCousinadeControls();
   const bar = document.getElementById('adminSessionBar');
   if (bar) {
-    const email = bar.querySelector('b')?.textContent || 'administrateur';
-    bar.innerHTML = `👋 Bienvenue, <b>${esc(email)}</b>${currentAdminRole === 'global' ? ` · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button>` : ''} · <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
+    const firstName = bar.querySelector('b')?.textContent || 'administrateur';
+    bar.innerHTML = `👋 Bienvenue, <b>${esc(firstName)}</b>${currentAdminRole === 'global' ? ` · <button class="btn ghost small" onclick="toggleAdminPreview()">${adminPreviewMode ? 'Quitter la vue administrateur familial' : 'Voir comme un administrateur familial'}</button>` : ''} · <button class="btn danger small" onclick="logoutAdmin()">Déconnexion</button>`;
   }
   toast(adminPreviewMode ? 'Aperçu : interface d’un administrateur familial.' : 'Vue administrateur global rétablie.');
 }
@@ -1758,15 +1782,23 @@ function showConfirmModal(title, message) {
 
 async function connectHousehold() {
   if (!supabaseReady) return toast('La connexion Supabase n’est pas configurée.');
-  const credentials = await showFormModal('Connexion à votre foyer', [
-    { name: 'email', label: 'Adresse e-mail enregistrée pour ce foyer', type: 'email', required: true, autocomplete: 'email' },
-    { name: 'code', label: 'Code de connexion du foyer', type: 'password', required: true, autocomplete: 'current-password' },
-    { name: 'remember', label: 'Se souvenir de moi sur cet appareil', type: 'checkbox', checked: false }
-  ]);
-  if (!credentials) return;
+  const emailEl = document.getElementById('foEmail');
+  const codeEl = document.getElementById('foCode');
+  const emailError = document.getElementById('foEmailError');
+  const codeError = document.getElementById('foCodeError');
+  if (emailError) emailError.textContent = '';
+  if (codeError) codeError.textContent = '';
+  const email = (emailEl?.value || '').trim();
+  const code = codeEl?.value || '';
+  let valid = true;
+  if (!email) { if (emailError) emailError.textContent = 'Veuillez renseigner votre adresse e-mail.'; valid = false; }
+  else if (!emailEl.checkValidity()) { if (emailError) emailError.textContent = 'Cette adresse e-mail ne semble pas valide.'; valid = false; }
+  if (!code) { if (codeError) codeError.textContent = 'Veuillez renseigner votre code de connexion.'; valid = false; }
+  if (!valid) { (emailError?.textContent ? emailEl : codeEl)?.focus(); return; }
+  const remember = !!document.getElementById('rememberHousehold')?.checked;
   try {
     const { data, error } = await supabaseClient.rpc('Couz_connecter_foyer', {
-      p_slug: COUSINADE_SLUG, p_email: credentials.email.trim(), p_access_code: credentials.code
+      p_slug: COUSINADE_SLUG, p_email: email, p_access_code: code
     });
     if (error) throw error;
     const h = data.foyer; activeCousinadeId = data.cousinade_id;
@@ -1774,19 +1806,23 @@ async function connectHousehold() {
     let f = DB.families.find(x => x.supabase_id === h.id || (x.prenom === h.first_name && x.nom === h.last_name));
     if (!f) { f = { id: uid(), choix: {} }; DB.families.push(f); }
     Object.assign(f, { supabase_id: h.id, prenom: h.first_name, nom: h.last_name, conjoint: h.spouse || '',
-      email: h.email || '', enfants: h.children || [], photo: h.photo_url || f.photo || '', access_code: credentials.code });
-    storeHouseholdToken(f, data.access_token, credentials.remember === true);
-    localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, credentials.code);
-    sessionStorage.setItem('cousinade_prenom', f.prenom);
-    sessionStorage.setItem('cousinade_nom', f.nom);
-    sessionStorage.setItem('cousinade_family_id', String(f.id));
-    const votedDates = Object.entries(DB.poll?.votes || {}).filter(([date, voters]) => (voters || []).some(v => v.prenom === f.prenom && v.nom === f.nom)).map(([date]) => date);
-    if (votedDates.length) { sessionStorage.setItem('cousinade_voted','1'); sessionStorage.setItem('cousinade_poll',JSON.stringify(votedDates)); }
-    else { sessionStorage.removeItem('cousinade_voted'); sessionStorage.removeItem('cousinade_poll'); }
-    foyerEditing = false;
-    save(); renderAll(); go('foyer');
-    toast('Ravi de vous revoir, foyer ' + f.prenom + ' ' + f.nom + ' !');
-  } catch (e) { toast('Connexion au foyer impossible : ' + (e.message || e)); }
+      email: h.email || email, enfants: h.children || [], photo: h.photo_url || f.photo || '', access_code: code });
+    localStorage.setItem('cousinade_household_id_' + COUSINADE_SLUG, h.id);
+    if (remember) {
+      localStorage.setItem('cousinade_remember_household_' + COUSINADE_SLUG, '1');
+      localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, code);
+    } else {
+      localStorage.removeItem('cousinade_remember_household_' + COUSINADE_SLUG);
+      localStorage.removeItem('cousinade_foyer_code_' + COUSINADE_SLUG);
+      sessionStorage.setItem('cousinade_household_session_' + COUSINADE_SLUG, h.id);
+    }
+    sessionStorage.setItem('cousinade_prenom', h.first_name || '');
+    save(); renderAll(); renderRecap?.();
+    toast(`Ravi de vous revoir, foyer ${h.first_name} ${h.last_name} !`);
+  } catch (e) {
+    if (codeError) codeError.textContent = 'Connexion impossible : vérifiez votre adresse e-mail et votre code.';
+    console.warn('Connexion foyer:', e);
+  }
 }
 
 
