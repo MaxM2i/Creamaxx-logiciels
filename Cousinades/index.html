@@ -1100,11 +1100,11 @@
         <input id="familyAdminFirstName" type="text" autocomplete="given-name" placeholder="Prénom" required />
         <label for="familyAdminPassword">Mot de passe administrateur initial</label>
         <input id="familyAdminPassword" type="password" minlength="8" value="GloireAmax" autocomplete="new-password" required />
-        <p class="admin-modal-help">Le super-administrateur définit le mot de passe initial. La personne pourra ensuite le modifier depuis son compte.</p>
+        <p class="admin-modal-help">Un administrateur autorisé définit le mot de passe initial. Le compte est activé immédiatement et la personne se connecte avec son e-mail et ce mot de passe.</p>
         <div id="assignFamilyAdminError" class="admin-modal-help" role="alert"></div>
         <div class="admin-modal-actions">
           <button class="btn ghost" type="button" onclick="closeAdminModal('assignFamilyAdminModal')">Annuler</button>
-          <button class="btn" type="submit">Inviter et attribuer les droits</button>
+          <button class="btn" type="submit">Ajouter l’administrateur</button>
         </div>
       </form>
     </div>

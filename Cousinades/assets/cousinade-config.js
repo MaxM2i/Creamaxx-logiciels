@@ -349,7 +349,7 @@ function updateInvitationMessage() {
 }
 function openInvitationModal(kind = 'member') {
   if (kind === 'admin') {
-    if (currentAdminRole !== 'global') return toast('Seul le super-administrateur peut ajouter ou promouvoir un administrateur familial.');
+    if (!currentAdminRole) return toast('Accès administrateur requis.');
     assignFamilyAdmin();
     return;
   }
@@ -433,7 +433,7 @@ async function submitInvitation(event) {
 }
 
 function assignFamilyAdmin() {
-      if (currentAdminRole !== 'global' || !activeCousinadeId) return;
+      if (!currentAdminRole || !activeCousinadeId) return;
       const selected = availableCousinades.find(c => c.id === activeCousinadeId);
       document.getElementById('assignFamilyAdminCousinade').textContent = selected?.name || activeCousinadeSlug;
       document.getElementById('familyAdminEmail').value = '';
@@ -444,13 +444,13 @@ function assignFamilyAdmin() {
     }
     async function submitAssignFamilyAdmin(event) {
       event.preventDefault();
-      if (currentAdminRole !== 'global' || !activeCousinadeId) return;
+      if (!currentAdminRole || !activeCousinadeId) return;
       const email = document.getElementById('familyAdminEmail').value.trim();
       const errorBox = document.getElementById('assignFamilyAdminError');
       const submit = document.querySelector('#assignFamilyAdminForm button[type="submit"]');
       if (!email) return;
       if (!document.getElementById('familyAdminFirstName')?.value.trim()) { errorBox.textContent = 'Indiquez le prénom de l’administrateur.'; return; }
-      submit.disabled = true; submit.textContent = 'Invitation…'; errorBox.textContent = '';
+      submit.disabled = true; submit.textContent = 'Création…'; errorBox.textContent = '';
       try {
         requireSupabase();
         const password = document.getElementById('familyAdminPassword')?.value || '';
@@ -460,13 +460,17 @@ function assignFamilyAdmin() {
           body: { email, password, first_name: document.getElementById('familyAdminFirstName')?.value.trim(), cousinade_id: activeCousinadeId },
           headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}
         });
-        if (authError) throw authError;
+        if (authError) {
+          let detail = authError.message || String(authError);
+          try { const payload = await authError.context?.json?.(); if (payload?.error) detail = payload.error; } catch (_) {}
+          throw new Error(detail);
+        }
         closeAdminModal('assignFamilyAdminModal');
         await loadAdminAccounts();
         toast('Compte administrateur créé ou mis à jour avec le mot de passe défini.');
       } catch (error) {
         errorBox.textContent = 'Invitation impossible : ' + (error.message || error);
-      } finally { submit.disabled = false; submit.textContent = 'Inviter et attribuer les droits'; }
+      } finally { submit.disabled = false; submit.textContent = 'Ajouter l’administrateur'; }
     }
 
     function renderAdminCousinadeControls() {
@@ -498,6 +502,7 @@ function assignFamilyAdmin() {
         host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
           <p class="lead" style="font-size:13px;margin:0">Administration familiale : ${esc(c?.name || activeCousinadeSlug)}</p>
           <button class="btn ghost small" type="button" onclick="openInvitationModal('member')">✉ Inviter un membre</button>
+          <button class="btn ghost small" type="button" onclick="openInvitationModal('admin')">♙ Ajouter un administrateur</button>
           <button class="btn ghost small" type="button" onclick="openAdminDateSettings()">📅 Modifier le choix de la date</button>
         </div>`;
       }
