@@ -199,3 +199,12 @@ Elle utilise les secrets Supabase Edge `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `S
 4. Il peut ouvrir l'onglet Administration avec les mêmes identifiants.
 
 Les utilisateurs ordinaires continuent à enregistrer leur foyer puis à répondre au sondage avant d'accéder aux autres rubriques.
+
+
+## Correctif galerie photos — liens Google Drive et suppression par auteur
+
+- Les liens Google Drive de partage (`/file/d/.../view`, `open?id=...`, `uc?id=...`) sont convertis en URL d'image `uc?export=view&id=...` pour l'affichage dans la galerie. Le fichier doit rester accessible à « Toute personne disposant du lien » en lecteur.
+- Les nouvelles photos sont associées au foyer qui les a publiées. Un membre ne voit le bouton de suppression que sur ses propres photos ; un administrateur peut supprimer toutes les photos.
+- La fonction RPC `Couz_sauver_donnees_foyer` vérifie également côté base qu'un foyer ne retire pas les photos d'un autre foyer. Les administrateurs conservent la suppression globale via leur accès admin.
+- Pour une installation Supabase existante, exécuter `migration-photos-auteur-suppression.sql` dans le SQL Editor. Pour une nouvelle installation, `supabase.sql` contient déjà la fonction mise à jour.
+- Les photos historiques sans identifiant de foyer restent supprimables par un administrateur ; leur auteur historique ne peut pas être déduit automatiquement.

@@ -1258,29 +1258,62 @@ function renderRecap() {
     /* ═════════ PHOTOS ═════════ */
     function photoDisplayUrl(url) {
       const raw = String(url || '').trim();
-      const id = raw.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/)?.[1]
-        || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/)?.[1];
-      return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w1600` : raw;
+      // Google Drive partage un lien de consultation, pas une URL d'image directe.
+      // On extrait l'ID puis on utilise l'endpoint de contenu compatible avec <img>.
+      const patterns = [
+        /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/,
+        /drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/,
+        /drive\.google\.com\/uc\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/,
+        /drive\.google\.com\/thumbnail\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/,
+        /[?&]id=([a-zA-Z0-9_-]+)/
+      ];
+      let id = null;
+      for (const re of patterns) { const m = raw.match(re); if (m) { id = m[1]; break; } }
+      return id ? `https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}` : raw;
+    }
+    function photoCanDelete(photo) {
+      if (isCousinadeAdmin()) return true;
+      const family = myFamily();
+      return !!(family?.supabase_id && photo?.household_id && String(family.supabase_id) === String(photo.household_id));
     }
     function renderPhotos() {
-      document.getElementById('phGrid').innerHTML = DB.photos.map(p => `
-    <div class="ph">${p.url ? `<img src="${esc(photoDisplayUrl(p.url))}" alt="photo" loading="lazy" onerror="this.style.display='none';this.parentElement.insertAdjacentHTML('afterbegin','<span style=&quot;color:var(--muted);padding:12px&quot;>Photo inaccessible — vérifiez le partage Google Drive</span>')"/>` : '<span style="color:var(--muted);font-size:13px">📸 ' + esc(p.who) + '</span>'}
-      <div class="who">${esc(p.who)}</div></div>`).join('');
+      const grid = document.getElementById('phGrid'); if (!grid) return;
+      grid.innerHTML = DB.photos.map(p => `
+    <div class="ph" data-photo-id="${esc(p.id)}">${p.url ? `<img src="${esc(photoDisplayUrl(p.url))}" alt="Photo partagée" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentElement.insertAdjacentHTML('afterbegin','<span style=&quot;color:var(--muted);padding:12px&quot;>Photo inaccessible — vérifiez que le partage Drive autorise toute personne disposant du lien.</span>')"/>` : '<span style="color:var(--muted);font-size:13px">📸 ' + esc(p.who) + '</span>'}
+      <div class="who">${esc(p.who || 'Anonyme')}${photoCanDelete(p) ? ` <button type="button" class="btn danger small" style="float:right;padding:4px 8px" onclick="deletePhoto('${esc(p.id)}')">Supprimer</button>` : ''}</div></div>`).join('');
+    }
+    function currentPhotoAuthor() {
+      const family = myFamily();
+      return { household_id: family?.supabase_id || null, who: document.getElementById('phWho')?.value.trim() || family?.prenom || sessionStorage.getItem('cousinade_prenom') || 'Anonyme' };
     }
     function addPhoto() {
-      const url = document.getElementById('phUrl').value.trim(), who = document.getElementById('phWho').value.trim() || 'Anonyme';
+      const url = document.getElementById('phUrl').value.trim();
       if (!url) return toast("Collez une URL ou importez un fichier");
-      DB.photos.unshift({ id: uid(), url, who }); save(); renderPhotos();
+      const author = currentPhotoAuthor();
+      DB.photos.unshift({ id: uid(), url, who: author.who, household_id: author.household_id });
+      save(); renderPhotos();
       document.getElementById('phUrl').value = ''; toast('✓ Photo ajoutée');
     }
     function importPhoto(ev) {
       const file = ev.target.files[0]; if (!file) return;
+      if (!file.type.startsWith('image/')) { ev.target.value = ''; return toast('Veuillez choisir un fichier image.'); }
+      if (file.size > 8 * 1024 * 1024) { ev.target.value = ''; return toast('Image trop volumineuse (8 Mo maximum).'); }
       const rd = new FileReader();
       rd.onload = () => {
-        DB.photos.unshift({ id: uid(), url: rd.result, who: document.getElementById('phWho').value.trim() || 'Anonyme' });
-        save(); renderPhotos(); toast('✓ Photo importée');
+        const author = currentPhotoAuthor();
+        DB.photos.unshift({ id: uid(), url: rd.result, who: author.who, household_id: author.household_id });
+        save(); renderPhotos(); ev.target.value = ''; toast('✓ Photo importée');
       };
+      rd.onerror = () => toast('Impossible de lire ce fichier.');
       rd.readAsDataURL(file);
+    }
+    async function deletePhoto(id) {
+      const photo = DB.photos.find(p => String(p.id) === String(id));
+      if (!photo) return;
+      if (!photoCanDelete(photo)) return toast('Vous ne pouvez supprimer que vos propres photos.');
+      if (!await showConfirmModal('Supprimer cette photo', 'Cette suppression sera définitive. Continuer ?')) return;
+      DB.photos = DB.photos.filter(p => String(p.id) !== String(id));
+      save(); renderPhotos(); toast('Photo supprimée.');
     }
 
     /* ═════════ OPTIONS ═════════ */
