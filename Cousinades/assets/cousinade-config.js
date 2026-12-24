@@ -1261,8 +1261,23 @@ function renderRecap() {
     const GOOGLE_DRIVE_API_KEY = window.GOOGLE_DRIVE_API_KEY || '';
     function photoDisplayUrl(url) {
       const raw = String(url || '').trim();
-      const match = raw.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?[^#]*id=)([a-zA-Z0-9_-]+)/);
-      return match ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(match[1])}&sz=w1600` : raw;
+      if (!raw) return '';
+      // Les albums déjà enregistrés peuvent contenir les petites miniatures
+      // retournées par Drive. On demande une taille élevée pour l'affichage.
+      const driveThumbnail = raw.match(/drive\.google\.com\/thumbnail\?([^#]+)/i);
+      if (driveThumbnail) {
+        const params = new URLSearchParams(driveThumbnail[1]);
+        const id = params.get('id');
+        if (id) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w2000`;
+      }
+      const driveFile = raw.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?[^#]*id=)([a-zA-Z0-9_-]+)/i);
+      if (driveFile) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveFile[1])}&sz=w2000`;
+      // Les thumbnailLink Drive sont souvent des URL googleusercontent avec
+      // un suffixe =s220. Remplacer la taille de miniature par une taille HD.
+      if (/googleusercontent\.com/i.test(raw)) {
+        return raw.replace(/=s\d+(?:-[a-z]+)?(?=($|[?#]))/i, '=s2000');
+      }
+      return raw;
     }
     let photoLightbox = { albumId: null, index: 0 };
     function extractDriveFolderId(value) {
@@ -1272,8 +1287,10 @@ function renderRecap() {
       return null;
     }
     function driveImageUrl(file) {
-      // thumbnailLink est fourni par Drive API ; l'URL de secours utilise l'ID du fichier.
-      return file.thumbnailLink || `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.id)}&sz=w1600`;
+      // Ne pas utiliser la miniature brute (souvent limitée à ~220 px).
+      // Préférer une miniature Drive haute résolution, sans copier le fichier.
+      const fromThumbnail = file.thumbnailLink ? photoDisplayUrl(file.thumbnailLink) : '';
+      return fromThumbnail || `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.id)}&sz=w2000`;
     }
     function photoCanDelete(photo) {
       if (isCousinadeAdmin()) return true;
@@ -1335,7 +1352,7 @@ function renderRecap() {
       const grid = document.getElementById('phGrid'); if (!grid) return;
       grid.innerHTML = DB.photos.map(p => {
         const album = Array.isArray(p.photos) ? p : { ...p, photos: p.url ? [{ id: p.id, name: p.who || 'Photo', url: photoDisplayUrl(p.url) }] : [] };
-        const cover = album.photos[0]?.url || '';
+        const coverPhoto = album.photos[0] || {}; const cover = photoDisplayUrl(coverPhoto.url || coverPhoto.thumbnail || '', coverPhoto.id);
         const title = album.title || album.who || 'Album photo';
         return `<article class="photo-album" data-photo-id="${esc(album.id)}">
           <button type="button" class="photo-album-cover" onclick="openPhotoAlbum('${esc(album.id)}')" aria-label="Ouvrir ${esc(title)}">
@@ -1348,7 +1365,7 @@ function renderRecap() {
     }
     function openPhotoAlbum(albumId, index = 0) {
       const album = DB.photos.find(p => String(p.id) === String(albumId)); if (!album) return;
-      const photos = Array.isArray(album.photos) ? album.photos : (album.url ? [{ id: album.id, name: album.who || 'Photo', url: photoDisplayUrl(album.url) }] : []);
+      const photos = (Array.isArray(album.photos) ? album.photos : (album.url ? [{ id: album.id, name: album.who || 'Photo', url: album.url }] : [])).map(photo => ({ ...photo, url: photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
       if (!photos.length) return toast('Cet album ne contient aucune photo disponible.');
       photoLightbox = { albumId: album.id, index: Math.max(0, Math.min(index, photos.length - 1)) };
       renderPhotoLightbox();
@@ -1357,7 +1374,7 @@ function renderRecap() {
     function renderPhotoLightbox() {
       const box = document.getElementById('photoLightbox'); if (!box) return;
       const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album) return closePhotoLightbox();
-      const photos = Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: photoDisplayUrl(album.url) }];
+      const photos = (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
       const photo = photos[photoLightbox.index];
       box.innerHTML = `<div class="photo-lightbox-backdrop" onclick="closePhotoLightbox()"></div><div class="photo-lightbox-panel" role="dialog" aria-modal="true" aria-label="${esc(album.title || 'Album photo')}">
         <button class="photo-lightbox-close" onclick="closePhotoLightbox()" aria-label="Fermer">×</button>
