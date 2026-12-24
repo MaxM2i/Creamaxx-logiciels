@@ -1376,19 +1376,56 @@ function renderRecap() {
       const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album) return closePhotoLightbox();
       const photos = (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
       const photo = photos[photoLightbox.index];
-      box.innerHTML = `<div class="photo-lightbox-backdrop" onclick="closePhotoLightbox()"></div><div class="photo-lightbox-panel" role="dialog" aria-modal="true" aria-label="${esc(album.title || 'Album photo')}">
+      const comments = Array.isArray(photo.comments) ? photo.comments : [];
+      const driveId = photo.id && /^[a-zA-Z0-9_-]+$/.test(String(photo.id)) ? String(photo.id) : '';
+      const downloadUrl = album.type === 'drive_album' && driveId ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}` : photo.url;
+      box.innerHTML = `<div class="photo-lightbox-backdrop" onclick="closePhotoLightbox()"></div><div class="photo-lightbox-panel" id="photoLightboxPanel" role="dialog" aria-modal="true" aria-label="${esc(album.title || 'Album photo')}">
         <button class="photo-lightbox-close" onclick="closePhotoLightbox()" aria-label="Fermer">×</button>
+        <div class="photo-lightbox-tools">
+          <button type="button" class="btn small" onclick="togglePhotoFullscreen()" title="Plein écran">⛶ Plein écran</button>
+          <a class="btn small" href="${esc(downloadUrl || '#')}" target="_blank" rel="noopener" download="${esc(photo.name || 'photo')}" onclick="return photoDownloadFallback(event)">↓ Télécharger</a>
+        </div>
         <button class="photo-lightbox-arrow prev" onclick="stepPhoto(-1)" aria-label="Photo précédente" ${photos.length<2?'disabled':''}>‹</button>
         <img class="photo-lightbox-image" src="${esc(photo.url)}" alt="${esc(photo.name || '')}" referrerpolicy="no-referrer" />
         <button class="photo-lightbox-arrow next" onclick="stepPhoto(1)" aria-label="Photo suivante" ${photos.length<2?'disabled':''}>›</button>
-        <div class="photo-lightbox-caption"><strong>${esc(album.title || 'Album photo')}</strong><span>${photoLightbox.index + 1} / ${photos.length} · ${esc(photo.name || '')}</span></div></div>`;
+        <div class="photo-lightbox-caption"><strong>${esc(album.title || 'Album photo')}</strong><span>${photoLightbox.index + 1} / ${photos.length} · ${esc(photo.name || '')}</span></div>
+        <section class="photo-comments"><strong>Commentaires (${comments.length})</strong><div class="photo-comments-list">${comments.map(c=>`<p><b>${esc(c.author || 'Membre')}</b> · <span>${esc(c.text || '')}</span></p>`).join('') || '<small>Aucun commentaire pour cette photo.</small>'}</div><div class="photo-comment-form"><input id="photoCommentInput" type="text" maxlength="500" placeholder="Écrire un commentaire…" onkeydown="if(event.key==='Enter'){event.preventDefault();addPhotoComment()}"/><button type="button" class="btn small" onclick="addPhotoComment()">Envoyer</button></div></section>
+        </div>`;
+    }
+    function togglePhotoFullscreen() {
+      const panel = document.getElementById('photoLightboxPanel');
+      if (!panel) return;
+      if (document.fullscreenElement) { document.exitFullscreen?.(); return; }
+      if (panel.requestFullscreen) panel.requestFullscreen().catch(() => toast('Le plein écran n’est pas disponible sur cet appareil.'));
+      else panel.classList.toggle('photo-force-fullscreen');
+    }
+    function photoDownloadFallback(event) {
+      // Les navigateurs ignorent parfois l’attribut download sur un domaine tiers.
+      // L’ouverture de l’URL Drive permet alors de lancer le téléchargement Google.
+      const url = event.currentTarget?.getAttribute('href') || '';
+      if (!url || url === '#') { event.preventDefault(); toast('Lien de téléchargement indisponible.'); return false; }
+      return true;
+    }
+    function addPhotoComment() {
+      const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId));
+      if (!album) return;
+      if (!Array.isArray(album.photos)) album.photos = album.url ? [{ id: album.id, name: album.who || 'Photo', url: album.url }] : [];
+      const photo = album.photos[photoLightbox.index]; if (!photo) return;
+      const input = document.getElementById('photoCommentInput');
+      const value = String(input?.value || '').trim(); if (!value) return toast('Écrivez un commentaire avant de l’envoyer.');
+      const family = myFamily();
+      const author = family ? `${family.prenom || ''} ${family.nom || ''}`.trim() : (sessionStorage.getItem('cousinade_prenom') || 'Membre');
+      if (!Array.isArray(photo.comments)) photo.comments = [];
+      photo.comments.push({ id: uid(), author, household_id: family?.supabase_id || null, text: value.slice(0,500), created_at: new Date().toISOString() });
+      save(); renderPhotoLightbox();
+      const nextInput = document.getElementById('photoCommentInput'); if (nextInput) nextInput.focus();
     }
     function stepPhoto(delta) {
       const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album) return;
       const photos = Array.isArray(album.photos) ? album.photos : [album];
       photoLightbox.index = (photoLightbox.index + delta + photos.length) % photos.length; renderPhotoLightbox();
     }
-    function closePhotoLightbox() { const box = document.getElementById('photoLightbox'); if (box) { box.hidden = true; box.innerHTML = ''; } document.body.style.overflow = ''; }
+    function closePhotoLightbox() { if (document.fullscreenElement) document.exitFullscreen?.().catch?.(()=>{}); const box = document.getElementById('photoLightbox'); if (box) { box.hidden = true; box.innerHTML = ''; } document.body.style.overflow = ''; }
     document.addEventListener('keydown', e => {
       const box = document.getElementById('photoLightbox'); if (!box || box.hidden) return;
       if (e.key === 'Escape') closePhotoLightbox(); if (e.key === 'ArrowLeft') stepPhoto(-1); if (e.key === 'ArrowRight') stepPhoto(1);
