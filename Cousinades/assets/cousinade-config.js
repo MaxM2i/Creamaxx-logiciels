@@ -1502,15 +1502,41 @@ function openAdminLogin() {
   setTimeout(() => document.getElementById('adminLoginEmail').focus(), 30);
   return new Promise(resolve => { adminLoginResolver = resolve; });
 }
+async function authenticateHouseholdAdmin(email, accessCode) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const code = String(accessCode || '');
+  if (!normalizedEmail || !code) return { isAdmin: false, reason: 'Identifiants du foyer indisponibles.' };
+  const { data, error } = await supabaseClient.functions.invoke('couz-household-auth', {
+    body: { action: 'login', slug: COUSINADE_SLUG, email: normalizedEmail, access_code: code }
+  });
+  if (error) throw new Error(error.message || 'Vérification du foyer impossible.');
+  if (!data?.is_admin) return { isAdmin: false, reason: data?.error || 'Ce foyer ne possède pas de droits administrateur.' };
+  if (!data.auth_email) throw new Error('Identité administrateur technique absente de la réponse Supabase.');
+  const { error: signInError } = await supabaseClient.auth.signInWithPassword({ email: data.auth_email, password: code });
+  if (signInError) throw signInError;
+  sessionStorage.setItem('cousinade_admin', '1');
+  sessionStorage.setItem('cousinade_admin_household_email', normalizedEmail);
+  return { isAdmin: true };
+}
 async function submitAdminLogin() {
   const email = document.getElementById('adminLoginEmail').value.trim();
   const password = document.getElementById('adminLoginPassword').value;
   const errBox = document.getElementById('adminLoginError');
-  if (!email || !password) { errBox.textContent = 'Saisissez votre adresse e-mail et votre mot de passe.'; return; }
+  if (!email || !password) { errBox.textContent = 'Saisissez votre adresse e-mail et votre code de connexion.'; return; }
   try {
     requireSupabase();
-    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-    if (error) throw error;
+    // Priorité au parcours foyer : l'adresse réelle est validée par la fonction Edge,
+    // qui renvoie l'adresse technique Auth réservée à cette cousinade.
+    let householdResult;
+    try { householdResult = await authenticateHouseholdAdmin(email, password); }
+    catch (householdError) { householdResult = { isAdmin: false, reason: householdError.message }; }
+    if (!householdResult.isAdmin) {
+      // Le super-administrateur conserve ses identifiants Supabase Auth classiques.
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(householdResult.reason && !/non administrateur|ne possède pas de droits/i.test(householdResult.reason)
+        ? `${householdResult.reason} (et connexion super-administrateur impossible : ${error.message})`
+        : error.message);
+    }
     document.getElementById('adminAuthModal').style.display = 'none';
     if (adminLoginResolver) { adminLoginResolver(true); adminLoginResolver = null; }
   } catch (e) { errBox.textContent = e.message || 'Connexion impossible.'; }
@@ -1519,9 +1545,28 @@ async function ensureAdminAccess() {
   requireSupabase();
   let { data: { session } } = await supabaseClient.auth.getSession();
   if (!session) {
-    const ok = await openAdminLogin();
-    if (!ok) throw new Error('Connexion annulée.');
-    ({ data: { session } } = await supabaseClient.auth.getSession());
+    // Si le foyer est déjà connecté dans l'application, vérifier ses droits en silence.
+    // En cas de promotion récente, cette étape synchronise aussi l'identité technique.
+    const familyId = sessionStorage.getItem('cousinade_family_id') || localStorage.getItem('cousinade_household_id_' + COUSINADE_SLUG);
+    const family = (typeof myFamily === 'function' ? myFamily() : null) || {};
+    const cachedEmail = family.email || document.getElementById('foEmail')?.value || '';
+    const cachedCode = family.access_code || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG) || document.getElementById('foCode')?.value || '';
+    if (familyId && cachedEmail && cachedCode) {
+      try {
+        const householdResult = await authenticateHouseholdAdmin(cachedEmail, cachedCode);
+        if (!householdResult.isAdmin) throw new Error('Ce foyer n’a pas les droits administrateur.');
+        ({ data: { session } } = await supabaseClient.auth.getSession());
+      } catch (householdError) {
+        // Un foyer connecté mais non administrateur ne doit pas recevoir un formulaire
+        // d'identifiants administrateur : il reste sur l'espace participant.
+        if (!/non administrateur|n’a pas les droits administrateur|ne possède pas de droits/i.test(householdError.message || '')) throw householdError;
+        throw new Error('L’accès à l’administration est réservé aux administrateurs de cette cousinade.');
+      }
+    } else {
+      const ok = await openAdminLogin();
+      if (!ok) throw new Error('Connexion annulée.');
+      ({ data: { session } } = await supabaseClient.auth.getSession());
+    }
   }
   if (!session) throw new Error('Aucune session administrateur.');
   const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
@@ -1662,6 +1707,8 @@ async function submitAdminDateSettings(event) {
 async function logoutAdmin() {
   if (!await showConfirmModal('Déconnexion administrateur', 'Voulez-vous vraiment fermer votre session administrateur ?')) return;
   if (supabaseClient) await supabaseClient.auth.signOut();
+  sessionStorage.removeItem('cousinade_admin');
+  sessionStorage.removeItem('cousinade_admin_household_email');
   currentAdminRole = null; activeCousinadeId = null; adminPreviewMode = false;
   const bar = document.getElementById('adminSessionBar'); if (bar) bar.style.display = 'none';
   toast('Vous êtes déconnecté de votre compte administrateur.');
