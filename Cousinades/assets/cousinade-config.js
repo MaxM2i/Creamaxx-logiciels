@@ -2094,7 +2094,7 @@ async function saveFoyer() {
     if (code) localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG,code);
     sessionStorage.setItem('cousinade_prenom',f.prenom);
     sessionStorage.setItem('cousinade_nom',f.nom);
-    sessionStorage.setItem('cousinade_family_id',String(h.id));
+    sessionStorage.setItem('cousinade_family_id',String(f.id));
   }
   const remember = document.getElementById('rememberHousehold')?.checked === true;
   if (remember) localStorage.setItem(householdRememberKey(),'1');
