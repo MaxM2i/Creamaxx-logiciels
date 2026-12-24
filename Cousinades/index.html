@@ -658,6 +658,21 @@
     #v-admin .admin-panel-toggle:hover { border-color:var(--acc); }
     #v-admin .admin-panel-content[hidden] { display:none !important; }
     #v-admin .admin-panel.is-collapsed { padding-bottom:14px; }
+
+    .photo-albums-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+    .photo-album{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;min-width:0}
+    .photo-album-cover{display:block;position:relative;width:100%;height:190px;border:0;background:var(--panel2);cursor:pointer;color:var(--muted);font-size:38px}
+    .photo-album-cover img{width:100%;height:100%;object-fit:cover;display:block}
+    .photo-album-count{position:absolute;right:10px;bottom:10px;background:#080d14dd;color:white;border-radius:20px;padding:5px 9px;font-size:12px}
+    .photo-album-meta{padding:12px;display:grid;gap:6px}.photo-album-meta small{color:var(--muted)}
+    .photo-lightbox[hidden]{display:none}.photo-lightbox{position:fixed;inset:0;z-index:9999;display:grid;place-items:center}
+    .photo-lightbox-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.96)}
+    .photo-lightbox-panel{position:relative;z-index:1;width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:55px 72px 76px}
+    .photo-lightbox-image{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 10px 60px #0008}
+    .photo-lightbox-close,.photo-lightbox-arrow{position:absolute;z-index:2;border:0;border-radius:50%;background:#17212ddd;color:white;cursor:pointer;width:48px;height:48px;font-size:32px;display:grid;place-items:center}
+    .photo-lightbox-close{right:20px;top:18px}.photo-lightbox-arrow{top:50%;transform:translateY(-50%);font-size:42px}.photo-lightbox-arrow.prev{left:16px}.photo-lightbox-arrow.next{right:16px}
+    .photo-lightbox-arrow:disabled{opacity:.25;cursor:default}.photo-lightbox-caption{position:absolute;bottom:18px;left:70px;right:70px;display:flex;justify-content:space-between;gap:12px;color:#fff;text-shadow:0 1px 5px #000;font-size:14px}
+    @media(max-width:640px){.photo-lightbox-panel{padding:55px 48px 80px}.photo-lightbox-arrow{width:38px;height:38px;font-size:30px}.photo-lightbox-arrow.prev{left:6px}.photo-lightbox-arrow.next{right:6px}.photo-lightbox-caption{left:14px;right:14px;bottom:12px;flex-direction:column;gap:3px}.photo-album-cover{height:160px}}
   </style>
 
   <style>
@@ -865,20 +880,26 @@
       <div class="wrap">
         <span class="chip">Module · Souvenirs</span>
         <h2 style="margin:14px 0 6px">Photos partagées</h2>
-        <p class="lead">Ajoutez vos photos de la cousinade, visibles par toute la famille.</p>
-        <div class="card" style="margin:20px 0">
-          <div class="grid" style="grid-template-columns:2fr 1fr auto; align-items:end">
-            <div><label>URL de la photo ou lien Google Drive</label><input id="phUrl" placeholder="https://drive.google.com/file/d/…/view" />
-              <small style="color:var(--muted)">Pour Google Drive : partagez le fichier en « Toute personne disposant du lien ».</small>
+        <p class="lead">Créez des albums depuis un dossier Google Drive public ou en sélectionnant plusieurs photos sur votre appareil.</p>
+        <div class="card photo-create-card" style="margin:20px 0">
+          <div class="grid" style="grid-template-columns:2fr 1fr; align-items:end">
+            <div><label>Lien du dossier Google Drive</label><input id="phUrl" placeholder="https://drive.google.com/drive/folders/…" />
+              <small style="color:var(--muted)">Le dossier et ses photos doivent être partagés avec « Toute personne disposant du lien – Lecteur ». Les images restent sur Drive.</small>
             </div>
-            <div><label>Votre prénom</label><input id="phWho" placeholder="Ex : Paul" /></div>
-            <button class="btn" onclick="addPhoto()">+ Ajouter</button>
+            <div><label>Titre de l’album (facultatif)</label><input id="phTitle" placeholder="Nom du dossier par défaut" /></div>
           </div>
-          <div style="margin-top:12px"><label>Ou importer depuis l'appareil</label>
-            <input type="file" id="phFile" accept="image/*" onchange="importPhoto(event)" />
+          <div class="grid" style="grid-template-columns:1fr auto;align-items:end;margin-top:12px">
+            <div><label>Votre prénom</label><input id="phWho" placeholder="Ex : Paul" /></div>
+            <button class="btn" id="phDriveAdd" onclick="addDriveAlbum()">+ Créer l’album Drive</button>
+          </div>
+          <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px">
+            <label>Ou créer un album avec plusieurs photos de votre appareil</label>
+            <input type="file" id="phFile" accept="image/*" multiple onchange="importPhoto(event)" />
+            <small style="color:var(--muted)">Les photos sélectionnées sont intégrées aux données de Cousinades ; ce mode est distinct de l’affichage Drive sans copie.</small>
           </div>
         </div>
-        <div class="phgrid" id="phGrid"></div>
+        <div class="phgrid photo-albums-grid" id="phGrid"></div>
+        <div id="photoLightbox" class="photo-lightbox" hidden></div>
       </div>
     </section>
 
@@ -1188,7 +1209,9 @@
       <div style="display:flex;gap:10px;margin-top:18px"><button class="btn" onclick="submitAdminLogin()">Se connecter</button><button class="btn ghost" onclick="cancelAdminLogin()">Annuler</button></div>
     </div>
   </div>
-
+  <script>
+    window.GOOGLE_DRIVE_API_KEY = '135977792519-53odici65slpkf7miee40v5q7nm9houn.apps.googleusercontent.com';
+  </script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../assets/supabase-config.js"></script>

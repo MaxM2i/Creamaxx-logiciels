@@ -208,3 +208,29 @@ Les utilisateurs ordinaires continuent à enregistrer leur foyer puis à répond
 - La fonction RPC `Couz_sauver_donnees_foyer` vérifie également côté base qu'un foyer ne retire pas les photos d'un autre foyer. Les administrateurs conservent la suppression globale via leur accès admin.
 - Pour une installation Supabase existante, exécuter `migration-photos-auteur-suppression.sql` dans le SQL Editor. Pour une nouvelle installation, `supabase.sql` contient déjà la fonction mise à jour.
 - Les photos historiques sans identifiant de foyer restent supprimables par un administrateur ; leur auteur historique ne peut pas être déduit automatiquement.
+
+## Galerie Google Drive (albums sans copie des images)
+
+La galerie Google Drive utilise l'API Google Drive v3 en lecture seule. Les photos ne sont **jamais téléversées dans Supabase Storage** : Cousinades conserve uniquement les métadonnées (ID, nom et liens d'affichage) nécessaires à l'album. Les liens d'affichage sont lus depuis Google Drive au moment de la consultation.
+
+### Configuration obligatoire
+
+1. Dans [Google Cloud Console](https://console.cloud.google.com/), créez/sélectionnez un projet et activez **Google Drive API**.
+2. Créez une **clé API** (aucun secret OAuth n'est requis pour les dossiers publics).
+3. Restreignez cette clé à l'API Google Drive et aux URL HTTP de votre site (HTTP referrers), par exemple `https://votre-domaine.fr/*` et votre domaine de préproduction.
+4. Dans `Cousinades/index.html`, ajoutez avant `assets/cousinade-config.js` le bloc suivant, en remplaçant la valeur :
+
+```html
+<script>window.GOOGLE_DRIVE_API_KEY = 'VOTRE_CLE_API_GOOGLE_RESTREINTE';</script>
+```
+
+5. Dans Drive, le dossier et les photos qu'il contient doivent être partagés avec **Toute personne disposant du lien – Lecteur**.
+6. Collez le lien du dossier (format `https://drive.google.com/drive/folders/ID`) dans l'onglet Photos.
+
+### Limites connues
+
+- Cette première version lit les images placées directement dans le dossier, pas les sous-dossiers.
+- Les dossiers partagés depuis des espaces Google Workspace dont l'administrateur interdit l'accès public ne seront pas lisibles.
+- L'affichage dépend des URL de miniatures/contenu délivrées par Google et de ses quotas/disponibilités ; le site ne télécharge ni ne copie les images dans Supabase.
+- La clé API est visible dans le navigateur : elle doit impérativement être restreinte par API et par domaines HTTP autorisés. Ce n'est pas une clé secrète OAuth.
+- Supprimer un album dans Cousinades retire uniquement sa référence de l'application ; aucun fichier Drive n'est supprimé.

@@ -1255,67 +1255,145 @@ function renderRecap() {
       }
     }
 
-    /* ═════════ PHOTOS ═════════ */
+    /* ═════════ ALBUMS PHOTOS / GOOGLE DRIVE ═════════ */
+    // Clé API Google Drive publique, restreinte par HTTP referrer dans Google Cloud.
+    // Aucun fichier n'est copié : les images restent hébergées dans Google Drive.
+    const GOOGLE_DRIVE_API_KEY = window.GOOGLE_DRIVE_API_KEY || '';
     function photoDisplayUrl(url) {
       const raw = String(url || '').trim();
-      // Google Drive partage un lien de consultation, pas une URL d'image directe.
-      // On extrait l'ID puis on utilise l'endpoint de contenu compatible avec <img>.
-      const patterns = [
-        /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/,
-        /drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/,
-        /drive\.google\.com\/uc\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/,
-        /drive\.google\.com\/thumbnail\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/,
-        /[?&]id=([a-zA-Z0-9_-]+)/
-      ];
-      let id = null;
-      for (const re of patterns) { const m = raw.match(re); if (m) { id = m[1]; break; } }
-      return id ? `https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}` : raw;
+      const match = raw.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?[^#]*id=)([a-zA-Z0-9_-]+)/);
+      return match ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(match[1])}&sz=w1600` : raw;
+    }
+    let photoLightbox = { albumId: null, index: 0 };
+    function extractDriveFolderId(value) {
+      const raw = String(value || '').trim();
+      const patterns = [ /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([a-zA-Z0-9_-]+)/, /[?&]id=([a-zA-Z0-9_-]+)/ ];
+      for (const re of patterns) { const m = raw.match(re); if (m) return m[1]; }
+      return null;
+    }
+    function driveImageUrl(file) {
+      // thumbnailLink est fourni par Drive API ; l'URL de secours utilise l'ID du fichier.
+      return file.thumbnailLink || `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.id)}&sz=w1600`;
     }
     function photoCanDelete(photo) {
       if (isCousinadeAdmin()) return true;
       const family = myFamily();
       return !!(family?.supabase_id && photo?.household_id && String(family.supabase_id) === String(photo.household_id));
     }
-    function renderPhotos() {
-      const grid = document.getElementById('phGrid'); if (!grid) return;
-      grid.innerHTML = DB.photos.map(p => `
-    <div class="ph" data-photo-id="${esc(p.id)}">${p.url ? `<img src="${esc(photoDisplayUrl(p.url))}" alt="Photo partagée" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentElement.insertAdjacentHTML('afterbegin','<span style=&quot;color:var(--muted);padding:12px&quot;>Photo inaccessible — vérifiez que le partage Drive autorise toute personne disposant du lien.</span>')"/>` : '<span style="color:var(--muted);font-size:13px">📸 ' + esc(p.who) + '</span>'}
-      <div class="who">${esc(p.who || 'Anonyme')}${photoCanDelete(p) ? ` <button type="button" class="btn danger small" style="float:right;padding:4px 8px" onclick="deletePhoto('${esc(p.id)}')">Supprimer</button>` : ''}</div></div>`).join('');
-    }
     function currentPhotoAuthor() {
       const family = myFamily();
       return { household_id: family?.supabase_id || null, who: document.getElementById('phWho')?.value.trim() || family?.prenom || sessionStorage.getItem('cousinade_prenom') || 'Anonyme' };
     }
-    function addPhoto() {
-      const url = document.getElementById('phUrl').value.trim();
-      if (!url) return toast("Collez une URL ou importez un fichier");
-      const author = currentPhotoAuthor();
-      DB.photos.unshift({ id: uid(), url, who: author.who, household_id: author.household_id });
-      save(); renderPhotos();
-      document.getElementById('phUrl').value = ''; toast('✓ Photo ajoutée');
+    async function fetchDriveFolder(folderId) {
+      if (!GOOGLE_DRIVE_API_KEY) throw new Error('La clé API Google Drive n’est pas configurée. Consultez le README.');
+      const files = []; let pageToken = '';
+      do {
+        const params = new URLSearchParams({
+          key: GOOGLE_DRIVE_API_KEY,
+          q: `'${folderId}' in parents and trashed = false and mimeType contains 'image/'`,
+          pageSize: '1000', orderBy: 'name',
+          fields: 'nextPageToken,files(id,name,mimeType,thumbnailLink,webViewLink,imageMediaMetadata)',
+          supportsAllDrives: 'true', includeItemsFromAllDrives: 'true'
+        });
+        if (pageToken) params.set('pageToken', pageToken);
+        const response = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message || `Google Drive a répondu ${response.status}`);
+        files.push(...(data.files || [])); pageToken = data.nextPageToken || '';
+      } while (pageToken);
+      const folderParams = new URLSearchParams({ key: GOOGLE_DRIVE_API_KEY, fields: 'id,name,mimeType' });
+      const folderResponse = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}?${folderParams}`);
+      const folderData = await folderResponse.json();
+      if (!folderResponse.ok) throw new Error(folderData.error?.message || 'Impossible de lire le nom du dossier Google Drive.');
+      return { files, folderName: folderData.name || 'Album photo' };
+    }
+    async function addDriveAlbum() {
+      const url = document.getElementById('phUrl')?.value.trim();
+      const folderId = extractDriveFolderId(url);
+      if (!folderId) return toast('Collez un lien vers un dossier Google Drive (drive.google.com/drive/folders/…).');
+      const button = document.getElementById('phDriveAdd');
+      if (button) { button.disabled = true; button.textContent = 'Lecture du dossier…'; }
+      try {
+        const result = await fetchDriveFolder(folderId);
+        const files = result.files;
+        if (!files.length) throw new Error('Aucune photo trouvée. Vérifiez que le dossier et ses photos sont partagés avec « Toute personne disposant du lien – Lecteur ».');
+        const author = currentPhotoAuthor();
+        const album = {
+          id: uid(), type: 'drive_album', title: document.getElementById('phTitle')?.value.trim() || '',
+          folder_id: folderId, source_url: url, who: author.who, household_id: author.household_id,
+          photos: files.map(f => ({ id: f.id, name: f.name, mime_type: f.mimeType, thumbnail: f.thumbnailLink || null, url: driveImageUrl(f), web_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` })),
+          created_at: new Date().toISOString()
+        };
+        if (!album.title) album.title = result.folderName || 'Album photo';
+        DB.photos.unshift(album); save(); renderPhotos();
+        document.getElementById('phUrl').value = ''; document.getElementById('phTitle').value = '';
+        toast(`✓ Album créé : ${files.length} photo(s)`);
+      } catch (e) { toast(e.message || 'Impossible de lire ce dossier Google Drive.'); }
+      finally { if (button) { button.disabled = false; button.textContent = '+ Créer l’album Drive'; } }
+    }
+    function renderPhotos() {
+      const grid = document.getElementById('phGrid'); if (!grid) return;
+      grid.innerHTML = DB.photos.map(p => {
+        const album = Array.isArray(p.photos) ? p : { ...p, photos: p.url ? [{ id: p.id, name: p.who || 'Photo', url: photoDisplayUrl(p.url) }] : [] };
+        const cover = album.photos[0]?.url || '';
+        const title = album.title || album.who || 'Album photo';
+        return `<article class="photo-album" data-photo-id="${esc(album.id)}">
+          <button type="button" class="photo-album-cover" onclick="openPhotoAlbum('${esc(album.id)}')" aria-label="Ouvrir ${esc(title)}">
+            ${cover ? `<img src="${esc(cover)}" alt="${esc(title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.alt='Aperçu indisponible';this.style.opacity='.25'">` : '<span>📷</span>'}
+            <span class="photo-album-count">${album.photos.length} photo${album.photos.length>1?'s':''}</span>
+          </button>
+          <div class="photo-album-meta"><strong>${esc(title)}</strong><small>Par ${esc(album.who || 'Anonyme')}</small>
+          ${photoCanDelete(album) ? `<button type="button" class="btn danger small" onclick="deletePhoto('${esc(album.id)}')">Supprimer l’album</button>` : ''}</div></article>`;
+      }).join('') || '<p class="lead">Aucun album pour le moment.</p>';
+    }
+    function openPhotoAlbum(albumId, index = 0) {
+      const album = DB.photos.find(p => String(p.id) === String(albumId)); if (!album) return;
+      const photos = Array.isArray(album.photos) ? album.photos : (album.url ? [{ id: album.id, name: album.who || 'Photo', url: photoDisplayUrl(album.url) }] : []);
+      if (!photos.length) return toast('Cet album ne contient aucune photo disponible.');
+      photoLightbox = { albumId: album.id, index: Math.max(0, Math.min(index, photos.length - 1)) };
+      renderPhotoLightbox();
+      const box = document.getElementById('photoLightbox'); if (box) { box.hidden = false; document.body.style.overflow = 'hidden'; }
+    }
+    function renderPhotoLightbox() {
+      const box = document.getElementById('photoLightbox'); if (!box) return;
+      const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album) return closePhotoLightbox();
+      const photos = Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: photoDisplayUrl(album.url) }];
+      const photo = photos[photoLightbox.index];
+      box.innerHTML = `<div class="photo-lightbox-backdrop" onclick="closePhotoLightbox()"></div><div class="photo-lightbox-panel" role="dialog" aria-modal="true" aria-label="${esc(album.title || 'Album photo')}">
+        <button class="photo-lightbox-close" onclick="closePhotoLightbox()" aria-label="Fermer">×</button>
+        <button class="photo-lightbox-arrow prev" onclick="stepPhoto(-1)" aria-label="Photo précédente" ${photos.length<2?'disabled':''}>‹</button>
+        <img class="photo-lightbox-image" src="${esc(photo.url)}" alt="${esc(photo.name || '')}" referrerpolicy="no-referrer" />
+        <button class="photo-lightbox-arrow next" onclick="stepPhoto(1)" aria-label="Photo suivante" ${photos.length<2?'disabled':''}>›</button>
+        <div class="photo-lightbox-caption"><strong>${esc(album.title || 'Album photo')}</strong><span>${photoLightbox.index + 1} / ${photos.length} · ${esc(photo.name || '')}</span></div></div>`;
+    }
+    function stepPhoto(delta) {
+      const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album) return;
+      const photos = Array.isArray(album.photos) ? album.photos : [album];
+      photoLightbox.index = (photoLightbox.index + delta + photos.length) % photos.length; renderPhotoLightbox();
+    }
+    function closePhotoLightbox() { const box = document.getElementById('photoLightbox'); if (box) { box.hidden = true; box.innerHTML = ''; } document.body.style.overflow = ''; }
+    document.addEventListener('keydown', e => {
+      const box = document.getElementById('photoLightbox'); if (!box || box.hidden) return;
+      if (e.key === 'Escape') closePhotoLightbox(); if (e.key === 'ArrowLeft') stepPhoto(-1); if (e.key === 'ArrowRight') stepPhoto(1);
+    });
+    async function deletePhoto(id) {
+      const photo = DB.photos.find(p => String(p.id) === String(id)); if (!photo) return;
+      if (!photoCanDelete(photo)) return toast('Vous ne pouvez supprimer que vos propres albums.');
+      if (!await showConfirmModal('Supprimer cet album', 'L’album sera retiré de Cousinades. Les photos originales resteront dans Google Drive. Continuer ?')) return;
+      DB.photos = DB.photos.filter(p => String(p.id) !== String(id));
+      if (String(photoLightbox.albumId) === String(id)) closePhotoLightbox();
+      save(); renderPhotos(); toast('Album supprimé de Cousinades. Les fichiers Drive sont inchangés.');
     }
     function importPhoto(ev) {
-      const file = ev.target.files[0]; if (!file) return;
-      if (!file.type.startsWith('image/')) { ev.target.value = ''; return toast('Veuillez choisir un fichier image.'); }
-      if (file.size > 8 * 1024 * 1024) { ev.target.value = ''; return toast('Image trop volumineuse (8 Mo maximum).'); }
-      const rd = new FileReader();
-      rd.onload = () => {
-        const author = currentPhotoAuthor();
-        DB.photos.unshift({ id: uid(), url: rd.result, who: author.who, household_id: author.household_id });
-        save(); renderPhotos(); ev.target.value = ''; toast('✓ Photo importée');
-      };
-      rd.onerror = () => toast('Impossible de lire ce fichier.');
-      rd.readAsDataURL(file);
+      const files = Array.from(ev.target.files || []); if (!files.length) return;
+      const images = files.filter(f => f.type.startsWith('image/'));
+      if (!images.length) { ev.target.value = ''; return toast('Veuillez choisir des fichiers image.'); }
+      if (images.some(f => f.size > 8 * 1024 * 1024)) { ev.target.value = ''; return toast('Chaque image doit faire 8 Mo maximum.'); }
+      const author = currentPhotoAuthor(); const album = { id: uid(), type: 'upload_album', title: document.getElementById('phTitle')?.value.trim() || 'Album photo', who: author.who, household_id: author.household_id, photos: [], created_at: new Date().toISOString() };
+      let remaining = images.length; let failed = false;
+      images.forEach(file => { const reader = new FileReader(); reader.onload = () => { album.photos.push({ id: uid(), name: file.name, url: reader.result }); if (--remaining === 0) { if (!failed) { DB.photos.unshift(album); save(); renderPhotos(); toast(`✓ Album créé : ${album.photos.length} photo(s)`); } ev.target.value = ''; } }; reader.onerror = () => { failed = true; toast('Impossible de lire une des photos.'); if (--remaining === 0) ev.target.value = ''; }; reader.readAsDataURL(file); });
+      document.getElementById('phTitle').value = '';
     }
-    async function deletePhoto(id) {
-      const photo = DB.photos.find(p => String(p.id) === String(id));
-      if (!photo) return;
-      if (!photoCanDelete(photo)) return toast('Vous ne pouvez supprimer que vos propres photos.');
-      if (!await showConfirmModal('Supprimer cette photo', 'Cette suppression sera définitive. Continuer ?')) return;
-      DB.photos = DB.photos.filter(p => String(p.id) !== String(id));
-      save(); renderPhotos(); toast('Photo supprimée.');
-    }
-
     /* ═════════ OPTIONS ═════════ */
     function renderOptions() {
       document.getElementById('optsList').innerHTML = DB.options.filter(o => o.type !== 'vin').map(o => {

@@ -283,11 +283,11 @@ begin
   v_input_photos := coalesce(p_payload->'photos','[]'::jsonb);
   if jsonb_typeof(v_input_photos) <> 'array' then raise exception 'Liste de photos invalide'; end if;
 
-  -- Un foyer ne peut retirer que les photos dont il est l'auteur.
+  -- Un foyer ne peut retirer que les albums/photos dont il est l'auteur. Comparer à la liste reçue, avant sa normalisation.
   for v_old_item in select value from jsonb_array_elements(v_old_photos) loop
     v_id := v_old_item->>'id';
     if v_id is not null and not exists (
-      select 1 from jsonb_array_elements(v_new_photos) n(value) where n.value->>'id'=v_id
+      select 1 from jsonb_array_elements(v_input_photos) n(value) where n.value->>'id'=v_id
     ) then
       v_owner := v_old_item->>'household_id';
       if v_owner is distinct from v_foyer::text then
