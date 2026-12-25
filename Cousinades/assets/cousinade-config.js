@@ -1259,23 +1259,16 @@ function renderRecap() {
     // Clé API Google Drive publique, restreinte par HTTP referrer dans Google Cloud.
     // Aucun fichier n'est copié : les images restent hébergées dans Google Drive.
     const GOOGLE_DRIVE_API_KEY = window.GOOGLE_DRIVE_API_KEY || '';
-    function photoDisplayUrl(url) {
+    function photoDisplayUrl(url, fileId = '', resourceKey = '') {
       const raw = String(url || '').trim();
-      if (!raw) return '';
-      // Les albums déjà enregistrés peuvent contenir les petites miniatures
-      // retournées par Drive. On demande une taille élevée pour l'affichage.
-      const driveThumbnail = raw.match(/drive\.google\.com\/thumbnail\?([^#]+)/i);
-      if (driveThumbnail) {
-        const params = new URLSearchParams(driveThumbnail[1]);
-        const id = params.get('id');
-        if (id) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w2000`;
-      }
-      const driveFile = raw.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?[^#]*id=)([a-zA-Z0-9_-]+)/i);
-      if (driveFile) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveFile[1])}&sz=w2000`;
-      // Les thumbnailLink Drive sont souvent des URL googleusercontent avec
-      // un suffixe =s220. Remplacer la taille de miniature par une taille HD.
+      if (!raw && !fileId) return '';
+      const idFromUrl = raw.match(/drive\.google\.com\/(?:thumbnail\?[^#]*?id=|file\/d\/|open\?id=|uc\?[^#]*id=)([a-zA-Z0-9_-]+)/i);
+      const id = fileId || (idFromUrl ? idFromUrl[1] : '');
+      const keyFromUrl = raw.match(/[?&](?:resourcekey|resourceKey)=([^&#]+)/i);
+      const key = resourceKey || (keyFromUrl ? decodeURIComponent(keyFromUrl[1]) : '');
+      if (id) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600${key ? `&resourcekey=${encodeURIComponent(key)}` : ''}`;
       if (/googleusercontent\.com/i.test(raw)) {
-        return raw.replace(/=s\d+(?:-[a-z]+)?(?=($|[?#]))/i, '=s2000');
+        return raw.replace(/=(?:s|w)\d+(?:-[a-z0-9-]+)?(?=($|[?#]))/i, '=w1600');
       }
       return raw;
     }
@@ -1287,10 +1280,19 @@ function renderRecap() {
       return null;
     }
     function driveImageUrl(file) {
-      // Ne pas utiliser la miniature brute (souvent limitée à ~220 px).
-      // Préférer une miniature Drive haute résolution, sans copier le fichier.
-      const fromThumbnail = file.thumbnailLink ? photoDisplayUrl(file.thumbnailLink) : '';
-      return fromThumbnail || `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.id)}&sz=w2000`;
+      return photoDisplayUrl('', file.id, file.resourceKey || '');
+    }
+    function photoImageFallback(img) {
+      if (!img) return;
+      const id = img.dataset.driveId || '';
+      const key = img.dataset.resourceKey || '';
+      const step = Number(img.dataset.fallbackStep || 0);
+      if (!id || step >= 2) { img.onerror = null; img.style.opacity = '.25'; img.alt = 'Photo Google Drive indisponible'; return; }
+      img.dataset.fallbackStep = String(step + 1);
+      img.onerror = () => photoImageFallback(img);
+      img.src = step === 0
+        ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w1600`
+        : `https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}${key ? `&resourcekey=${encodeURIComponent(key)}` : ''}`;
     }
     function photoCanDelete(photo) {
       if (isCousinadeAdmin()) return true;
@@ -1309,7 +1311,7 @@ function renderRecap() {
           key: GOOGLE_DRIVE_API_KEY,
           q: `'${folderId}' in parents and trashed = false and mimeType contains 'image/'`,
           pageSize: '1000', orderBy: 'name',
-          fields: 'nextPageToken,files(id,name,mimeType,thumbnailLink,webViewLink,imageMediaMetadata)',
+          fields: 'nextPageToken,files(id,name,mimeType,thumbnailLink,webViewLink,resourceKey,imageMediaMetadata)',
           supportsAllDrives: 'true', includeItemsFromAllDrives: 'true'
         });
         if (pageToken) params.set('pageToken', pageToken);
@@ -1338,7 +1340,7 @@ function renderRecap() {
         const album = {
           id: uid(), type: 'drive_album', title: document.getElementById('phTitle')?.value.trim() || '',
           folder_id: folderId, source_url: url, who: author.who, household_id: author.household_id,
-          photos: files.map(f => ({ id: f.id, name: f.name, mime_type: f.mimeType, thumbnail: f.thumbnailLink || null, url: driveImageUrl(f), web_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` })),
+          photos: files.map(f => ({ id: f.id, name: f.name, mime_type: f.mimeType, resource_key: f.resourceKey || null, thumbnail: null, url: driveImageUrl(f), web_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` })),
           created_at: new Date().toISOString()
         };
         if (!album.title) album.title = result.folderName || 'Album photo';
@@ -1352,11 +1354,11 @@ function renderRecap() {
       const grid = document.getElementById('phGrid'); if (!grid) return;
       grid.innerHTML = DB.photos.map(p => {
         const album = Array.isArray(p.photos) ? p : { ...p, photos: p.url ? [{ id: p.id, name: p.who || 'Photo', url: photoDisplayUrl(p.url) }] : [] };
-        const coverPhoto = album.photos[0] || {}; const cover = photoDisplayUrl(coverPhoto.url || coverPhoto.thumbnail || '', coverPhoto.id);
+        const coverPhoto = album.photos[0] || {}; const cover = album.type === 'drive_album' && coverPhoto.id ? driveImageUrl({id:coverPhoto.id,resourceKey:coverPhoto.resource_key}) : photoDisplayUrl(coverPhoto.url || coverPhoto.thumbnail || '', coverPhoto.id);
         const title = album.title || album.who || 'Album photo';
         return `<article class="photo-album" data-photo-id="${esc(album.id)}">
           <button type="button" class="photo-album-cover" onclick="openPhotoAlbum('${esc(album.id)}')" aria-label="Ouvrir ${esc(title)}">
-            ${cover ? `<img src="${esc(cover)}" alt="${esc(title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.alt='Aperçu indisponible';this.style.opacity='.25'">` : '<span>📷</span>'}
+            ${cover ? `<img src="${esc(cover)}" alt="${esc(title)}" loading="lazy" referrerpolicy="no-referrer" data-drive-id="${esc(album.type === 'drive_album' ? coverPhoto.id || '' : '')}" data-resource-key="${esc(coverPhoto.resource_key || '')}" onerror="photoImageFallback(this)">` : '<span>📷</span>'}
             <span class="photo-album-count">${album.photos.length} photo${album.photos.length>1?'s':''}</span>
           </button>
           <div class="photo-album-meta"><strong>${esc(title)}</strong><small>Par ${esc(album.who || 'Anonyme')}</small>
@@ -1365,7 +1367,7 @@ function renderRecap() {
     }
     function openPhotoAlbum(albumId, index = 0) {
       const album = DB.photos.find(p => String(p.id) === String(albumId)); if (!album) return;
-      const photos = (Array.isArray(album.photos) ? album.photos : (album.url ? [{ id: album.id, name: album.who || 'Photo', url: album.url }] : [])).map(photo => ({ ...photo, url: photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
+      const photos = (Array.isArray(album.photos) ? album.photos : (album.url ? [{ id: album.id, name: album.who || 'Photo', url: album.url }] : [])).map(photo => ({ ...photo, url: album.type === 'drive_album' && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
       if (!photos.length) return toast('Cet album ne contient aucune photo disponible.');
       photoLightbox = { albumId: album.id, index: Math.max(0, Math.min(index, photos.length - 1)) };
       renderPhotoLightbox();
@@ -1374,7 +1376,7 @@ function renderRecap() {
     function renderPhotoLightbox() {
       const box = document.getElementById('photoLightbox'); if (!box) return;
       const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album) return closePhotoLightbox();
-      const photos = (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
+      const photos = (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: album.type === 'drive_album' && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
       const photo = photos[photoLightbox.index];
       const comments = Array.isArray(photo.comments) ? photo.comments : [];
       const driveId = photo.id && /^[a-zA-Z0-9_-]+$/.test(String(photo.id)) ? String(photo.id) : '';
@@ -1386,10 +1388,10 @@ function renderRecap() {
           <a class="btn small" href="${esc(downloadUrl || '#')}" target="_blank" rel="noopener" download="${esc(photo.name || 'photo')}" onclick="return photoDownloadFallback(event)">↓ Télécharger</a>
         </div>
         <button class="photo-lightbox-arrow prev" onclick="stepPhoto(-1)" aria-label="Photo précédente" ${photos.length<2?'disabled':''}>‹</button>
-        <img class="photo-lightbox-image" src="${esc(photo.url)}" alt="${esc(photo.name || '')}" referrerpolicy="no-referrer" />
+        <img class="photo-lightbox-image" src="${esc(photo.url)}" alt="${esc(photo.name || '')}" data-drive-id="${esc(album.type === 'drive_album' ? photo.id || '' : '')}" data-resource-key="${esc(photo.resource_key || '')}" referrerpolicy="no-referrer" onerror="photoImageFallback(this)" />
         <button class="photo-lightbox-arrow next" onclick="stepPhoto(1)" aria-label="Photo suivante" ${photos.length<2?'disabled':''}>›</button>
         <div class="photo-lightbox-caption"><strong>${esc(album.title || 'Album photo')}</strong><span>${photoLightbox.index + 1} / ${photos.length} · ${esc(photo.name || '')}</span></div>
-        <section class="photo-comments"><strong>Commentaires (${comments.length})</strong><div class="photo-comments-list">${comments.map(c=>`<p><b>${esc(c.author || 'Membre')}</b> · <span>${esc(c.text || '')}</span></p>`).join('') || '<small>Aucun commentaire pour cette photo.</small>'}</div><div class="photo-comment-form"><input id="photoCommentInput" type="text" maxlength="500" placeholder="Écrire un commentaire…" onkeydown="if(event.key==='Enter'){event.preventDefault();addPhotoComment()}"/><button type="button" class="btn small" onclick="addPhotoComment()">Envoyer</button></div></section>
+
         </div>`;
     }
     function togglePhotoFullscreen() {
