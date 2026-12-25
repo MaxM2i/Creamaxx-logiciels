@@ -754,23 +754,49 @@
           </div>
           <div class="card">
             <div id="foyerWelcomePanel" style="display:none;margin-bottom:16px"></div>
-            <div id="foyerEditPanel">
-            <div class="grid" style="grid-template-columns:1fr 1fr">
-              <div class="required-field"><label>Votre prénom *</label><input id="foPrenom" placeholder="Ex : Marie" /><div class="field-bubble" id="foPrenomError" role="alert"></div></div>
-              <div><label>Nom de famille</label><input id="foNom" value="Grandclément" /></div>
+            <div id="foyerLoginPanel">
+              <h3>Connexion au foyer</h3>
+              <p class="lead" style="font-size:14px">Connectez-vous avec l’adresse e-mail et le mot de passe de votre foyer.</p>
+              <div class="required-field"><label>Ton email</label>
+                <input id="foyerLoginEmail" type="email" autocomplete="username" placeholder="Ton adresse e-mail" />
+                <div class="field-bubble" id="foyerLoginEmailError" role="alert"></div>
+              </div>
+              <div class="required-field"><label>Ton mot de passe</label>
+                <input id="foyerLoginPassword" type="password" autocomplete="current-password" placeholder="Ton mot de passe" />
+                <div class="field-bubble" id="foyerLoginPasswordError" role="alert"></div>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="foyerLoginRemember" type="checkbox" style="width:auto"/> Se souvenir de moi</label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+                <button class="btn" type="button" onclick="connectHousehold()">Connexion au foyer</button>
+                <button class="btn ghost" type="button" onclick="showHouseholdRegistration()">S’inscrire</button>
+              </div>
+              <button class="btn ghost small" type="button" style="margin-top:12px" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button>
             </div>
-            <div id="dupWarn"></div>
-            <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
-            <div class="required-field"><label>E-mail *</label>
-            <input id="foEmail" type="email" placeholder="Ex : marie@exemple.fr" /><div class="field-bubble" id="foEmailError" role="alert"></div></div>
-            <div class="required-field"><label>Code de connexion du foyer (4 caractères minimum) *</label>
-            <input id="foCode" type="password" minlength="4" placeholder="Choisissez un code personnel" /><div class="field-bubble" id="foCodeError" role="alert"></div></div>
-            <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="rememberHousehold" type="checkbox" style="width:auto"/> Se souvenir de moi (rester connecté à mon foyer sur cet appareil)</label>
-            <label>Enfants — un champ par enfant</label>
-            <div id="foKids" style="display:grid; gap:10px"></div>
-            <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="continueAfterSavingFoyer()">💾 Enregistrer mon foyer</button><button class="btn ghost" onclick="connectHousehold()">🔑 Connexion au foyer</button><button class="btn ghost" type="button" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button></div>
+            <div id="foyerEditPanel" style="display:none">
+              <h3>Inscrire mon foyer</h3>
+              <p class="lead" style="font-size:14px">Renseignez les informations de votre foyer pour participer à la cousinade.</p>
+              <div class="grid" style="grid-template-columns:1fr 1fr">
+                <div class="required-field"><label>Votre prénom *</label><input id="foPrenom" placeholder="Ex : Marie" /><div class="field-bubble" id="foPrenomError" role="alert"></div></div>
+                <div><label>Nom de famille</label><input id="foNom" value="Grandclément" /></div>
+              </div>
+              <div id="dupWarn"></div>
+              <label>Conjoint(e) — facultatif</label><input id="foConjoint" placeholder="Ex : Paul" />
+              <div class="required-field"><label>Ton email *</label>
+                <input id="foEmail" type="email" autocomplete="email" placeholder="Ton adresse e-mail" /><div class="field-bubble" id="foEmailError" role="alert"></div>
+              </div>
+              <div class="required-field"><label>Ton mot de passe *</label>
+                <input id="foCode" type="password" minlength="8" autocomplete="new-password" placeholder="Choisis un mot de passe (8 caractères minimum)" /><div class="field-bubble" id="foCodeError" role="alert"></div>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="rememberHousehold" type="checkbox" style="width:auto"/> Se souvenir de moi</label>
+              <label>Enfants — un champ par enfant</label>
+              <div id="foKids" style="display:grid; gap:10px"></div>
+              <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+                <button class="btn" type="button" onclick="continueAfterSavingFoyer()">Valider mon inscription</button>
+                <button class="btn ghost" type="button" onclick="showHouseholdLogin()">Retour à la connexion</button>
+              </div>
             </div>
+          </div>
     </div>
   </div>
 </div></section>

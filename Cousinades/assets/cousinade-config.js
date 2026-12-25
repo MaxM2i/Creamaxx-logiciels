@@ -2051,12 +2051,27 @@ function showConfirmModal(title, message) {
   });
 }
 
+function showHouseholdRegistration() {
+  const login = document.getElementById('foyerLoginPanel');
+  const registration = document.getElementById('foyerEditPanel');
+  if (login) login.style.display = 'none';
+  if (registration) registration.style.display = 'block';
+  document.getElementById('foPrenom')?.focus();
+}
+function showHouseholdLogin() {
+  const login = document.getElementById('foyerLoginPanel');
+  const registration = document.getElementById('foyerEditPanel');
+  if (registration) registration.style.display = 'none';
+  if (login) login.style.display = 'block';
+  document.getElementById('foyerLoginEmail')?.focus();
+}
+
 async function connectHousehold() {
   if (!supabaseReady) return toast('La connexion Supabase n’est pas configurée.');
-  const emailEl = document.getElementById('foEmail');
-  const codeEl = document.getElementById('foCode');
-  const emailError = document.getElementById('foEmailError');
-  const codeError = document.getElementById('foCodeError');
+  const emailEl = document.getElementById('foyerLoginEmail');
+  const codeEl = document.getElementById('foyerLoginPassword');
+  const emailError = document.getElementById('foyerLoginEmailError');
+  const codeError = document.getElementById('foyerLoginPasswordError');
   if (emailError) emailError.textContent = '';
   if (codeError) codeError.textContent = '';
   const email = (emailEl?.value || '').trim();
@@ -2066,7 +2081,7 @@ async function connectHousehold() {
   else if (!emailEl.checkValidity()) { if (emailError) emailError.textContent = 'Cette adresse e-mail ne semble pas valide.'; valid = false; }
   if (!code) { if (codeError) codeError.textContent = 'Veuillez renseigner votre code de connexion.'; valid = false; }
   if (!valid) { (emailError?.textContent ? emailEl : codeEl)?.focus(); return; }
-  const remember = !!document.getElementById('rememberHousehold')?.checked;
+  const remember = !!document.getElementById('foyerLoginRemember')?.checked;
   try {
     const { data, error } = await supabaseClient.rpc('Couz_connecter_foyer', {
       p_slug: COUSINADE_SLUG, p_email: email, p_access_code: code
@@ -2107,7 +2122,10 @@ async function connectHousehold() {
       sessionStorage.setItem('cousinade_household_session_' + COUSINADE_SLUG, h.id);
     }
     sessionStorage.setItem('cousinade_prenom', h.first_name || '');
-    save(); renderAll(); renderRecap?.();
+    save(); renderAll();
+    const loginPanel = document.getElementById('foyerLoginPanel'); if (loginPanel) loginPanel.style.display = 'none';
+    const registrationPanel = document.getElementById('foyerEditPanel'); if (registrationPanel) registrationPanel.style.display = 'none';
+    renderRecap?.();
     toast(currentAdminRole === 'family' ? `Bienvenue ${h.first_name}, accès administrateur activé.` : `Ravi de vous revoir, foyer ${h.first_name} ${h.last_name} !`);
   } catch (e) {
     if (codeError) codeError.textContent = 'Connexion impossible : vérifiez votre adresse e-mail et votre code.';
@@ -2136,7 +2154,7 @@ async function restoreRememberedHousehold() {
     const votedDates = Object.entries(DB.poll?.votes || {}).filter(([date, voters]) => (voters || []).some(v => v.prenom === f.prenom && v.nom === f.nom)).map(([date]) => date);
     if (votedDates.length) { sessionStorage.setItem('cousinade_voted','1'); sessionStorage.setItem('cousinade_poll',JSON.stringify(votedDates)); }
     save();
-    if (sessionStorage.getItem('cousinade_ok') === '1') { renderAll(); }
+    if (sessionStorage.getItem('cousinade_ok') === '1') { renderAll(); const loginPanel=document.getElementById('foyerLoginPanel'); if(loginPanel) loginPanel.style.display='none'; }
   } catch (error) {
     console.warn('Restauration du foyer mémorisé impossible :', error.message || error);
     localStorage.removeItem(householdRememberKey());
@@ -2149,6 +2167,8 @@ const _renderFoyerOriginal = renderFoyer; renderFoyer = function(){
   _renderFoyerOriginal();
   const c=document.getElementById('foCode'); if(c) c.value=myFamily()?.access_code || localStorage.getItem('cousinade_foyer_code_'+COUSINADE_SLUG) || '';
   const remember=document.getElementById('rememberHousehold'); if(remember) remember.checked=localStorage.getItem(householdRememberKey())==='1';
+  const loginRemember=document.getElementById('foyerLoginRemember'); if(loginRemember) loginRemember.checked=localStorage.getItem(householdRememberKey())==='1';
+  if (!foyerEditing) showHouseholdLogin();
 };
 
 async function initializeHouseholdSync() {
