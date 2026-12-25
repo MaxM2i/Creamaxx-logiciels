@@ -1406,11 +1406,20 @@ function renderRecap() {
         </div>`;
     }
     function togglePhotoFullscreen() {
-      const panel = document.getElementById('photoLightboxPanel');
-      if (!panel) return;
-      if (document.fullscreenElement) { document.exitFullscreen?.(); return; }
-      if (panel.requestFullscreen) panel.requestFullscreen().catch(() => toast('Le plein écran n’est pas disponible sur cet appareil.'));
-      else panel.classList.toggle('photo-force-fullscreen');
+      // Le conteneur externe reste présent lorsque renderPhotoLightbox() remplace
+      // le contenu intérieur : le plein écran ne saute donc pas au changement de photo.
+      const box = document.getElementById('photoLightbox');
+      if (!box) return;
+      if (document.fullscreenElement === box) {
+        document.exitFullscreen?.().catch?.(() => {});
+        return;
+      }
+      if (document.fullscreenElement) document.exitFullscreen?.();
+      if (box.requestFullscreen) {
+        box.requestFullscreen().catch(() => toast('Le plein écran n’est pas disponible sur cet appareil.'));
+      } else {
+        box.classList.toggle('photo-force-fullscreen');
+      }
     }
     function photoDownloadFallback(event) {
       // Les navigateurs ignorent parfois l’attribut download sur un domaine tiers.
@@ -1438,10 +1447,12 @@ function renderRecap() {
       const photos = Array.isArray(album.photos) ? album.photos : [album];
       photoLightbox.index = (photoLightbox.index + delta + photos.length) % photos.length; renderPhotoLightbox();
     }
-    function closePhotoLightbox() { if (document.fullscreenElement) document.exitFullscreen?.().catch?.(()=>{}); const box = document.getElementById('photoLightbox'); if (box) { box.hidden = true; box.innerHTML = ''; } document.body.style.overflow = ''; }
+    function closePhotoLightbox() { const box = document.getElementById('photoLightbox'); if (document.fullscreenElement === box) document.exitFullscreen?.().catch?.(()=>{}); if (box) { box.classList.remove('photo-force-fullscreen'); box.hidden = true; box.innerHTML = ''; } document.body.style.overflow = ''; }
     document.addEventListener('keydown', e => {
       const box = document.getElementById('photoLightbox'); if (!box || box.hidden) return;
-      if (e.key === 'Escape') closePhotoLightbox(); if (e.key === 'ArrowLeft') stepPhoto(-1); if (e.key === 'ArrowRight') stepPhoto(1);
+      if (e.key === 'Escape') { if (document.fullscreenElement === box) return; closePhotoLightbox(); }
+      if (e.key === 'ArrowLeft') stepPhoto(-1);
+      if (e.key === 'ArrowRight') stepPhoto(1);
     });
     async function deletePhoto(id) {
       const photo = DB.photos.find(p => String(p.id) === String(id)); if (!photo) return;
