@@ -1326,6 +1326,18 @@ function renderRecap() {
       if (!folderResponse.ok) throw new Error(folderData.error?.message || 'Impossible de lire le nom du dossier Google Drive.');
       return { files, folderName: folderData.name || 'Album photo' };
     }
+    async function persistPhotoAlbum(album) {
+      DB.photos.unshift(album);
+      save(); renderPhotos();
+      try {
+        const synced = await syncCousinadePayloadNow();
+        if (synced) { couzSyncErrorShown = false; toast(`✓ Album « ${album.title} » enregistré et synchronisé en ligne.`); }
+        else toast('Album enregistré sur cet appareil, mais pas encore en ligne : reconnectez-vous à votre foyer.');
+      } catch (error) {
+        console.warn('Synchronisation de l’album photo impossible :', error.message || error);
+        toast('Album enregistré sur cet appareil ; synchronisation en ligne impossible : ' + (error.message || error));
+      }
+    }
     async function addDriveAlbum() {
       const url = document.getElementById('phUrl')?.value.trim();
       const folderId = extractDriveFolderId(url);
@@ -1344,9 +1356,8 @@ function renderRecap() {
           created_at: new Date().toISOString()
         };
         if (!album.title) album.title = result.folderName || 'Album photo';
-        DB.photos.unshift(album); save(); renderPhotos();
+        await persistPhotoAlbum(album);
         document.getElementById('phUrl').value = ''; document.getElementById('phTitle').value = '';
-        toast(`✓ Album créé : ${files.length} photo(s)`);
       } catch (e) { toast(e.message || 'Impossible de lire ce dossier Google Drive.'); }
       finally { if (button) { button.disabled = false; button.textContent = '+ Créer l’album Drive'; } }
     }
@@ -1440,15 +1451,43 @@ function renderRecap() {
       if (String(photoLightbox.albumId) === String(id)) closePhotoLightbox();
       save(); renderPhotos(); toast('Album supprimé de Cousinades. Les fichiers Drive sont inchangés.');
     }
+    function compressPhotoFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error(`Impossible de lire ${file.name}.`));
+        reader.onload = () => {
+          const image = new Image();
+          image.onerror = () => reject(new Error(`Le fichier ${file.name} n’est pas une image lisible.`));
+          image.onload = () => {
+            const maxSide = 2000;
+            const ratio = Math.min(1, maxSide / Math.max(image.naturalWidth || image.width, image.naturalHeight || image.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((image.naturalWidth || image.width) * ratio));
+            canvas.height = Math.max(1, Math.round((image.naturalHeight || image.height) * ratio));
+            const context = canvas.getContext('2d');
+            if (!context) return resolve(reader.result);
+            context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            try { resolve(canvas.toDataURL('image/jpeg', 0.82)); }
+            catch (_) { resolve(reader.result); }
+          };
+          image.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
     function importPhoto(ev) {
       const files = Array.from(ev.target.files || []); if (!files.length) return;
       const images = files.filter(f => f.type.startsWith('image/'));
       if (!images.length) { ev.target.value = ''; return toast('Veuillez choisir des fichiers image.'); }
       if (images.some(f => f.size > 8 * 1024 * 1024)) { ev.target.value = ''; return toast('Chaque image doit faire 8 Mo maximum.'); }
       const author = currentPhotoAuthor(); const album = { id: uid(), type: 'upload_album', title: document.getElementById('phTitle')?.value.trim() || 'Album photo', who: author.who, household_id: author.household_id, photos: [], created_at: new Date().toISOString() };
-      let remaining = images.length; let failed = false;
-      images.forEach(file => { const reader = new FileReader(); reader.onload = () => { album.photos.push({ id: uid(), name: file.name, url: reader.result }); if (--remaining === 0) { if (!failed) { DB.photos.unshift(album); save(); renderPhotos(); toast(`✓ Album créé : ${album.photos.length} photo(s)`); } ev.target.value = ''; } }; reader.onerror = () => { failed = true; toast('Impossible de lire une des photos.'); if (--remaining === 0) ev.target.value = ''; }; reader.readAsDataURL(file); });
       document.getElementById('phTitle').value = '';
+      toast('Préparation et envoi des photos…');
+      Promise.all(images.map(async file => ({ id: uid(), name: file.name, url: await compressPhotoFile(file) })))
+        .then(async photos => { album.photos = photos; await persistPhotoAlbum(album); })
+        .catch(error => toast('Impossible de préparer les photos : ' + (error.message || error)))
+        .finally(() => { ev.target.value = ''; });
     }
     /* ═════════ OPTIONS ═════════ */
     function renderOptions() {
@@ -1656,6 +1695,7 @@ async function sendOrganizerMessage(event) {
 let adminLoginResolver = null;
 let adminPreviewMode = false;
 let couzSyncTimer = null;
+let couzSyncErrorShown = false;
 
 function cancelAdminLogin() {
   const modal = document.getElementById('adminAuthModal');
@@ -1942,43 +1982,91 @@ function clearHouseholdRememberedSession() {
   for (let i = sessionStorage.length - 1; i >= 0; i--) { const key = sessionStorage.key(i); if (key?.startsWith(prefix)) sessionStorage.removeItem(key); }
 }
 
+function cleanCousinadePayload() {
+  const payload = JSON.parse(JSON.stringify(DB));
+  (payload.families || []).forEach(f => { delete f.access_code; });
+  return payload;
+}
+async function syncCousinadePayloadNow() {
+  if (!supabaseReady || !activeCousinadeId) return false;
+  const cleanPayload = cleanCousinadePayload();
+  if (currentAdminRole) {
+    const stamp = new Date().toISOString();
+    const writes = [
+      ['Couz_contenus', cleanPayload],
+      ['Couz_menus', cleanPayload.menu || {}],
+      ['Couz_votes', { poll: cleanPayload.poll || {}, votes: cleanPayload.votes || {} }],
+      ['Couz_paiements', cleanPayload.payments || {}],
+      ['Couz_photos', cleanPayload.photos || []],
+      ['Couz_parametres', { event: cleanPayload.event || {}, options: cleanPayload.options || [] }]
+    ];
+    for (const [table, payload] of writes) {
+      const { error } = await supabaseClient.from(table).upsert({
+        cousinade_id: activeCousinadeId, payload, updated_at: stamp
+      }, { onConflict: 'cousinade_id' });
+      if (error) throw error;
+    }
+    return true;
+  }
+  const family = myFamily();
+  const token = family && getHouseholdToken(family);
+  if (!token) return false;
+  const { error } = await supabaseClient.rpc('Couz_sauver_donnees_foyer', {
+    p_slug: COUSINADE_SLUG, p_access_token: token, p_payload: cleanPayload
+  });
+  if (error) throw error;
+  return true;
+}
 function save() {
   localStorage.setItem('cousinade_db', JSON.stringify(DB));
   clearTimeout(couzSyncTimer);
   couzSyncTimer = setTimeout(async () => {
     try {
-      if (!supabaseReady || !activeCousinadeId) return;
-      const cleanPayload = JSON.parse(JSON.stringify(DB));
-      (cleanPayload.families || []).forEach(f => { delete f.access_code; });
-      if (currentAdminRole) {
-        const stamp = new Date().toISOString();
-        const writes = [
-          ['Couz_contenus', cleanPayload],
-          ['Couz_menus', cleanPayload.menu || {}],
-          ['Couz_votes', { poll: cleanPayload.poll || {}, votes: cleanPayload.votes || {} }],
-          ['Couz_paiements', cleanPayload.payments || {}],
-          ['Couz_photos', cleanPayload.photos || []],
-          ['Couz_parametres', { event: cleanPayload.event || {}, options: cleanPayload.options || [] }]
-        ];
-        for (const [table, payload] of writes) {
-          const { error } = await supabaseClient.from(table).upsert({
-            cousinade_id: activeCousinadeId, payload, updated_at: stamp
-          }, { onConflict: 'cousinade_id' });
-          if (error) throw error;
-        }
-      } else {
-        const family = myFamily();
-        const token = family && getHouseholdToken(family);
-        if (token) {
-          const { error } = await supabaseClient.rpc('Couz_sauver_donnees_foyer', {
-            p_slug: COUSINADE_SLUG, p_access_token: token, p_payload: cleanPayload
-          });
-          if (error) throw error;
-        }
-      }
-    } catch (e) { console.warn('Synchronisation Couz_ différée :', e.message || e); }
+      const synced = await syncCousinadePayloadNow();
+      if (synced) couzSyncErrorShown = false;
+    } catch (e) {
+      console.warn('Synchronisation Couz_ différée :', e.message || e);
+      if (!couzSyncErrorShown) { toast('Les données restent enregistrées sur cet appareil, mais la synchronisation en ligne a échoué. Vérifiez la connexion puis réessayez.'); couzSyncErrorShown = true; }
+    }
   }, 650);
 }
+
+// Le serveur reste prioritaire pour les données déjà partagées. On réintègre
+// uniquement les données locales absentes afin de ne pas perdre les albums,
+// votes et choix créés sur cet appareil avant la première synchronisation.
+function mergeLocalAndRemotePayload(localPayload, remotePayload) {
+  const local = migrate(localPayload || null);
+  const remoteRaw = remotePayload && typeof remotePayload === 'object' ? remotePayload : {};
+  if (!Object.keys(remoteRaw).length) return local;
+  const remote = migrate(remoteRaw);
+  const merged = { ...local, ...remote };
+  merged.event = { ...local.event, ...(remoteRaw.event || {}) };
+  merged.menu = { ...local.menu, ...(remoteRaw.menu || {}) };
+  merged.options = Array.isArray(remoteRaw.options) && remoteRaw.options.length ? remoteRaw.options : local.options;
+  merged.payments = { ...(local.payments || {}), ...(remoteRaw.payments || {}) };
+  merged.votes = { ...(local.votes || {}), ...(remoteRaw.votes || {}) };
+  merged.poll = { ...local.poll, ...(remoteRaw.poll || {}) };
+  const remotePollVotes = remoteRaw.poll?.votes || {};
+  const localPollVotes = local.poll?.votes || {};
+  merged.poll.votes = { ...localPollVotes, ...remotePollVotes };
+  for (const date of Object.keys(localPollVotes)) {
+    if (!Array.isArray(remotePollVotes[date]) || !remotePollVotes[date].length) merged.poll.votes[date] = localPollVotes[date];
+  }
+  const familyKey = f => `${String(f.prenom || '').toLocaleLowerCase()}|${String(f.nom || '').toLocaleLowerCase()}`;
+  const families = new Map();
+  (local.families || []).forEach(f => families.set(familyKey(f), { ...f, choix: { ...(f.choix || {}) } }));
+  (Array.isArray(remoteRaw.families) ? remoteRaw.families : []).forEach(f => {
+    const key = familyKey(f); const previous = families.get(key) || {};
+    families.set(key, { ...previous, ...f, choix: { ...(previous.choix || {}), ...(f.choix || {}) } });
+  });
+  merged.families = [...families.values()];
+  const albums = new Map();
+  (local.photos || []).forEach(album => albums.set(String(album.id), album));
+  (Array.isArray(remoteRaw.photos) ? remoteRaw.photos : []).forEach(album => albums.set(String(album.id), album));
+  merged.photos = [...albums.values()].sort((a,b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  return migrate(merged);
+}
+
 async function syncHouseholdToSupabase(f) {
   if (!supabaseReady) return;
   let accessToken = getHouseholdToken(f);
@@ -2087,6 +2175,7 @@ async function connectHousehold() {
       p_slug: COUSINADE_SLUG, p_email: email, p_access_code: code
     });
     if (error) throw error;
+    const localPayloadBeforeLogin = JSON.parse(JSON.stringify(DB));
     const h = data.foyer; activeCousinadeId = data.cousinade_id;
     sessionStorage.setItem('cousinade_family_id', String(h.id));
     // Si ce foyer a reçu les droits admin, la fonction Edge synchronise son code
@@ -2107,22 +2196,36 @@ async function connectHousehold() {
     } catch (adminAuthError) {
       console.warn('Synchronisation Auth administrateur familial différée :', adminAuthError.message || adminAuthError);
     }
-    if (data.payload) DB = migrate(data.payload);
+    DB = mergeLocalAndRemotePayload(localPayloadBeforeLogin, data.payload || {});
     let f = DB.families.find(x => x.supabase_id === h.id || (x.prenom === h.first_name && x.nom === h.last_name));
     if (!f) { f = { id: uid(), choix: {} }; DB.families.push(f); }
     Object.assign(f, { supabase_id: h.id, prenom: h.first_name, nom: h.last_name, conjoint: h.spouse || '',
       email: h.email || email, enfants: h.children || [], photo: h.photo_url || f.photo || '', access_code: code });
     localStorage.setItem('cousinade_household_id_' + COUSINADE_SLUG, h.id);
-    if (remember) {
-      localStorage.setItem('cousinade_remember_household_' + COUSINADE_SLUG, '1');
-      localStorage.setItem('cousinade_foyer_code_' + COUSINADE_SLUG, code);
-    } else {
-      localStorage.removeItem('cousinade_remember_household_' + COUSINADE_SLUG);
-      localStorage.removeItem('cousinade_foyer_code_' + COUSINADE_SLUG);
-      sessionStorage.setItem('cousinade_household_session_' + COUSINADE_SLUG, h.id);
-    }
+    if (!data.access_token) throw new Error('Supabase n’a pas renvoyé le jeton sécurisé du foyer. Vérifiez la fonction Couz_connecter_foyer dans Supabase.');
+    storeHouseholdToken(f, data.access_token, remember);
     sessionStorage.setItem('cousinade_prenom', h.first_name || '');
-    save(); renderAll();
+    sessionStorage.setItem('cousinade_nom', h.last_name || '');
+    const votedDates = Object.entries(DB.poll?.votes || {}).filter(([date, voters]) =>
+      (voters || []).some(v =>
+        (String(v.prenom || '').toLocaleLowerCase() === String(f.prenom || '').toLocaleLowerCase()
+          && String(v.nom || '').toLocaleLowerCase() === String(f.nom || '').toLocaleLowerCase())
+        || (!!f.email && String(v.email || '').toLocaleLowerCase() === String(f.email).toLocaleLowerCase())
+      )
+    ).map(([date]) => date);
+    const hasSavedMenuChoices = Object.values(f.choix || {}).some(choice => choice && Object.keys(choice).length > 0);
+    if (votedDates.length || hasSavedMenuChoices) {
+      sessionStorage.setItem('cousinade_voted', '1');
+      sessionStorage.setItem('cousinade_poll', JSON.stringify(votedDates));
+    } else {
+      sessionStorage.removeItem('cousinade_voted');
+      sessionStorage.removeItem('cousinade_poll');
+    }
+    currentMember = f.prenom;
+    save();
+    try { await syncCousinadePayloadNow(); couzSyncErrorShown = false; }
+    catch (syncError) { console.warn('Connexion réussie, synchronisation des données en attente :', syncError.message || syncError); }
+    renderAll();
     const loginPanel = document.getElementById('foyerLoginPanel'); if (loginPanel) loginPanel.style.display = 'none';
     const registrationPanel = document.getElementById('foyerEditPanel'); if (registrationPanel) registrationPanel.style.display = 'none';
     renderRecap?.();
@@ -2143,7 +2246,8 @@ async function restoreRememberedHousehold() {
     await initializeHouseholdSync();
     const { data, error } = await supabaseClient.rpc('Couz_reconnecter_foyer', { p_slug: COUSINADE_SLUG, p_access_token: token });
     if (error) throw error;
-    if (data?.payload) DB = migrate(data.payload);
+    const localPayloadBeforeRestore = JSON.parse(JSON.stringify(DB));
+    DB = mergeLocalAndRemotePayload(localPayloadBeforeRestore, data?.payload || {});
     const h = data.foyer;
     let f = DB.families.find(x => x.supabase_id === h.id || (x.prenom === h.first_name && x.nom === h.last_name));
     if (!f) { f = { id: uid(), choix: {} }; DB.families.push(f); }
