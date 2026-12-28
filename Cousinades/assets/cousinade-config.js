@@ -804,7 +804,6 @@ function assignFamilyAdmin(householdId = null) {
       const logoutButton = document.getElementById('navLogout');
       if (logoutButton) { logoutButton.classList.add('danger'); logoutButton.style.color = 'var(--danger, #c0392b)'; logoutButton.style.background = 'rgba(192,57,43,.10)'; logoutButton.style.borderColor = 'rgba(192,57,43,.35)'; }
       renderAll();
-      showWelcomeGuideIfNeeded();
     }
 
     /* ═════════ NAVIGATION ═════════ */
@@ -1565,7 +1564,7 @@ function renderRecap() {
       updateAccessPasswordUI();
       const placeMode = document.getElementById('adPlaceMode'); if (placeMode) placeMode.value = activeCousinadeSettings.place_mode || 'poll';
       const placeFixed = document.getElementById('adPlaceFixed'); if (placeFixed) placeFixed.value = activeCousinadeSettings.place_fixed_id || '';
-      const placeOptions = document.getElementById('adPlaceOptionsJson'); if (placeOptions) placeOptions.value = JSON.stringify(activeCousinadeSettings.place_options || [], null, 2);
+      renderAdminPlaceOptions();
       const restaurantFinal = document.getElementById('adRestaurantFinalized'); if (restaurantFinal) restaurantFinal.checked = activeCousinadeSettings.restaurant_finalized !== false;
       const menuPreview = document.getElementById('adMenuPreviewEnabled'); if (menuPreview) menuPreview.checked = activeCousinadeSettings.menu_preview_enabled === true;
       updateAdminPlaceFields();
@@ -1681,11 +1680,9 @@ function renderRecap() {
       const accessToggle = document.getElementById('adAccessPasswordEnabled');
       const placeMode = document.getElementById('adPlaceMode');
       const placeFixed = document.getElementById('adPlaceFixed');
-      const placeOptionsInput = document.getElementById('adPlaceOptionsJson');
-      let placeOptions = activeCousinadeSettings.place_options || [];
-      try { placeOptions = JSON.parse(placeOptionsInput?.value || '[]'); if (!Array.isArray(placeOptions)) throw new Error('Le format doit être un tableau JSON.'); }
-      catch (error) { toast('Options de lieu invalides : ' + error.message); return; }
-      if (placeOptions.some(o => !o.id || !o.title || !(o.photo || (Array.isArray(o.photos) && o.photos.length)) || !o.description)) { toast('Chaque lieu doit avoir un id, un titre, une photo et une description.'); return; }
+      const placeOptions = collectAdminPlaceOptions();
+      if (placeOptions.some(o => !o.title || !o.description || !o.photos.length)) { toast('Chaque proposition doit avoir un nom, au moins une photo et une description.'); return; }
+      if (placeOptions.some(o => o.photos.some(url => !/^https?:\/\//i.test(url)))) { toast('Chaque photo doit être une adresse web commençant par https:// ou http://.'); return; }
       activeCousinadeSettings = { ...activeCousinadeSettings, access_password_enabled: accessToggle ? accessToggle.checked : true, place_mode: placeMode?.value === 'fixed' ? 'fixed' : 'poll', place_fixed_id: placeFixed?.value || null, place_options: placeOptions, restaurant_finalized: !!document.getElementById('adRestaurantFinalized')?.checked, menu_preview_enabled: !!document.getElementById('adMenuPreviewEnabled')?.checked };
       save(); renderAll();
       try { await saveCousinadeFeatureSettings(); toast('✓ Modifications enregistrées et synchronisées'); }
@@ -1721,14 +1718,55 @@ function renderRecap() {
       const adminButton = document.getElementById('adAccessPasswordButton'); if (adminButton) { adminButton.textContent = enabled ? '🔒 Accès protégé par mot de passe' : '🔓 Accès libre sans mot de passe'; adminButton.classList.toggle('ghost', !enabled); adminButton.classList.toggle('danger', enabled); adminButton.setAttribute('aria-pressed', String(enabled)); }
     }
     function toggleAdminAccessPassword() { const input = document.getElementById('adAccessPasswordEnabled'); if (!input) return; input.checked = !input.checked; activeCousinadeSettings.access_password_enabled = input.checked; updateAccessPasswordUI(); }
+    function renderAdminPlaceOptions() {
+      const host = document.getElementById('adminPlaceOptionsList'); if (!host) return;
+      const options = activeCousinadeSettings.place_options || [];
+      host.innerHTML = options.map((option, index) => adminPlaceOptionMarkup(option, index)).join('');
+      updateAdminPlaceFields();
+    }
+    function adminPlaceOptionMarkup(option = {}, index = 0) {
+      const photos = Array.isArray(option.photos) ? option.photos : [option.photo].filter(Boolean);
+      return `<article class="admin-place-option" data-place-option data-place-id="${esc(option.id || uid())}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><b>Proposition ${index + 1}</b><button class="btn danger small" type="button" onclick="removeAdminPlaceOption(this)">Supprimer</button></div>
+        <label>Nom du lieu</label><input data-place-field="title" value="${esc(option.title || '')}" placeholder="Ex. Parc, restaurant, salle…" />
+        <div class="place-fields-grid">
+          <div><label>Photos (une adresse web par ligne)</label><textarea data-place-field="photos" placeholder="https://…/photo1.jpg&#10;https://…/photo2.jpg">${esc(photos.join('\n'))}</textarea></div>
+          <div><label>Description</label><textarea data-place-field="description" placeholder="Présentez ce lieu aux familles…">${esc(option.description || '')}</textarea></div>
+          <div><label>Avantages</label><textarea data-place-field="advantages" placeholder="Ce qui rend ce lieu intéressant…">${esc(option.advantages || '')}</textarea></div>
+          <div><label>Inconvénients</label><textarea data-place-field="disadvantages" placeholder="Points à prendre en compte…">${esc(option.disadvantages || '')}</textarea></div>
+        </div></article>`;
+    }
+    function addAdminPlaceOption() {
+      const host = document.getElementById('adminPlaceOptionsList'); if (!host) return;
+      const current = collectAdminPlaceOptions(); current.push({ id: uid(), title: '', photos: [], description: '', advantages: '', disadvantages: '' });
+      host.innerHTML = current.map((option, index) => adminPlaceOptionMarkup(option, index)).join('');
+      host.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      host.lastElementChild?.querySelector('[data-place-field="title"]')?.focus();
+      updateAdminPlaceFields();
+    }
+    function removeAdminPlaceOption(button) {
+      const row = button?.closest('[data-place-option]'); if (!row) return;
+      row.remove();
+      document.querySelectorAll('#adminPlaceOptionsList [data-place-option]').forEach((el, i) => { const heading = el.querySelector('b'); if (heading) heading.textContent = `Proposition ${i + 1}`; });
+      updateAdminPlaceFields();
+    }
+    function collectAdminPlaceOptions() {
+      return [...document.querySelectorAll('#adminPlaceOptionsList [data-place-option]')].map(row => ({
+        id: row.dataset.placeId || uid(),
+        title: row.querySelector('[data-place-field="title"]')?.value.trim() || '',
+        photos: (row.querySelector('[data-place-field="photos"]')?.value || '').split('\n').map(url => url.trim()).filter(Boolean),
+        description: row.querySelector('[data-place-field="description"]')?.value.trim() || '',
+        advantages: row.querySelector('[data-place-field="advantages"]')?.value.trim() || '',
+        disadvantages: row.querySelector('[data-place-field="disadvantages"]')?.value.trim() || ''
+      }));
+    }
     function updateAdminPlaceFields() {
       const mode = document.getElementById('adPlaceMode')?.value || 'poll';
       const fixed = document.getElementById('adPlaceFixedBox'); if (fixed) fixed.style.display = mode === 'fixed' ? '' : 'none';
       const poll = document.getElementById('adPlaceOptionsBox'); if (poll) poll.style.display = mode === 'poll' ? '' : 'none';
       const select = document.getElementById('adPlaceFixed');
       if (select) {
-        let options = activeCousinadeSettings.place_options || [];
-        try { const parsed = JSON.parse(document.getElementById('adPlaceOptionsJson')?.value || '[]'); if (Array.isArray(parsed)) options = parsed; } catch (_) {}
+        const options = collectAdminPlaceOptions();
         select.innerHTML = '<option value="">Choisir un lieu</option>' + options.map(o => `<option value="${esc(o.id)}">${esc(o.title)}</option>`).join('');
         select.value = activeCousinadeSettings.place_fixed_id || '';
       }
@@ -1778,20 +1816,22 @@ function renderRecap() {
       const title = document.getElementById('welcomeGuideTitle'); const body = document.getElementById('welcomeGuideBody'); const count = document.getElementById('welcomeGuideCount');
       if (title) title.textContent = slide.title; if (body) body.textContent = slide.body; if (count) count.textContent = `${guideIndex+1} / ${slides.length}`;
       const prev = document.getElementById('welcomeGuidePrev'); const next = document.getElementById('welcomeGuideNext');
-      if (prev) prev.disabled = guideIndex === 0; if (next) next.textContent = guideIndex === slides.length-1 ? 'Terminer' : 'Suivant →';
+      const progress = document.getElementById('welcomeGuideProgress');
+      if (prev) prev.disabled = guideIndex === 0;
+      if (next) next.textContent = guideIndex === slides.length-1 ? 'J’ai compris, ne plus afficher' : 'Suivant →';
+      if (progress) progress.style.width = `${((guideIndex + 1) / slides.length) * 100}%`;
     }
     function showWelcomeGuideIfNeeded() {
-      const key = 'couz_welcome_seen_' + COUSINADE_SLUG;
-      const signature = guideSlides().map(slide => slide.title + ':' + slide.body).join('|');
-      if (localStorage.getItem(key) === signature) return;
+      const key = 'couz_welcome_dismissed_' + COUSINADE_SLUG;
+      if (localStorage.getItem(key) === '1') return;
       guideIndex = 0; renderWelcomeGuideSlide(); document.getElementById('welcomeGuide')?.classList.add('open');
     }
-    function skipWelcomeGuide() { localStorage.setItem('couz_welcome_seen_' + COUSINADE_SLUG, guideSlides().map(slide => slide.title + ':' + slide.body).join('|')); document.getElementById('welcomeGuide')?.classList.remove('open'); }
+    function skipWelcomeGuide() { localStorage.setItem('couz_welcome_dismissed_' + COUSINADE_SLUG, '1'); document.getElementById('welcomeGuide')?.classList.remove('open'); }
     function showWelcomeGuide() { guideIndex = 0; renderWelcomeGuideSlide(); document.getElementById('welcomeGuide')?.classList.add('open'); }
     function moveWelcomeGuide(delta) {
       const slides = guideSlides();
-      if (guideIndex >= slides.length-1 && delta > 0) { localStorage.setItem('couz_welcome_seen_' + COUSINADE_SLUG, guideSlides().map(slide => slide.title + ':' + slide.body).join('|')); document.getElementById('welcomeGuide')?.classList.remove('open'); return; }
-      guideIndex += delta; renderWelcomeGuideSlide();
+      if (guideIndex >= slides.length-1 && delta > 0) { skipWelcomeGuide(); return; }
+      guideIndex = Math.max(0, Math.min(slides.length - 1, guideIndex + delta)); renderWelcomeGuideSlide();
     }
 
     function exportDB() {
@@ -2455,7 +2495,7 @@ async function initializeHouseholdSync() {
   })();
   return cousinadeSettingsLoading;
 }
-initializeHouseholdSync();
+initializeHouseholdSync().finally(() => { showWelcomeGuideIfNeeded(); });
 
 
 // Formulaires d’administration : interactions et génération automatique du slug.

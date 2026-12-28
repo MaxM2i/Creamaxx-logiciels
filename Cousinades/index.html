@@ -690,10 +690,37 @@
     .field-bubble{display:none;position:relative;margin-top:7px;padding:8px 11px;background:#fff0f0;border:1px solid #e8a3a3;border-radius:9px;color:#a52a2a;font-size:12px;line-height:1.35}
     .field-bubble.show{display:block}
     .required-field input.invalid{border-color:#d94b4b!important;outline:2px solid rgba(217,75,75,.12)}
+    .welcome-guide-overlay{position:fixed;inset:0;z-index:2147482000;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(3,8,14,.88);backdrop-filter:blur(8px)}
+    .welcome-guide-overlay.open{display:flex}
+    .welcome-guide-card{width:min(760px,100%);max-height:min(88dvh,820px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(20px,4vw,36px);box-shadow:0 24px 80px #0009}
+    .welcome-guide-progress{height:6px;border-radius:20px;background:var(--line);overflow:hidden;margin:18px 0}
+    .welcome-guide-progress>i{display:block;height:100%;background:var(--acc);transition:width .2s}
+    .admin-place-option{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:var(--panel2)}
+    .admin-place-option .place-fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .admin-place-option textarea{min-height:76px}
+    @media(max-width:640px){.admin-place-option .place-fields-grid{grid-template-columns:1fr}}
   </style>
 </head>
 
 <body>
+  <!-- Guide obligatoire à la première visite, avant toute demande de mot de passe -->
+  <div id="welcomeGuide" class="welcome-guide-overlay" role="dialog" aria-modal="true" aria-labelledby="welcomeGuideTitle">
+    <div class="welcome-guide-card">
+      <div class="chip blue">Guide de la cousinade</div>
+      <h2 id="welcomeGuideTitle" style="margin:16px 0 8px">Bienvenue dans votre espace cousinade</h2>
+      <p id="welcomeGuideBody" class="lead" style="font-size:16px;line-height:1.7"></p>
+      <div class="welcome-guide-progress"><i id="welcomeGuideProgress" style="width:0%"></i></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <span id="welcomeGuideCount" class="lead" style="font-size:13px"></span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="welcomeGuidePrev" class="btn ghost" type="button" onclick="moveWelcomeGuide(-1)">← Précédent</button>
+          <button id="welcomeGuideNext" class="btn" type="button" onclick="moveWelcomeGuide(1)">Suivant →</button>
+        </div>
+      </div>
+      <button class="btn ghost" style="width:100%;justify-content:center;margin-top:18px" type="button" onclick="skipWelcomeGuide()">J'ai compris, ne plus afficher</button>
+    </div>
+  </div>
+
 
   <!-- ══════════ LOGIN ══════════ -->
   <div id="login">
@@ -1018,9 +1045,10 @@
               <label>Lieu retenu</label><select id="adPlaceFixed"></select>
             </div>
             <div id="adPlaceOptionsBox" style="margin-top:10px">
-              <label>Propositions de lieux (format JSON)</label>
-              <textarea id="adPlaceOptionsJson" rows="12" spellcheck="false" placeholder='[{"id":"parc","title":"Parc de la Tête d’Or","photos":["https://…/photo1.jpg","https://…/photo2.jpg"],"description":"Présentation du lieu","advantages":"Accès facile, espace extérieur","disadvantages":"Dépend de la météo"}]'></textarea>
-              <p class="lead" style="font-size:12px">Pour chaque proposition : id, title, photos (tableau d’URL publiques ; plusieurs photos possibles), description, advantages et disadvantages. Toutes les photos sont affichées aux familles.</p>
+              <p class="lead" style="font-size:13px">Ajoutez les lieux à comparer. Chaque proposition possède son nom, ses photos, une description, ses avantages et ses inconvénients.</p>
+              <div id="adminPlaceOptionsList"></div>
+              <button class="btn ghost small" type="button" onclick="addAdminPlaceOption()">＋ Ajouter une proposition de lieu</button>
+              <p class="lead" style="font-size:12px;margin-top:8px">Pour les photos, collez une adresse web publique par ligne (vous pouvez en ajouter plusieurs).</p>
             </div>
           </div>
           <div class="card" style="margin-top:16px">
