@@ -1794,19 +1794,48 @@ function renderRecap() {
       DB.placeVotes = DB.placeVotes || {}; DB.placeVotes[family.id] = choice; save(); toast('Votre vote pour le lieu est enregistré.'); renderPlacePoll();
     }
     function guideSlides() {
-      const s = activeCousinadeSettings || {}; const slides = [
-        {title:'Bienvenue dans votre espace cousinade',body:(s.access_password_enabled === false ? 'L’accès à cette cousinade est libre, aucun mot de passe général n’est demandé. ' : 'L’accès général est protégé par le mot de passe communiqué par les organisateurs. ') + 'Retrouvez ici les informations pratiques, les inscriptions et les décisions collectives. Chaque foyer dispose de son propre espace pour enregistrer ses informations.'},
-        {title:'Votre foyer',body:'Inscrivez votre foyer, renseignez les adultes et les enfants, puis modifiez vos informations à tout moment. Les données enregistrées sont conservées.'}
-      ];
-      if (s.date_mode !== 'fixed') slides.push({title:'Le sondage des dates',body:'Indiquez toutes les dates auxquelles votre foyer est disponible. Les organisateurs pourront retenir la date qui convient au plus grand nombre.'});
-      else slides.push({title:'La date est fixée',body:'La date définitive est affichée dans le sondage. Vous pouvez consulter les informations de l’événement sans avoir à voter.'});
-      if (s.place_mode === 'poll') slides.push({title:'Choisir le lieu',body:'Consultez les photos, descriptions, avantages et inconvénients des lieux proposés, puis votez pour votre préférence.'});
-      else slides.push({title:'Le lieu de la cousinade',body:'Les organisateurs ont déjà retenu le lieu. Retrouvez sa présentation et ses informations dans la rubrique dédiée.'});
-      if (s.restaurant_finalized === false && s.menu_preview_enabled) slides.push({title:'Découvrir les menus provisoires',body:'Le restaurant n’étant pas encore définitivement choisi, vous pouvez essayer le module de menus avec des propositions fictives. Ces choix sont uniquement destinés à la découverte et pourront être modifiés.'});
-      else if (s.restaurant_finalized === false) slides.push({title:'Menus bientôt disponibles',body:'Le restaurant n’est pas encore définitivement choisi. Les menus seront ouverts lorsque les organisateurs auront confirmé le restaurant.'});
-      else slides.push({title:'Choisir les menus',body:'Le restaurant est confirmé. Choisissez les plats pour chaque membre de votre foyer. Les choix enregistrés seront conservés.'});
-      slides.push({title:'Photos et animations',body:'Consultez les albums partagés et découvrez les activités proposées. Les albums Google Drive restent hébergés sur Drive.'});
-      slides.push({title:'Besoin d’aide ?',body:'Utilisez le bouton de message à l’organisateur pour poser une question ou signaler une difficulté. Bonne préparation de la cousinade !'});
+      const s = activeCousinadeSettings || {};
+      const slides = [];
+      if (s.access_password_enabled !== false) slides.push({
+        title: 'Accéder à la cousinade',
+        body: 'Saisissez le mot de passe général communiqué par les organisateurs, puis validez pour entrer. Ce mot de passe donne accès au site ; il ne remplace pas la connexion à votre foyer.'
+      });
+      slides.push({
+        title: '1. Inscrire et compléter votre foyer',
+        body: 'Ouvrez « Mon foyer ». Si votre foyer n’a pas encore de compte, choisissez « S’inscrire » et renseignez votre adresse e-mail, votre mot de passe, les adultes et les enfants qui participeront. Si votre foyer est déjà inscrit, connectez-vous avec son e-mail et son mot de passe. Exemple : ajoutez chaque enfant séparément afin que ses choix de menu puissent être renseignés ensuite. Enregistrez vos modifications : elles seront associées à votre foyer.'
+      });
+      if (s.date_mode !== 'fixed') slides.push({
+        title: '2. Répondre au sondage des dates',
+        body: 'Ouvrez « Sondage date ». Cochez toutes les dates auxquelles votre foyer peut participer, et pas seulement votre préférée. Par exemple, si vous êtes disponibles les 12 et 19 juillet, sélectionnez les deux dates puis validez votre vote. Vous pourrez revenir modifier vos disponibilités si votre planning change.'
+      });
+      if (s.place_mode === 'poll') slides.push({
+        title: '3. Donner votre avis sur le lieu',
+        body: 'Ouvrez « Choix du lieu ». Pour chaque proposition, regardez les photos, lisez la description ainsi que les avantages et les inconvénients. Comparez les possibilités, puis sélectionnez le lieu que vous préférez et validez votre vote. Prenez en compte les besoins de tout votre foyer avant de voter.'
+      });
+      else if (s.place_mode === 'fixed') slides.push({
+        title: '3. Consulter le lieu retenu',
+        body: 'Ouvrez « Choix du lieu » pour découvrir l’endroit choisi par les organisateurs. Consultez sa présentation et ses photos afin de repérer le lieu de rendez-vous et de prendre connaissance des informations pratiques communiquées.'
+      });
+      if (s.restaurant_finalized !== false) slides.push({
+        title: '4. Choisir les menus de votre foyer',
+        body: 'Ouvrez « Menu » et renseignez les choix de chaque personne inscrite dans votre foyer. Sélectionnez les plats et options proposés pour chaque adulte et chaque enfant, puis enregistrez. Vérifiez bien le nom associé à chaque choix : cela permet aux organisateurs de préparer le récapitulatif du repas.'
+      });
+      else if (s.menu_preview_enabled) slides.push({
+        title: '4. Découvrir le fonctionnement des menus',
+        body: 'Ouvrez « Menu » pour vous familiariser avec le choix des plats à partir d’un exemple fictif. Parcourez les propositions et essayez de sélectionner un menu pour les membres de votre foyer. Ces choix servent uniquement à découvrir le fonctionnement : ils ne constituent pas une commande ni une réservation de repas.'
+      });
+      slides.push({
+        title: '5. Partager et consulter les photos',
+        body: 'Ouvrez « Photos » pour parcourir les albums de la cousinade. Sélectionnez un album, puis une photo pour l’agrandir. Dans la visionneuse, utilisez les flèches pour passer à la photo précédente ou suivante ; vous pouvez aussi afficher l’image en plein écran lorsque cette commande est proposée.'
+      });
+      slides.push({
+        title: '6. Découvrir les animations',
+        body: 'Ouvrez « Animations » pour consulter les activités proposées pendant la cousinade. Parcourez les informations de chaque activité afin de savoir ce qui est prévu et de préparer votre participation.'
+      });
+      slides.push({
+        title: '7. Garder vos informations à jour',
+        body: 'Vous pouvez revenir dans « Mon foyer » pour corriger les informations des participants. Pensez à vérifier vos disponibilités et les choix enregistrés après toute modification. Pour une question ou une difficulté, utilisez le moyen de contact avec les organisateurs disponible sur le site.'
+      });
       return slides;
     }
     let guideIndex = 0;
@@ -1818,7 +1847,7 @@ function renderRecap() {
       const prev = document.getElementById('welcomeGuidePrev'); const next = document.getElementById('welcomeGuideNext');
       const progress = document.getElementById('welcomeGuideProgress');
       if (prev) prev.disabled = guideIndex === 0;
-      if (next) next.textContent = guideIndex === slides.length-1 ? 'J’ai compris, ne plus afficher' : 'Suivant →';
+      if (next) next.textContent = guideIndex === slides.length-1 ? 'Fermer' : 'Suivant →';
       if (progress) progress.style.width = `${((guideIndex + 1) / slides.length) * 100}%`;
     }
     function showWelcomeGuideIfNeeded() {
@@ -1826,11 +1855,12 @@ function renderRecap() {
       if (localStorage.getItem(key) === '1') return;
       guideIndex = 0; renderWelcomeGuideSlide(); document.getElementById('welcomeGuide')?.classList.add('open');
     }
-    function skipWelcomeGuide() { localStorage.setItem('couz_welcome_dismissed_' + COUSINADE_SLUG, '1'); document.getElementById('welcomeGuide')?.classList.remove('open'); }
+    function closeWelcomeGuide() { document.getElementById('welcomeGuide')?.classList.remove('open'); }
+    function skipWelcomeGuide() { localStorage.setItem('couz_welcome_dismissed_' + COUSINADE_SLUG, '1'); closeWelcomeGuide(); }
     function showWelcomeGuide() { guideIndex = 0; renderWelcomeGuideSlide(); document.getElementById('welcomeGuide')?.classList.add('open'); }
     function moveWelcomeGuide(delta) {
       const slides = guideSlides();
-      if (guideIndex >= slides.length-1 && delta > 0) { skipWelcomeGuide(); return; }
+      if (guideIndex >= slides.length-1 && delta > 0) { closeWelcomeGuide(); return; }
       guideIndex = Math.max(0, Math.min(slides.length - 1, guideIndex + delta)); renderWelcomeGuideSlide();
     }
 

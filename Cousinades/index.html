@@ -703,7 +703,7 @@
 </head>
 
 <body>
-  <!-- Guide obligatoire à la première visite, avant toute demande de mot de passe -->
+  <!-- Guide de la cousinade affiché avant toute demande de mot de passe -->
   <div id="welcomeGuide" class="welcome-guide-overlay" role="dialog" aria-modal="true" aria-labelledby="welcomeGuideTitle">
     <div class="welcome-guide-card">
       <div class="chip blue">Guide de la cousinade</div>
@@ -762,6 +762,7 @@
         <button class="navlink" data-v="menu" onclick="go('menu')">Menu</button>
         <button class="navlink" data-v="photos" onclick="go('photos')">Photos</button>
         <button class="navlink" data-v="options" onclick="go('options')">Animations</button>
+        <button class="navlink" type="button" onclick="showWelcomeGuide()">📖 Guide</button>
         <button class="navlink" data-v="admin" onclick="go('admin')">⚙ Admin</button>
         <button class="navlink" id="navLogout" onclick="logout()">Déconnexion</button>
       </div>
