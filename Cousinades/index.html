@@ -721,6 +721,22 @@
     .admin-place-option .place-fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .admin-place-option textarea{min-height:76px}
     @media(max-width:640px){.admin-place-option .place-fields-grid{grid-template-columns:1fr}}
+    /* Navigation centrée sur grand écran, menu burger sans défilement sur tablette et mobile */
+    #mainNavigation{display:flex!important;align-items:center;justify-content:center!important;gap:22px!important;position:relative;width:100%;max-width:100%;box-sizing:border-box;overflow:visible!important}
+    #mainNavigation>.logo{flex:0 0 auto;margin:0!important;white-space:nowrap}
+    #navMenu{display:flex;align-items:center;justify-content:center;flex:0 1 auto;gap:3px;min-width:0}
+    #navMenu .navlink{flex:0 0 auto}
+    .nav-burger{display:none;align-items:center;justify-content:center;flex-direction:column;gap:5px;width:42px;height:40px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer}
+    .nav-burger span{display:block;width:20px;height:2px;border-radius:2px;background:var(--txt)}
+    @media(max-width:1024px){
+      #mainNavigation{justify-content:space-between!important;gap:12px!important;padding-top:9px!important;padding-bottom:9px!important}
+      #mainNavigation>.logo{margin-right:auto!important;font-size:16px!important}
+      .nav-burger{display:flex;flex:0 0 auto}
+      #navMenu{display:none;position:absolute;top:calc(100% + 1px);left:0;right:0;z-index:100;display:none;flex-direction:row;flex-wrap:wrap;align-items:stretch;justify-content:stretch;gap:6px;padding:10px;background:var(--bg2);border:1px solid var(--line);border-radius:0 0 14px 14px;box-shadow:0 14px 30px rgba(0,0,0,.28);overflow:visible}
+      #navMenu.is-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+      #navMenu .navlink{display:flex;width:100%;min-width:0;box-sizing:border-box;justify-content:flex-start;min-height:42px;padding:10px 9px;font-size:13px;text-align:left;white-space:normal}
+    }
+    @media(min-width:1025px){#mainNavigation{padding-left:clamp(12px,2vw,28px)!important;padding-right:clamp(12px,2vw,28px)!important}#navMenu{flex-wrap:nowrap}#navMenu .navlink{font-size:11px;padding:6px 7px;gap:4px}}
   </style>
 </head>
 
@@ -776,18 +792,23 @@
   <!-- ══════════ APP ══════════ -->
   <div id="app" style="display:none">
     <header>
-      <div class="wrap nav">
+      <div class="wrap nav" id="mainNavigation">
         <div class="logo">🔗 Cousinade<span>Grandclément</span></div>
-        <button class="navlink active" data-v="foyer" onclick="go('foyer')">👨‍👩‍👧 Mon foyer</button>
-        <button class="navlink" data-v="sondage" onclick="go('sondage')">🗓 Sondage date</button>
-        <button class="navlink" data-v="lieu" onclick="go('lieu')">📍 Choix du lieu</button>
-        <button class="navlink" data-v="accueil" onclick="go('accueil')">Accueil</button>
-        <button class="navlink" data-v="menu" onclick="go('menu')">Menu</button>
-        <button class="navlink" data-v="photos" onclick="go('photos')">Photos</button>
-        <button class="navlink" data-v="options" onclick="go('options')">Animations</button>
-        <button class="navlink" type="button" onclick="showWelcomeGuide()">📖 Guide</button>
-        <button class="navlink" data-v="admin" onclick="go('admin')">⚙ Admin</button>
-        <button class="navlink" id="navLogout" onclick="logout()">Déconnexion</button>
+        <button class="nav-burger" id="navBurger" type="button" aria-label="Ouvrir le menu" aria-controls="navMenu" aria-expanded="false" onclick="toggleNavMenu()">
+          <span></span><span></span><span></span>
+        </button>
+        <nav class="nav-menu" id="navMenu" aria-label="Navigation principale">
+          <button class="navlink active" data-v="foyer" onclick="go('foyer');closeNavMenu()">👨‍👩‍👧 Mon foyer</button>
+          <button class="navlink" data-v="sondage" onclick="go('sondage');closeNavMenu()">🗓 Sondage date</button>
+          <button class="navlink" data-v="lieu" onclick="go('lieu');closeNavMenu()">📍 Choix du lieu</button>
+          <button class="navlink" data-v="accueil" onclick="go('accueil');closeNavMenu()">Accueil</button>
+          <button class="navlink" data-v="menu" onclick="go('menu');closeNavMenu()">Menu</button>
+          <button class="navlink" data-v="photos" onclick="go('photos');closeNavMenu()">Photos</button>
+          <button class="navlink" data-v="options" onclick="go('options');closeNavMenu()">Animations</button>
+          <button class="navlink" type="button" onclick="showWelcomeGuide();closeNavMenu()">📖 Guide</button>
+          <button class="navlink" data-v="admin" onclick="go('admin');closeNavMenu()">⚙ Admin</button>
+          <button class="navlink" id="navLogout" onclick="closeNavMenu();logout()">Déconnexion</button>
+        </nav>
       </div>
     </header>
 
@@ -877,7 +898,7 @@
                 <div id="pollVotingArea">
                 <label style="margin-top:22px">Week-ends possibles (plusieurs choix possibles)</label>
                 <div id="pollList" style="display:grid; gap:12px"></div>
-                <button class="btn" style="margin-top:20px" onclick="confirmPoll()">✓ Enregistrer mon vote</button>
+                <button class="btn" style="margin-top:20px" onclick="confirmPoll()">✓ Enregister mon vote</button>
                 </div>
                 <div class="card" style="margin-top:28px" id="pollResultsCard">
                   <h3>📊 Résultats en direct</h3>
@@ -1346,6 +1367,26 @@
   <script src="assets/cousinade-config.js"></script>
   <script src="../assets/oeil.js"></script>
   <script>
+  function toggleNavMenu(){
+    const menu=document.getElementById('navMenu');
+    const button=document.getElementById('navBurger');
+    if(!menu||!button)return;
+    const open=!menu.classList.contains('is-open');
+    menu.classList.toggle('is-open',open);
+    button.setAttribute('aria-expanded',String(open));
+    button.setAttribute('aria-label',open?'Fermer le menu':'Ouvrir le menu');
+  }
+  function closeNavMenu(){
+    const menu=document.getElementById('navMenu');
+    const button=document.getElementById('navBurger');
+    if(menu)menu.classList.remove('is-open');
+    if(button){button.setAttribute('aria-expanded','false');button.setAttribute('aria-label','Ouvrir le menu');}
+  }
+  document.addEventListener('keydown',function(event){if(event.key==='Escape')closeNavMenu();});
+  document.addEventListener('click',function(event){
+    const nav=document.getElementById('mainNavigation');
+    if(nav&&!nav.contains(event.target))closeNavMenu();
+  });
   // Replier/déplier chaque panneau de la console admin. L'état est mémorisé sur cet appareil.
   (function () {
     const storageKey = 'couz-admin-panels-v1';
