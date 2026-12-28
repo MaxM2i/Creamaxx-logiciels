@@ -1832,7 +1832,18 @@ function renderRecap() {
       }
       if (!options.length) { host.innerHTML = '<p class="lead">Les organisateurs n’ont pas encore ajouté de lieux au sondage.</p>'; return; }
       const family = myFamily(); const current = family ? DB.placeVotes?.[family.id] : null; const totalVotes = Object.values(DB.placeVotes || {}).filter(id => options.some(o => o.id === id)).length;
-      host.innerHTML = `<p class="lead">Comparez les propositions et votez pour le lieu qui vous convient le mieux.</p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px">${options.map(o => `<article class="card" style="padding:14px">${placeImagesMarkup(o,160)}<h3>${esc(o.title)}</h3><p>${esc(o.description)}</p><p><b>Avantages</b><br/>${esc(o.advantages || 'Non précisés')}</p><p><b>Inconvénients</b><br/>${esc(o.disadvantages || 'Non précisés')}</p><label style="display:flex;align-items:center;gap:8px"><input type="radio" name="placeVote" value="${esc(o.id)}" ${current===o.id?'checked':''} ${!family?'disabled':''}/> Je préfère ce lieu</label><p class="lead" style="font-size:12px">${Object.values(DB.placeVotes || {}).filter(id => id === o.id).length} vote(s)</p></article>`).join('')}</div><p class="lead" style="font-size:12px">${totalVotes} vote(s) enregistré(s) au total.</p><button class="btn" type="button" onclick="savePlaceVote()" ${!family?'disabled':''}>Enregistrer mon vote</button>${!family?'<p class="lead">Connectez-vous à votre foyer pour voter.</p>':''}`;
+      host.innerHTML = `<p class="lead">Comparez les propositions, puis appuyez sur « JE PRÉFÈRE CE LIEU » sous votre choix. Vous pourrez modifier votre préférence avant de l’enregistrer.</p><div class="place-poll-grid">${options.map(o => `<article class="place-poll-card ${current===o.id?'is-current':''}">${placeImagesMarkup(o,190).replace('style="display:grid;','class="place-gallery" style="display:grid;')}<h3>${esc(o.title)}</h3><p class="place-description">${esc(o.description)}</p><div class="place-procon"><b>Avantages</b>${esc(o.advantages || 'Non précisés')}</div><div class="place-procon"><b>Inconvénients</b>${esc(o.disadvantages || 'Non précisés')}</div><input class="place-vote-radio" type="radio" name="placeVote" id="place-vote-${esc(o.id)}" value="${esc(o.id)}" ${current===o.id?'checked':''} ${!family?'disabled':''}/><button class="btn place-vote-action ${current===o.id?'is-selected':''}" type="button" onclick="selectPlaceVote('${String(o.id).replace(/\'/g, '&#39;')}')" ${!family?'disabled':''} aria-pressed="${current===o.id}">${current===o.id?'✓ JE PRÉFÈRE CE LIEU':'JE PRÉFÈRE CE LIEU'}</button><p class="place-vote-count">${Object.values(DB.placeVotes || {}).filter(id => id === o.id).length} vote(s)</p></article>`).join('')}</div><p class="lead" style="font-size:13px;margin-top:16px">${totalVotes} vote(s) enregistré(s) au total.</p><button class="btn" type="button" onclick="savePlaceVote()" ${!family?'disabled':''}>Enregistrer mon vote</button>${!family?'<p class="lead">Connectez-vous à votre foyer pour voter.</p>':''}`;
+    }
+    function selectPlaceVote(placeId) {
+      const radio = Array.from(document.querySelectorAll('input[name="placeVote"]')).find(input => input.value === placeId);
+      if (!radio || radio.disabled) return;
+      radio.checked = true;
+      document.querySelectorAll('#placePollContent .place-vote-action').forEach(button => {
+        const selected = button.previousElementSibling?.value === placeId;
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        button.textContent = selected ? '✓ JE PRÉFÈRE CE LIEU' : 'JE PRÉFÈRE CE LIEU';
+      });
     }
     function savePlaceVote() {
       const family = myFamily(); if (!family) return toast('Connectez-vous à votre foyer pour voter.');
