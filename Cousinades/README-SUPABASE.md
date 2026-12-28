@@ -234,3 +234,16 @@ La galerie Google Drive utilise l'API Google Drive v3 en lecture seule. Les phot
 - L'affichage dépend des URL de miniatures/contenu délivrées par Google et de ses quotas/disponibilités ; le site ne télécharge ni ne copie les images dans Supabase.
 - La clé API est visible dans le navigateur : elle doit impérativement être restreinte par API et par domaines HTTP autorisés. Ce n'est pas une clé secrète OAuth.
 - Supprimer un album dans Cousinades retire uniquement sa référence de l'application ; aucun fichier Drive n'est supprimé.
+
+
+## Options d’accès, choix du lieu et menus provisoires
+
+Pour une base Supabase déjà installée, exécuter une seule fois `migration-options-parcours-lieu.sql` dans SQL Editor. Cette migration ajoute les options à `Couz_cousinades` et les RPC sécurisées pour enregistrer les réglages et vérifier le mot de passe général. Aucun objet Creamaxx existant n’est modifié.
+
+Dans l’administration :
+- Le bouton au-dessus du mot de passe active ou désactive la protection générale. Quand elle est activée, le mot de passe est stocké sous forme de hash côté Supabase et vérifié par RPC ; il n’est pas exposé dans les colonnes publiques.
+- Le choix du lieu peut être définitif ou soumis à un sondage. Les propositions sont saisies au format JSON dans le champ dédié ; chaque objet comporte `id`, `title`, `photos` (tableau d’URL publiques ; plusieurs images par lieu, ou `photo` pour une seule), `description`, `advantages` et `disadvantages`.
+- Le restaurant peut être marqué comme définitif. Tant qu’il ne l’est pas, les menus restent masqués sauf si le mode découverte est autorisé ; un bandeau rappelle alors que les choix sont provisoires.
+- Le guide d’accueil se compose selon ces réglages. Il réapparaît automatiquement si la configuration du parcours change.
+
+Les votes du lieu sont enregistrés dans le contenu de la cousinade (`Couz_contenus`) sous `placeVotes`, par foyer.

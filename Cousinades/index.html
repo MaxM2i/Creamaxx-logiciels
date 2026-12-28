@@ -730,6 +730,7 @@
         <div class="logo">🔗 Cousinade<span>Grandclément</span></div>
         <button class="navlink active" data-v="foyer" onclick="go('foyer')">👨‍👩‍👧 Mon foyer</button>
         <button class="navlink" data-v="sondage" onclick="go('sondage')">🗓 Sondage date</button>
+        <button class="navlink" data-v="lieu" onclick="go('lieu')">📍 Choix du lieu</button>
         <button class="navlink" data-v="accueil" onclick="go('accueil')">Accueil</button>
         <button class="navlink" data-v="menu" onclick="go('menu')">Menu</button>
         <button class="navlink" data-v="photos" onclick="go('photos')">Photos</button>
@@ -877,10 +878,21 @@
       </div>
     </section>
 
+    <!-- CHOIX DU LIEU -->
+    <section class="view" id="v-lieu">
+      <div class="wrap">
+        <span class="chip blue">Module · Lieu</span>
+        <h2 style="margin:14px 0 6px">📍 Où organiser la cousinade ?</h2>
+        <p class="lead">Découvrez les lieux proposés et participez au choix collectif.</p>
+        <div id="placePollContent" style="margin-top:20px"></div>
+      </div>
+    </section>
+
     <!-- MENU -->
     <section class="view" id="v-menu">
       <div class="wrap">
         <span class="chip">Module · Restauration</span>
+        <div id="menuPreviewNotice" class="banner" style="display:none;margin-bottom:14px">🧪 Mode découverte : le restaurant n’est pas encore définitivement choisi. Vos essais de menus sont provisoires et pourront être modifiés.</div>
         <h2 style="margin:14px 0 6px">Choix du menu</h2>
         <p class="lead">Sélectionnez une personne du foyer, sélectionnez ses choix, puis enregistrez les. Répétez pour chaque membre du foyer</p><p class="lead">Les enfants ont un menu enfant mis en avant mais peuvent aussi choisir le menu adulte.</p>
         <div id="deadlineBanner"></div>
@@ -987,9 +999,35 @@
             <label>🗓 Dates du sondage (une par ligne, format AAAA-MM-JJ)</label>
             <textarea id="adPollDates" rows="4"></textarea>
             <label>⏰ Date butoir de validation des menus</label><input id="adDeadline" type="date" />
-            <label>Mot de passe du site</label><input id="adPwd" />
+            <label>Protection de l’accès général</label>
+            <button type="button" id="adAccessPasswordButton" class="btn ghost small" aria-pressed="true" onclick="toggleAdminAccessPassword()">🔒 Accès protégé par mot de passe</button>
+            <input id="adAccessPasswordEnabled" type="checkbox" checked hidden />
+            <label>Mot de passe de la cousinade</label><input id="adPwd" />
+            <p class="lead" style="font-size:12px;margin-top:5px">Désactivez la protection pour permettre à chacun d’entrer directement sur le site.</p>
             <label>🍽 Prix par adulte (€)</label><input id="adPrixAdulte" type="number" min="0" step="0.5" />
             <label>🧒 Prix par enfant (€)</label><input id="adPrixEnfant" type="number" min="0" step="0.5" />
+          </div>
+          <div class="card" style="margin-top:16px">
+            <h3>📍 Choix du lieu de la cousinade</h3>
+            <label>Mode de décision</label>
+            <select id="adPlaceMode" onchange="updateAdminPlaceFields()">
+              <option value="poll">Organiser un sondage entre plusieurs lieux</option>
+              <option value="fixed">Le lieu est déjà définitivement choisi</option>
+            </select>
+            <div id="adPlaceFixedBox" style="margin-top:10px">
+              <label>Lieu retenu</label><select id="adPlaceFixed"></select>
+            </div>
+            <div id="adPlaceOptionsBox" style="margin-top:10px">
+              <label>Propositions de lieux (format JSON)</label>
+              <textarea id="adPlaceOptionsJson" rows="12" spellcheck="false" placeholder='[{"id":"parc","title":"Parc de la Tête d’Or","photos":["https://…/photo1.jpg","https://…/photo2.jpg"],"description":"Présentation du lieu","advantages":"Accès facile, espace extérieur","disadvantages":"Dépend de la météo"}]'></textarea>
+              <p class="lead" style="font-size:12px">Pour chaque proposition : id, title, photos (tableau d’URL publiques ; plusieurs photos possibles), description, advantages et disadvantages. Toutes les photos sont affichées aux familles.</p>
+            </div>
+          </div>
+          <div class="card" style="margin-top:16px">
+            <h3>🍽 Découverte des menus provisoires</h3>
+            <label style="display:flex;align-items:center;gap:9px"><input id="adRestaurantFinalized" type="checkbox" style="width:auto"/> Le choix du restaurant est définitif</label>
+            <label style="display:flex;align-items:center;gap:9px;margin-top:10px"><input id="adMenuPreviewEnabled" type="checkbox" style="width:auto"/> Autoriser les familles à découvrir et tester un menu fictif</label>
+            <p class="lead" style="font-size:12px">Si le restaurant n’est pas encore choisi, les menus restent masqués sauf si le mode découverte est activé.</p>
           </div>
           <div class="card admin-restaurant-card">
             <h3>🏠 Restaurant / Guinguette</h3>

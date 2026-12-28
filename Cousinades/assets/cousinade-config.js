@@ -46,7 +46,7 @@
         { id: "baby", name: "Babyfoot + cible de fléchettes", desc: "90€ à répartir, en attente confirmation du restaurant", type: "anim" },
         { id: "biere", name: "Tireuse à bière", desc: "380€ à répartir", type: "anim" }
       ],
-      families: [], votes: {}, photos: [],
+      families: [], votes: {}, placeVotes: {}, photos: [],
       notifications: { adminEmail: '', onPaymentDeclared: true, onNewRegistration: true, onMenuSaved: false }
     };
     let DB = load();
@@ -72,6 +72,7 @@
       db.options = db.options.filter(o => o.type !== 'vin'); // Les vins sont désormais configurés dans le menu.
       db.families.forEach(f => { f.enfants = Array.isArray(f.enfants) ? f.enfants : []; f.choix = f.choix || {}; f.nom = f.nom || 'Grandclément'; f.conjoint = f.conjoint || ''; f.email = f.email || ''; });
       if (!db.votes || typeof db.votes !== 'object') db.votes = {};
+      if (!db.placeVotes || typeof db.placeVotes !== 'object') db.placeVotes = {};
       if (!db.payments || typeof db.payments !== 'object') db.payments = {};
       db.notifications = db.notifications && typeof db.notifications === 'object' ? db.notifications : {};
       db.notifications = {
@@ -102,7 +103,9 @@
     let activeCousinadeId = null;
     let activeCousinadeSlug = COUSINADE_SLUG;
     let availableCousinades = [];
-let activeCousinadeSettings = { family_names: ['Grandclément'], date_mode: 'poll', fixed_date: null, date_options: [] };
+let activeCousinadeSettings = { family_names: ['Grandclément'], date_mode: 'poll', fixed_date: null, date_options: [], access_password_enabled: true, place_mode: 'poll', place_fixed_id: null, place_options: [], restaurant_finalized: true, menu_preview_enabled: false };
+let cousinadeSettingsReady = false;
+let cousinadeSettingsLoading = null;
 
 function normalizeFamilyNames(value) {
   const values = Array.isArray(value) ? value : String(value || '').split(/[\n,;]+/);
@@ -117,12 +120,19 @@ function parseDateOptions(value) {
     return v;
   }).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)));
 }
+function settingsRestaurantMenuVisible() { return activeCousinadeSettings.restaurant_finalized !== false || activeCousinadeSettings.menu_preview_enabled === true; }
 function applyCousinadeSettings(settings) {
   activeCousinadeSettings = {
     family_names: normalizeFamilyNames(settings?.family_names),
     date_mode: settings?.date_mode === 'fixed' ? 'fixed' : 'poll',
     fixed_date: settings?.fixed_date || null,
-    date_options: Array.isArray(settings?.date_options) ? settings.date_options : []
+    date_options: Array.isArray(settings?.date_options) ? settings.date_options : [],
+    access_password_enabled: settings?.access_password_enabled !== false,
+    place_mode: settings?.place_mode === 'fixed' ? 'fixed' : 'poll',
+    place_fixed_id: settings?.place_fixed_id || null,
+    place_options: Array.isArray(settings?.place_options) ? settings.place_options : [],
+    restaurant_finalized: settings?.restaurant_finalized !== false,
+    menu_preview_enabled: settings?.menu_preview_enabled === true
   };
   const names = activeCousinadeSettings.family_names;
   ['foNom','pollNom','inNom'].forEach(id => {
@@ -149,13 +159,17 @@ function applyCousinadeSettings(settings) {
   if (chip) chip.innerHTML = `<span class="dot"></span> ${fixed ? 'Date définitive' : 'Sondage en cours'}`;
   if (!fixed && activeCousinadeSettings.date_options.length) DB.poll.dates = activeCousinadeSettings.date_options.slice();
   if (fixed) DB.event.date = activeCousinadeSettings.fixed_date;
+  updateAccessPasswordUI();
+  const menuNav = document.querySelector('.navlink[data-v="menu"]'); if (menuNav) menuNav.style.display = settingsRestaurantMenuVisible() ? '' : 'none';
+  renderPlacePoll();
+  renderWelcomeGuideIfOpen();
 }
 async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
   if (!supabaseReady || !supabaseClient) return;
   const { data, error } = await supabaseClient.from('Couz_cousinades')
-    .select('family_names,date_mode,fixed_date,date_options').eq('slug', slug).maybeSingle();
+    .select('family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').eq('slug', slug).maybeSingle();
   if (error) { console.warn('Paramètres de cousinade indisponibles :', error.message); return; }
-  if (data) { applyCousinadeSettings(data); renderAll(); }
+  if (data) { applyCousinadeSettings(data); renderAll(); updateAccessPasswordUI(); }
 }
 
     async function ensureAdminAccess() {
@@ -192,7 +206,7 @@ async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
       if (globalRole) {
         currentAdminRole = 'global';
         const { data: events, error } = await supabaseClient
-          .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options').order('name');
+          .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').order('name');
         if (error) throw error;
         availableCousinades = events || [];
         if (!availableCousinades.length) throw new Error('Aucune cousinade créée. Créez-en une depuis la console globale.');
@@ -203,7 +217,7 @@ async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
       }
 
       const { data: event, error: eventError } = await supabaseClient
-        .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options').eq('slug', COUSINADE_SLUG).single();
+        .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').eq('slug', COUSINADE_SLUG).single();
       if (eventError || !event) throw new Error('Cousinade introuvable dans Supabase.');
       const { data: membership, error } = await supabaseClient
         .from('Couz_admins_famille').select('id')
@@ -303,7 +317,7 @@ async function submitCreateCousinade(event) {
             ? (document.getElementById('newCousinadeFixedDate')?.value || null) : null,
           date_options: document.getElementById('newCousinadeDateMode')?.value === 'poll'
             ? parseDateOptions(document.getElementById('newCousinadePollDates')?.value) : []
-        }).select('id,name,slug,family_names,date_mode,fixed_date,date_options').single();
+        }).select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').single();
         if (error) throw error;
         availableCousinades.push(data);
         activeCousinadeId = data.id;
@@ -754,14 +768,27 @@ function assignFamilyAdmin(householdId = null) {
 
     requestAnimationFrame(() => syncLoginPasswordVisibility(false));
 
-    function doLogin() {
+    async function doLogin() {
+      await initializeHouseholdSync();
       const v = document.getElementById('pwd').value;
-      if (v === DB.event.password) {
-        if (document.getElementById('rememberPwd').checked) localStorage.setItem('cousinade_pwd', v);
+      let accepted = activeCousinadeSettings.access_password_enabled === false;
+      if (!accepted && supabaseReady && supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient.rpc('Couz_verifier_acces_cousinade', { p_slug: COUSINADE_SLUG, p_password: v });
+          if (error) throw error;
+          accepted = data === true;
+        } catch (error) {
+          console.warn('Vérification du mot de passe de la cousinade impossible :', error.message || error);
+          const message = document.getElementById('loginErr');
+          if (message) { message.textContent = 'Vérification indisponible. Réessayez ou contactez l’organisateur.'; message.style.display = 'block'; }
+          return;
+        }
+      } else if (!accepted) accepted = v === DB.event.password;
+      if (accepted) {
+        if (activeCousinadeSettings.access_password_enabled !== false && document.getElementById('rememberPwd').checked) localStorage.setItem('cousinade_pwd', v);
         else localStorage.removeItem('cousinade_pwd');
         sessionStorage.setItem('cousinade_ok', '1'); openApp();
-      }
-      else { document.getElementById('loginErr').style.display = 'block'; }
+      } else { document.getElementById('loginErr').style.display = 'block'; }
     }
     document.getElementById('pwd').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
     async function logout() {
@@ -770,12 +797,14 @@ function assignFamilyAdmin(householdId = null) {
       clearHouseholdRememberedSession();
       sessionStorage.clear(); location.reload();
     }
-    function openApp() {
+    async function openApp() {
+      await initializeHouseholdSync();
       document.getElementById('login').style.display = 'none';
       document.getElementById('app').style.display = 'block';
       const logoutButton = document.getElementById('navLogout');
       if (logoutButton) { logoutButton.classList.add('danger'); logoutButton.style.color = 'var(--danger, #c0392b)'; logoutButton.style.background = 'rgba(192,57,43,.10)'; logoutButton.style.borderColor = 'rgba(192,57,43,.35)'; }
       renderAll();
+      showWelcomeGuideIfNeeded();
     }
 
     /* ═════════ NAVIGATION ═════════ */
@@ -791,6 +820,7 @@ function assignFamilyAdmin(householdId = null) {
           v = 'sondage';
         }
       }
+      if (v === 'menu' && activeCousinadeSettings.restaurant_finalized === false && !activeCousinadeSettings.menu_preview_enabled) { toast('Les menus seront accessibles lorsque le restaurant sera définitivement choisi.'); v = 'accueil'; }
       const hasRegisteredHousehold = !!(sessionStorage.getItem('cousinade_family_id') || localStorage.getItem('cousinade_household_id_' + COUSINADE_SLUG));
       if (!isCousinadeAdmin() && v !== 'foyer' && v !== 'admin' && !hasRegisteredHousehold) {
         toast('Enregistrez d’abord votre foyer pour continuer.');
@@ -805,7 +835,7 @@ function assignFamilyAdmin(householdId = null) {
       window.scrollTo({ top: 0 });
       if (v === 'menu') renderMenu(); if (v === 'photos') renderPhotos();
       if (v === 'options') renderOptions(); if (v === 'admin') { renderAdmin(); await loadAdminHouseholds(); } if (v === 'accueil') renderHome();
-      if (v === 'sondage') renderPoll(); if (v === 'foyer') renderFoyer();
+      if (v === 'sondage') renderPoll(); if (v === 'foyer') renderFoyer(); if (v === 'lieu') renderPlacePoll();
     }
 
     /* ═════════ RENDU GLOBAL ═════════ */
@@ -1004,6 +1034,7 @@ function assignFamilyAdmin(householdId = null) {
     }
     function renderMenu() {
       const f = myFamily();
+      const previewBanner = document.getElementById('menuPreviewNotice'); if (previewBanner) previewBanner.style.display = activeCousinadeSettings.restaurant_finalized === false && activeCousinadeSettings.menu_preview_enabled ? 'block' : 'none';
       document.getElementById('inPrenom').value = f?.prenom || '';
       document.getElementById('inNom').value = f?.nom || 'Grandclément';
       const identity = document.getElementById('menuIdentityInputs');
@@ -1530,6 +1561,14 @@ function renderRecap() {
       if (currentAdminRole) renderAdminCousinadeControls();
       adTitle.value = e.title; adDate.value = e.date; adHours.value = e.hours; adPlace.value = e.place;
       adHost.value = e.host; adPwd.value = e.password;
+      const accessToggle = document.getElementById('adAccessPasswordEnabled'); if (accessToggle) accessToggle.checked = activeCousinadeSettings.access_password_enabled !== false;
+      updateAccessPasswordUI();
+      const placeMode = document.getElementById('adPlaceMode'); if (placeMode) placeMode.value = activeCousinadeSettings.place_mode || 'poll';
+      const placeFixed = document.getElementById('adPlaceFixed'); if (placeFixed) placeFixed.value = activeCousinadeSettings.place_fixed_id || '';
+      const placeOptions = document.getElementById('adPlaceOptionsJson'); if (placeOptions) placeOptions.value = JSON.stringify(activeCousinadeSettings.place_options || [], null, 2);
+      const restaurantFinal = document.getElementById('adRestaurantFinalized'); if (restaurantFinal) restaurantFinal.checked = activeCousinadeSettings.restaurant_finalized !== false;
+      const menuPreview = document.getElementById('adMenuPreviewEnabled'); if (menuPreview) menuPreview.checked = activeCousinadeSettings.menu_preview_enabled === true;
+      updateAdminPlaceFields();
       adDeadline.value = e.deadline || ''; adPollDates.value = DB.poll.dates.join('\n');
       adPrixAdulte.value = e.prixAdulte ?? 0; adPrixEnfant.value = e.prixEnfant ?? 0;
       const wineMax = document.getElementById('adMaxWines'); if (wineMax) wineMax.value = (DB.menu.vins || []).length > 0 && Number(DB.menu.maxVins) >= (DB.menu.vins || []).length ? '999' : String(DB.menu.maxVins ?? 0);
@@ -1619,7 +1658,7 @@ function renderRecap() {
     }
     function addAdminOpt() { collectAdminOpts(); DB.options.push({ id: uid(), name: '', desc: '', type: 'anim' }); renderAdminOpts(); }
     function delOpt(i) { collectAdminOpts(); const visible = DB.options.filter(o => o.type !== 'vin'); const target = visible[i]; if (!target) return; DB.options = DB.options.filter(o => o.id !== target.id); delete DB.votes[target.id]; renderAdminOpts(); }
-    function saveAdmin() {
+    async function saveAdmin() {
       DB.event = {
         title: adTitle.value, date: adDate.value, hours: adHours.value, place: adPlace.value, host: adHost.value,
         password: adPwd.value || DB.event.password,
@@ -1639,8 +1678,122 @@ function renderRecap() {
       const wineMax = document.getElementById('adMaxWines');
       if (wineMax) DB.menu.maxVins = wineMax.value === '999' ? DB.menu.vins.length : Math.max(0, Math.min(DB.menu.vins.length, Number(wineMax.value) || 0));
       collectAdminOpts();
-      save(); renderAll(); toast('✓ Modifications enregistrées');
+      const accessToggle = document.getElementById('adAccessPasswordEnabled');
+      const placeMode = document.getElementById('adPlaceMode');
+      const placeFixed = document.getElementById('adPlaceFixed');
+      const placeOptionsInput = document.getElementById('adPlaceOptionsJson');
+      let placeOptions = activeCousinadeSettings.place_options || [];
+      try { placeOptions = JSON.parse(placeOptionsInput?.value || '[]'); if (!Array.isArray(placeOptions)) throw new Error('Le format doit être un tableau JSON.'); }
+      catch (error) { toast('Options de lieu invalides : ' + error.message); return; }
+      if (placeOptions.some(o => !o.id || !o.title || !(o.photo || (Array.isArray(o.photos) && o.photos.length)) || !o.description)) { toast('Chaque lieu doit avoir un id, un titre, une photo et une description.'); return; }
+      activeCousinadeSettings = { ...activeCousinadeSettings, access_password_enabled: accessToggle ? accessToggle.checked : true, place_mode: placeMode?.value === 'fixed' ? 'fixed' : 'poll', place_fixed_id: placeFixed?.value || null, place_options: placeOptions, restaurant_finalized: !!document.getElementById('adRestaurantFinalized')?.checked, menu_preview_enabled: !!document.getElementById('adMenuPreviewEnabled')?.checked };
+      save(); renderAll();
+      try { await saveCousinadeFeatureSettings(); toast('✓ Modifications enregistrées et synchronisées'); }
+      catch (error) { toast('Paramètres locaux enregistrés, synchronisation Supabase impossible : ' + (error.message || error)); }
     }
+    async function saveCousinadeFeatureSettings() {
+      if (!supabaseReady || !activeCousinadeId) throw new Error('Supabase ou cousinade non initialisé.');
+      const payload = activeCousinadeSettings;
+      const { error } = await supabaseClient.rpc('Couz_modifier_options_evenement', {
+        p_cousinade_id: activeCousinadeId,
+        p_access_password_enabled: payload.access_password_enabled,
+        p_access_password: document.getElementById('adPwd')?.value || DB.event.password || null,
+        p_place_mode: payload.place_mode,
+        p_place_fixed_id: payload.place_fixed_id,
+        p_place_options: payload.place_options,
+        p_restaurant_finalized: payload.restaurant_finalized,
+        p_menu_preview_enabled: payload.menu_preview_enabled
+      });
+      if (error) throw error;
+      updateAccessPasswordUI(); renderPlacePoll();
+    }
+    function updateAccessPasswordUI() {
+      const enabled = activeCousinadeSettings.access_password_enabled !== false;
+      const input = document.getElementById('pwd');
+      const label = document.querySelector('label[for="pwd"]');
+      const remember = document.getElementById('rememberPwd')?.closest('label');
+      if (input) { input.disabled = !enabled; input.required = enabled; input.style.display = enabled ? '' : 'none'; }
+      if (label) label.style.display = enabled ? '' : 'none';
+      if (remember) remember.style.display = enabled ? '' : 'none';
+      const sub = document.getElementById('loginSub');
+      if (sub) sub.textContent = enabled ? 'Bienvenue sur la plateforme familiale. Entrez le mot de passe fourni par les organisateurs.' : 'Bienvenue ! L’accès à cette cousinade est libre. Cliquez sur Entrer pour continuer.';
+      const show = document.getElementById('showPwd')?.closest('label'); if (show) show.style.display = enabled ? '' : 'none';
+      const adminButton = document.getElementById('adAccessPasswordButton'); if (adminButton) { adminButton.textContent = enabled ? '🔒 Accès protégé par mot de passe' : '🔓 Accès libre sans mot de passe'; adminButton.classList.toggle('ghost', !enabled); adminButton.classList.toggle('danger', enabled); adminButton.setAttribute('aria-pressed', String(enabled)); }
+    }
+    function toggleAdminAccessPassword() { const input = document.getElementById('adAccessPasswordEnabled'); if (!input) return; input.checked = !input.checked; activeCousinadeSettings.access_password_enabled = input.checked; updateAccessPasswordUI(); }
+    function updateAdminPlaceFields() {
+      const mode = document.getElementById('adPlaceMode')?.value || 'poll';
+      const fixed = document.getElementById('adPlaceFixedBox'); if (fixed) fixed.style.display = mode === 'fixed' ? '' : 'none';
+      const poll = document.getElementById('adPlaceOptionsBox'); if (poll) poll.style.display = mode === 'poll' ? '' : 'none';
+      const select = document.getElementById('adPlaceFixed');
+      if (select) {
+        let options = activeCousinadeSettings.place_options || [];
+        try { const parsed = JSON.parse(document.getElementById('adPlaceOptionsJson')?.value || '[]'); if (Array.isArray(parsed)) options = parsed; } catch (_) {}
+        select.innerHTML = '<option value="">Choisir un lieu</option>' + options.map(o => `<option value="${esc(o.id)}">${esc(o.title)}</option>`).join('');
+        select.value = activeCousinadeSettings.place_fixed_id || '';
+      }
+    }
+    function placeImagesMarkup(option, height = 180) {
+      const urls = Array.isArray(option.photos) ? option.photos : [option.photo].filter(Boolean);
+      return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:7px;margin-bottom:12px">${urls.map((url,i) => `<img src="${esc(url)}" alt="${esc(option.title)} – photo ${i+1}" loading="lazy" style="width:100%;height:${height}px;object-fit:cover;border-radius:9px"/>`).join('')}</div>`;
+    }
+    function renderPlacePoll() {
+      const host = document.getElementById('placePollContent'); if (!host) return;
+      const settings = activeCousinadeSettings || {}; const options = settings.place_options || [];
+      const fixed = settings.place_mode === 'fixed';
+      if (fixed) {
+        const selected = options.find(o => o.id === settings.place_fixed_id);
+        host.innerHTML = selected ? `<article class="card">${placeImagesMarkup(selected,260)}<h3>${esc(selected.title)}</h3><p>${esc(selected.description)}</p><p><b>Avantages :</b> ${esc(selected.advantages || 'Non précisés')}</p><p><b>Inconvénients :</b> ${esc(selected.disadvantages || 'Non précisés')}</p><span class="chip">Lieu retenu</span></article>` : '<p class="lead">Le lieu définitif sera communiqué prochainement.</p>';
+        return;
+      }
+      if (!options.length) { host.innerHTML = '<p class="lead">Les organisateurs n’ont pas encore ajouté de lieux au sondage.</p>'; return; }
+      const family = myFamily(); const current = family ? DB.placeVotes?.[family.id] : null; const totalVotes = Object.values(DB.placeVotes || {}).filter(id => options.some(o => o.id === id)).length;
+      host.innerHTML = `<p class="lead">Comparez les propositions et votez pour le lieu qui vous convient le mieux.</p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px">${options.map(o => `<article class="card" style="padding:14px">${placeImagesMarkup(o,160)}<h3>${esc(o.title)}</h3><p>${esc(o.description)}</p><p><b>Avantages</b><br/>${esc(o.advantages || 'Non précisés')}</p><p><b>Inconvénients</b><br/>${esc(o.disadvantages || 'Non précisés')}</p><label style="display:flex;align-items:center;gap:8px"><input type="radio" name="placeVote" value="${esc(o.id)}" ${current===o.id?'checked':''} ${!family?'disabled':''}/> Je préfère ce lieu</label><p class="lead" style="font-size:12px">${Object.values(DB.placeVotes || {}).filter(id => id === o.id).length} vote(s)</p></article>`).join('')}</div><p class="lead" style="font-size:12px">${totalVotes} vote(s) enregistré(s) au total.</p><button class="btn" type="button" onclick="savePlaceVote()" ${!family?'disabled':''}>Enregistrer mon vote</button>${!family?'<p class="lead">Connectez-vous à votre foyer pour voter.</p>':''}`;
+    }
+    function savePlaceVote() {
+      const family = myFamily(); if (!family) return toast('Connectez-vous à votre foyer pour voter.');
+      const choice = document.querySelector('input[name="placeVote"]:checked')?.value; if (!choice) return toast('Sélectionnez un lieu.');
+      DB.placeVotes = DB.placeVotes || {}; DB.placeVotes[family.id] = choice; save(); toast('Votre vote pour le lieu est enregistré.'); renderPlacePoll();
+    }
+    function guideSlides() {
+      const s = activeCousinadeSettings || {}; const slides = [
+        {title:'Bienvenue dans votre espace cousinade',body:(s.access_password_enabled === false ? 'L’accès à cette cousinade est libre, aucun mot de passe général n’est demandé. ' : 'L’accès général est protégé par le mot de passe communiqué par les organisateurs. ') + 'Retrouvez ici les informations pratiques, les inscriptions et les décisions collectives. Chaque foyer dispose de son propre espace pour enregistrer ses informations.'},
+        {title:'Votre foyer',body:'Inscrivez votre foyer, renseignez les adultes et les enfants, puis modifiez vos informations à tout moment. Les données enregistrées sont conservées.'}
+      ];
+      if (s.date_mode !== 'fixed') slides.push({title:'Le sondage des dates',body:'Indiquez toutes les dates auxquelles votre foyer est disponible. Les organisateurs pourront retenir la date qui convient au plus grand nombre.'});
+      else slides.push({title:'La date est fixée',body:'La date définitive est affichée dans le sondage. Vous pouvez consulter les informations de l’événement sans avoir à voter.'});
+      if (s.place_mode === 'poll') slides.push({title:'Choisir le lieu',body:'Consultez les photos, descriptions, avantages et inconvénients des lieux proposés, puis votez pour votre préférence.'});
+      else slides.push({title:'Le lieu de la cousinade',body:'Les organisateurs ont déjà retenu le lieu. Retrouvez sa présentation et ses informations dans la rubrique dédiée.'});
+      if (s.restaurant_finalized === false && s.menu_preview_enabled) slides.push({title:'Découvrir les menus provisoires',body:'Le restaurant n’étant pas encore définitivement choisi, vous pouvez essayer le module de menus avec des propositions fictives. Ces choix sont uniquement destinés à la découverte et pourront être modifiés.'});
+      else if (s.restaurant_finalized === false) slides.push({title:'Menus bientôt disponibles',body:'Le restaurant n’est pas encore définitivement choisi. Les menus seront ouverts lorsque les organisateurs auront confirmé le restaurant.'});
+      else slides.push({title:'Choisir les menus',body:'Le restaurant est confirmé. Choisissez les plats pour chaque membre de votre foyer. Les choix enregistrés seront conservés.'});
+      slides.push({title:'Photos et animations',body:'Consultez les albums partagés et découvrez les activités proposées. Les albums Google Drive restent hébergés sur Drive.'});
+      slides.push({title:'Besoin d’aide ?',body:'Utilisez le bouton de message à l’organisateur pour poser une question ou signaler une difficulté. Bonne préparation de la cousinade !'});
+      return slides;
+    }
+    let guideIndex = 0;
+    function renderWelcomeGuideIfOpen() { const modal = document.getElementById('welcomeGuide'); if (modal?.classList.contains('open')) renderWelcomeGuideSlide(); }
+    function renderWelcomeGuideSlide() {
+      const slides = guideSlides(); guideIndex = Math.max(0, Math.min(guideIndex, slides.length-1)); const slide = slides[guideIndex];
+      const title = document.getElementById('welcomeGuideTitle'); const body = document.getElementById('welcomeGuideBody'); const count = document.getElementById('welcomeGuideCount');
+      if (title) title.textContent = slide.title; if (body) body.textContent = slide.body; if (count) count.textContent = `${guideIndex+1} / ${slides.length}`;
+      const prev = document.getElementById('welcomeGuidePrev'); const next = document.getElementById('welcomeGuideNext');
+      if (prev) prev.disabled = guideIndex === 0; if (next) next.textContent = guideIndex === slides.length-1 ? 'Terminer' : 'Suivant →';
+    }
+    function showWelcomeGuideIfNeeded() {
+      const key = 'couz_welcome_seen_' + COUSINADE_SLUG;
+      const signature = guideSlides().map(slide => slide.title + ':' + slide.body).join('|');
+      if (localStorage.getItem(key) === signature) return;
+      guideIndex = 0; renderWelcomeGuideSlide(); document.getElementById('welcomeGuide')?.classList.add('open');
+    }
+    function skipWelcomeGuide() { localStorage.setItem('couz_welcome_seen_' + COUSINADE_SLUG, guideSlides().map(slide => slide.title + ':' + slide.body).join('|')); document.getElementById('welcomeGuide')?.classList.remove('open'); }
+    function showWelcomeGuide() { guideIndex = 0; renderWelcomeGuideSlide(); document.getElementById('welcomeGuide')?.classList.add('open'); }
+    function moveWelcomeGuide(delta) {
+      const slides = guideSlides();
+      if (guideIndex >= slides.length-1 && delta > 0) { localStorage.setItem('couz_welcome_seen_' + COUSINADE_SLUG, guideSlides().map(slide => slide.title + ':' + slide.body).join('|')); document.getElementById('welcomeGuide')?.classList.remove('open'); return; }
+      guideIndex += delta; renderWelcomeGuideSlide();
+    }
+
     function exportDB() {
       const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cousinade-bdd.json'; a.click();
@@ -1794,7 +1947,7 @@ async function ensureAdminAccess() {
   if (globalError) throw globalError;
   if (globalRole) {
     currentAdminRole = 'global';
-    const { data: events, error } = await supabaseClient.from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options').order('name');
+    const { data: events, error } = await supabaseClient.from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').order('name');
     if (error) throw error;
     availableCousinades = events || [];
     if (!availableCousinades.length) throw new Error('Aucune cousinade créée.');
@@ -1802,7 +1955,7 @@ async function ensureAdminAccess() {
     activeCousinadeId = selected.id; activeCousinadeSlug = selected.slug; applyCousinadeSettings(selected);
   } else {
     const { data: event, error: eventError } = await supabaseClient.from('Couz_cousinades')
-      .select('id,name,slug,family_names,date_mode,fixed_date,date_options').eq('slug', COUSINADE_SLUG).single();
+      .select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').eq('slug', COUSINADE_SLUG).single();
     if (eventError || !event) throw new Error('Cousinade introuvable.');
     const { data: membership, error } = await supabaseClient.from('Couz_admins_famille')
       .select('id').eq('user_id', user.id).eq('cousinade_id', event.id).maybeSingle();
@@ -2287,13 +2440,20 @@ const _renderFoyerOriginal = renderFoyer; renderFoyer = function(){
 };
 
 async function initializeHouseholdSync() {
-  if (!supabaseReady || activeCousinadeId) return;
-  try {
-    const { data, error } = await supabaseClient.from('Couz_cousinades')
-      .select('id').eq('slug', COUSINADE_SLUG).single();
-    if (!error && data) activeCousinadeId = data.id;
-    await loadCousinadeSettings(COUSINADE_SLUG);
-  } catch (e) { console.warn('Initialisation Supabase foyer différée :', e.message || e); }
+  if (!supabaseReady) { cousinadeSettingsReady = true; return; }
+  if (cousinadeSettingsReady) return;
+  if (cousinadeSettingsLoading) return cousinadeSettingsLoading;
+  cousinadeSettingsLoading = (async () => {
+    try {
+      const { data, error } = await supabaseClient.from('Couz_cousinades')
+        .select('id').eq('slug', COUSINADE_SLUG).single();
+      if (error) throw error;
+      if (data) activeCousinadeId = data.id;
+      await loadCousinadeSettings(COUSINADE_SLUG);
+    } catch (e) { console.warn('Initialisation Supabase foyer différée :', e.message || e); }
+    cousinadeSettingsReady = true;
+  })();
+  return cousinadeSettingsLoading;
 }
 initializeHouseholdSync();
 
