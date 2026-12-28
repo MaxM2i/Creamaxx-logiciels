@@ -1382,7 +1382,7 @@ function renderRecap() {
         const album = {
           id: uid(), type: 'drive_album', title: document.getElementById('phTitle')?.value.trim() || '',
           folder_id: folderId, source_url: url, who: author.who, household_id: author.household_id,
-          photos: files.map(f => ({ id: f.id, name: f.name, mime_type: f.mimeType, resource_key: f.resourceKey || null, thumbnail: null, url: driveImageUrl(f), web_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` })),
+          photos: files.map(f => ({ id: f.id, source: 'drive', name: f.name, mime_type: f.mimeType, resource_key: f.resourceKey || null, thumbnail: null, url: driveImageUrl(f), web_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` })),
           created_at: new Date().toISOString()
         };
         if (!album.title) album.title = result.folderName || 'Album photo';
@@ -1395,7 +1395,7 @@ function renderRecap() {
       const grid = document.getElementById('phGrid'); if (!grid) return;
       grid.innerHTML = DB.photos.map(p => {
         const album = Array.isArray(p.photos) ? p : { ...p, photos: p.url ? [{ id: p.id, name: p.who || 'Photo', url: photoDisplayUrl(p.url) }] : [] };
-        const coverPhoto = album.photos[0] || {}; const cover = album.type === 'drive_album' && coverPhoto.id ? driveImageUrl({id:coverPhoto.id,resourceKey:coverPhoto.resource_key}) : photoDisplayUrl(coverPhoto.url || coverPhoto.thumbnail || '', coverPhoto.id);
+        const coverPhoto = album.photos[0] || {}; const cover = (coverPhoto.source === 'drive' || (album.type === 'drive_album' && !coverPhoto.url)) && coverPhoto.id ? driveImageUrl({id:coverPhoto.id,resourceKey:coverPhoto.resource_key}) : photoDisplayUrl(coverPhoto.url || coverPhoto.thumbnail || '', coverPhoto.id);
         const title = album.title || album.who || 'Album photo';
         return `<article class="photo-album" data-photo-id="${esc(album.id)}">
           <button type="button" class="photo-album-cover" onclick="openPhotoAlbum('${esc(album.id)}')" aria-label="Ouvrir ${esc(title)}">
@@ -1403,12 +1403,14 @@ function renderRecap() {
             <span class="photo-album-count">${album.photos.length} photo${album.photos.length>1?'s':''}</span>
           </button>
           <div class="photo-album-meta"><strong>${esc(title)}</strong><small>Par ${esc(album.who || 'Anonyme')}</small>
+          <input type="file" accept="image/*" multiple hidden id="addPhotos-${esc(album.id)}" onchange="addPhotosToAlbum('${esc(album.id)}',event)" />
+          <button type="button" class="btn ghost small" onclick="document.getElementById('addPhotos-${esc(album.id)}').click()">＋ Ajouter des photos</button>
           ${photoCanDelete(album) ? `<button type="button" class="btn danger small" onclick="deletePhoto('${esc(album.id)}')">Supprimer l’album</button>` : ''}</div></article>`;
       }).join('') || '<p class="lead">Aucun album pour le moment.</p>';
     }
     function openPhotoAlbum(albumId, index = 0) {
       const album = DB.photos.find(p => String(p.id) === String(albumId)); if (!album) return;
-      const photos = (Array.isArray(album.photos) ? album.photos : (album.url ? [{ id: album.id, name: album.who || 'Photo', url: album.url }] : [])).map(photo => ({ ...photo, url: album.type === 'drive_album' && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
+      const photos = (Array.isArray(album.photos) ? album.photos : (album.url ? [{ id: album.id, name: album.who || 'Photo', url: album.url }] : [])).map(photo => ({ ...photo, url: (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
       if (!photos.length) return toast('Cet album ne contient aucune photo disponible.');
       photoLightbox = { albumId: album.id, index: Math.max(0, Math.min(index, photos.length - 1)) };
       renderPhotoLightbox();
@@ -1417,11 +1419,11 @@ function renderRecap() {
     function renderPhotoLightbox() {
       const box = document.getElementById('photoLightbox'); if (!box) return;
       const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album) return closePhotoLightbox();
-      const photos = (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: album.type === 'drive_album' && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
+      const photos = (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
       const photo = photos[photoLightbox.index];
       const comments = Array.isArray(photo.comments) ? photo.comments : [];
       const driveId = photo.id && /^[a-zA-Z0-9_-]+$/.test(String(photo.id)) ? String(photo.id) : '';
-      const downloadUrl = album.type === 'drive_album' && driveId ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}` : photo.url;
+      const downloadUrl = (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && driveId ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}` : photo.url;
       box.innerHTML = `<div class="photo-lightbox-backdrop" onclick="closePhotoLightbox()"></div><div class="photo-lightbox-panel" id="photoLightboxPanel" role="dialog" aria-modal="true" aria-label="${esc(album.title || 'Album photo')}">
         <button class="photo-lightbox-close" onclick="closePhotoLightbox()" aria-label="Fermer">×</button>
         <div class="photo-lightbox-tools">
@@ -1429,7 +1431,7 @@ function renderRecap() {
           <a class="btn small" href="${esc(downloadUrl || '#')}" target="_blank" rel="noopener" download="${esc(photo.name || 'photo')}" onclick="return photoDownloadFallback(event)">↓ Télécharger</a>
         </div>
         <button class="photo-lightbox-arrow prev" onclick="stepPhoto(-1)" aria-label="Photo précédente" ${photos.length<2?'disabled':''}>‹</button>
-        <img class="photo-lightbox-image" src="${esc(photo.url)}" alt="${esc(photo.name || '')}" data-drive-id="${esc(album.type === 'drive_album' ? photo.id || '' : '')}" data-resource-key="${esc(photo.resource_key || '')}" referrerpolicy="no-referrer" onerror="photoImageFallback(this)" />
+        <img class="photo-lightbox-image" src="${esc(photo.url)}" alt="${esc(photo.name || '')}" data-drive-id="${esc((photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) ? photo.id || '' : '')}" data-resource-key="${esc(photo.resource_key || '')}" referrerpolicy="no-referrer" onerror="photoImageFallback(this)" />
         <button class="photo-lightbox-arrow next" onclick="stepPhoto(1)" aria-label="Photo suivante" ${photos.length<2?'disabled':''}>›</button>
         <div class="photo-lightbox-caption"><strong>${esc(album.title || 'Album photo')}</strong><span>${photoLightbox.index + 1} / ${photos.length} · ${esc(photo.name || '')}</span></div>
 
@@ -1516,6 +1518,27 @@ function renderRecap() {
         };
         reader.readAsDataURL(file);
       });
+    }
+    async function addPhotosToAlbum(albumId, ev) {
+      const files = Array.from(ev?.target?.files || []).filter(file => file.type.startsWith('image/'));
+      if (!files.length) { if (ev?.target) ev.target.value = ''; return; }
+      if (files.some(file => file.size > 8 * 1024 * 1024)) { ev.target.value = ''; return toast('Chaque image doit faire 8 Mo maximum.'); }
+      const album = DB.photos.find(item => String(item.id) === String(albumId));
+      if (!album) { ev.target.value = ''; return toast('Album introuvable.'); }
+      if (!Array.isArray(album.photos)) album.photos = album.url ? [{ id: album.id, name: album.who || 'Photo', url: album.url }] : [];
+      const button = ev.target.closest('.photo-album-meta')?.querySelector('button');
+      if (button) { button.disabled = true; button.textContent = 'Ajout en cours…'; }
+      toast('Préparation des nouvelles photos…');
+      try {
+        const author = currentPhotoAuthor();
+        const additions = await Promise.all(files.map(async file => ({ id: uid(), name: file.name, url: await compressPhotoFile(file), added_by: author.who, household_id: author.household_id, created_at: new Date().toISOString() })));
+        album.photos.push(...additions);
+        save(); renderPhotos();
+        const synced = await syncCousinadePayloadNow();
+        if (synced) toast(`${additions.length} photo(s) ajoutée(s) et synchronisée(s) en ligne.`);
+        else toast('Photos ajoutées sur cet appareil, mais synchronisation en ligne non confirmée.');
+      } catch (error) { toast('Impossible d’ajouter les photos : ' + (error.message || error)); }
+      finally { if (ev?.target) ev.target.value = ''; }
     }
     function importPhoto(ev) {
       const files = Array.from(ev.target.files || []); if (!files.length) return;
@@ -1681,8 +1704,8 @@ function renderRecap() {
       const placeMode = document.getElementById('adPlaceMode');
       const placeFixed = document.getElementById('adPlaceFixed');
       const placeOptions = collectAdminPlaceOptions();
-      if (placeOptions.some(o => !o.title || !o.description || !o.photos.length)) { toast('Chaque proposition doit avoir un nom, au moins une photo et une description.'); return; }
-      if (placeOptions.some(o => o.photos.some(url => !/^https?:\/\//i.test(url)))) { toast('Chaque photo doit être une adresse web commençant par https:// ou http://.'); return; }
+      if (placeOptions.some(o => !o.title || !o.description)) { toast('Chaque proposition doit comporter un titre et une description.'); return; }
+      if (placeOptions.some(o => o.photos.some(url => !/^https?:\/\//i.test(url) && !/^data:image\//i.test(url)))) { toast('Une photo sélectionnée est invalide.'); return; }
       activeCousinadeSettings = { ...activeCousinadeSettings, access_password_enabled: accessToggle ? accessToggle.checked : true, place_mode: placeMode?.value === 'fixed' ? 'fixed' : 'poll', place_fixed_id: placeFixed?.value || null, place_options: placeOptions, restaurant_finalized: !!document.getElementById('adRestaurantFinalized')?.checked, menu_preview_enabled: !!document.getElementById('adMenuPreviewEnabled')?.checked };
       save(); renderAll();
       try { await saveCousinadeFeatureSettings(); toast('✓ Modifications enregistrées et synchronisées'); }
@@ -1730,7 +1753,7 @@ function renderRecap() {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><b>Proposition ${index + 1}</b><button class="btn danger small" type="button" onclick="removeAdminPlaceOption(this)">Supprimer</button></div>
         <label>Nom du lieu</label><input data-place-field="title" value="${esc(option.title || '')}" placeholder="Ex. Parc, restaurant, salle…" />
         <div class="place-fields-grid">
-          <div><label>Photos (une adresse web par ligne)</label><textarea data-place-field="photos" placeholder="https://…/photo1.jpg&#10;https://…/photo2.jpg">${esc(photos.join('\n'))}</textarea></div>
+          <div><label>Photos (facultatif)</label><input type="file" accept="image/*" multiple hidden onchange="addAdminPlacePhotos(event)"/><button type="button" class="btn ghost small" onclick="this.previousElementSibling.click()">📁 Parcourir les photos</button><div class="place-photo-preview" data-place-photo-preview>${photos.map((_,i)=>`<span class="place-photo-chip">Photo ${i+1} <button type="button" aria-label="Retirer la photo" onclick="removeAdminPlacePhoto(this,${i})">×</button></span>`).join('')}</div><textarea data-place-field="photos" hidden>${esc(photos.join('\n'))}</textarea></div>
           <div><label>Description</label><textarea data-place-field="description" placeholder="Présentez ce lieu aux familles…">${esc(option.description || '')}</textarea></div>
           <div><label>Avantages</label><textarea data-place-field="advantages" placeholder="Ce qui rend ce lieu intéressant…">${esc(option.advantages || '')}</textarea></div>
           <div><label>Inconvénients</label><textarea data-place-field="disadvantages" placeholder="Points à prendre en compte…">${esc(option.disadvantages || '')}</textarea></div>
@@ -1749,6 +1772,29 @@ function renderRecap() {
       row.remove();
       document.querySelectorAll('#adminPlaceOptionsList [data-place-option]').forEach((el, i) => { const heading = el.querySelector('b'); if (heading) heading.textContent = `Proposition ${i + 1}`; });
       updateAdminPlaceFields();
+    }
+    async function addAdminPlacePhotos(ev) {
+      const row = ev.target.closest('[data-place-option]'); if (!row) return;
+      const files = Array.from(ev.target.files || []).filter(file => file.type.startsWith('image/'));
+      if (!files.length) { ev.target.value = ''; return; }
+      if (files.some(file => file.size > 8 * 1024 * 1024)) { ev.target.value = ''; return toast('Chaque photo doit faire 8 Mo maximum.'); }
+      const field = row.querySelector('[data-place-field="photos"]');
+      const existing = (field?.value || '').split('\n').map(value => value.trim()).filter(Boolean);
+      try {
+        toast('Préparation des photos de la proposition…');
+        const added = await Promise.all(files.map(file => compressPhotoFile(file)));
+        field.value = [...existing, ...added].join('\n');
+        const preview = row.querySelector('[data-place-photo-preview]');
+        if (preview) preview.innerHTML = field.value.split('\n').filter(Boolean).map((_,i)=>`<span class="place-photo-chip">Photo ${i+1} <button type="button" aria-label="Retirer la photo" onclick="removeAdminPlacePhoto(this,${i})">×</button></span>`).join('');
+        toast(`${added.length} photo(s) ajoutée(s) à la proposition. Pensez à enregistrer les paramètres.`);
+      } catch (error) { toast('Impossible de lire les photos : ' + (error.message || error)); }
+      finally { ev.target.value = ''; }
+    }
+    function removeAdminPlacePhoto(button, index) {
+      const row = button.closest('[data-place-option]'); const field = row?.querySelector('[data-place-field="photos"]'); if (!field) return;
+      const photos = field.value.split('\n').filter(Boolean); photos.splice(index,1); field.value = photos.join('\n');
+      const preview = row.querySelector('[data-place-photo-preview]');
+      if (preview) preview.innerHTML = photos.map((_,i)=>`<span class="place-photo-chip">Photo ${i+1} <button type="button" aria-label="Retirer la photo" onclick="removeAdminPlacePhoto(this,${i})">×</button></span>`).join('');
     }
     function collectAdminPlaceOptions() {
       return [...document.querySelectorAll('#adminPlaceOptionsList [data-place-option]')].map(row => ({
