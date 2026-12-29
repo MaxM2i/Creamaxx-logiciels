@@ -1271,7 +1271,19 @@ function renderRecap() {
       };
       const ownHtml = own.map(f => makeFamilyBlock(f, false, false, false)).join('');
       const selectedHtml = selectedOthers.map(f => makeFamilyBlock(f, false, true, false)).join('');
-      const otherHtml = others.map(f => makeFamilyBlock(f, true, false, true)).join('');
+      // Dans le sélecteur d'ajout au paiement, afficher uniquement le foyer et son montant.
+      // Les détails individuels des menus ne sont pas nécessaires pour choisir les foyers à regrouper.
+      const eligibleOtherHouseholds = others.filter(f => Object.values(f.choix || {}).some(choice => choice && Object.keys(choice).length > 0));
+      const otherHtml = eligibleOtherHouseholds.map(f => {
+        const pay = DB.payments[f.id] || {};
+        return `<div class="card" style="padding:10px 12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:9px;margin:0;flex:1;min-width:220px">
+            <input type="checkbox" style="width:auto" ${selectedPaymentHouseholds.has(String(f.id)) ? 'checked' : ''} ${pay.confirmed ? 'disabled' : ''} onchange="togglePaymentHousehold('${esc(String(f.id))}',this.checked)"/>
+            <span><b>Foyer ${esc(f.prenom)} ${esc(f.nom)}</b></span>
+          </label>
+          <b>${eur(foyerPrice(f))}</b>
+        </div>`;
+      }).join('');
       const paymentFamilies = [...own.filter(f => Object.keys(f.choix || {}).length), ...selectedOthers];
       const paymentTotal = paymentFamilies.reduce((a, f) => a + foyerPrice(f), 0);
       const paymentIds = getPaymentHouseholdIds();
@@ -1292,7 +1304,7 @@ function renderRecap() {
           </div>
         </div>
         <div id="otherHouseholdsChoices" style="display:${showOtherHouseholdsChoices ? 'block' : 'none'}">
-          <p class="lead" style="font-size:13px">Choix des autres foyers. Cochez un ou plusieurs foyers si vous souhaitez les ajouter à votre paiement.</p>
+          <p class="lead" style="font-size:13px">Sélectionnez un ou plusieurs foyers ayant enregistré leurs menus. Seuls le nom du foyer et le montant sont affichés.</p>
           ${otherHtml || '<p class="lead">Aucun autre foyer n’a encore enregistré de choix.</p>'}
         </div>
         <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-weight:700">Total des choix enregistrés pour tous les foyers : ${eur(total)}</div>
@@ -2744,7 +2756,19 @@ const _renderFoyerOriginal = renderFoyer; renderFoyer = function(){
   const c=document.getElementById('foCode'); if(c) c.value=myFamily()?.access_code || localStorage.getItem('cousinade_foyer_code_'+COUSINADE_SLUG) || '';
   const remember=document.getElementById('rememberHousehold'); if(remember) remember.checked=localStorage.getItem(householdRememberKey())==='1';
   const loginRemember=document.getElementById('foyerLoginRemember'); if(loginRemember) loginRemember.checked=localStorage.getItem(householdRememberKey())==='1';
-  if (!foyerEditing) showHouseholdLogin();
+  const connectedFamily = !!myFamily();
+  const loginPanel = document.getElementById('foyerLoginPanel');
+  const registrationPanel = document.getElementById('foyerEditPanel');
+  const welcomePanel = document.getElementById('foyerWelcomePanel');
+  if (connectedFamily) {
+    if (loginPanel) loginPanel.style.display = 'none';
+    if (registrationPanel) registrationPanel.style.display = foyerEditing ? 'block' : 'none';
+    if (welcomePanel) welcomePanel.style.display = foyerEditing ? 'none' : 'block';
+  } else {
+    if (welcomePanel) welcomePanel.style.display = 'none';
+    if (loginPanel) loginPanel.style.display = 'none';
+    if (registrationPanel) registrationPanel.style.display = 'block';
+  }
 };
 
 async function initializeHouseholdSync() {
