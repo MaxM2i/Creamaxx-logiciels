@@ -856,8 +856,9 @@
           <div class="card">
             <div id="foyerWelcomePanel" style="display:none;margin-bottom:16px"></div>
             <div id="foyerLoginPanel">
-              <h3>Connexion au foyer</h3>
-              <p class="lead" style="font-size:14px">Connectez-vous avec l’adresse e-mail et le mot de passe de votre foyer.</p>
+              <h3>Bienvenue dans votre espace foyer</h3>
+              <p class="lead" style="font-size:14px;line-height:1.6">Vous découvrez le site ? <b>Inscrivez votre foyer</b> pour ajouter les personnes qui participeront à la cousinade. Vous pourrez ensuite répondre au sondage et choisir les menus. Si votre foyer est déjà inscrit, connectez-vous pour retrouver toutes vos informations et vos choix enregistrés.</p>
+              <p class="lead" style="font-size:13px;margin:0 0 10px">Si votre foyer est déjà inscrit, renseignez vos identifiants :</p>
               <div class="required-field"><label>Ton email</label>
                 <input id="foyerLoginEmail" type="email" autocomplete="username" placeholder="Ton adresse e-mail" />
                 <div class="field-bubble" id="foyerLoginEmailError" role="alert"></div>
@@ -868,10 +869,10 @@
               </div>
               <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="foyerLoginRemember" type="checkbox" style="width:auto"/> Se souvenir de moi</label>
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
-                <button class="btn" type="button" onclick="connectHousehold()">Connexion au foyer</button>
                 <button class="btn ghost" type="button" onclick="showHouseholdRegistration()">S’inscrire</button>
+                <button class="btn" type="button" onclick="connectHousehold()">Connexion au foyer</button>
+                <button class="btn ghost" type="button" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button>
               </div>
-              <button class="btn ghost small" type="button" style="margin-top:12px" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button>
             </div>
             <div id="foyerEditPanel" style="display:none">
               <h3>Inscrire mon foyer</h3>
@@ -895,6 +896,7 @@
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
                 <button class="btn" type="button" onclick="continueAfterSavingFoyer()">Valider mon inscription</button>
                 <button class="btn ghost" type="button" onclick="showHouseholdLogin()">Retour à la connexion</button>
+                <button class="btn ghost" type="button" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button>
               </div>
             </div>
           </div>
@@ -1003,9 +1005,9 @@
           <div class="persoSel" id="memberSel"></div>
         </div>
         <div id="menuSections"></div>
-        <div style="display:flex; gap:12px; flex-wrap:wrap">
-          <button class="btn" onclick="confirmMenu()">✓ Enregistrer les choix de cette personne</button>
-          <button class="btn ghost" onclick="resetMenu()">Réinitialiser</button><button class="btn ghost" type="button" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button>
+        <div class="banner" style="margin-top:14px">✓ Vos choix sont enregistrés automatiquement à chaque sélection. Lorsque tous les membres du foyer auront choisi leur menu, vous pourrez confirmer définitivement l’ensemble des choix.</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn ghost" type="button" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button>
         </div>
         <div class="card" style="margin-top:30px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">

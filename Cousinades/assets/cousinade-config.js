@@ -1011,8 +1011,8 @@ function assignFamilyAdmin(householdId = null) {
     <tr><th>Lieu</th><td>📍 ${esc(e.place)}</td></tr>
     ${e.restoNom ? `<tr><th>Restaurant</th><td>🍽 ${esc(e.restoNom)}${e.restoAdresse ? ' — ' + esc(e.restoAdresse) : ''}${e.restoSite ? ` — <a href="${esc(e.restoSite)}" target="_blank" style="color:var(--acc2)">site web</a>` : ''}</td></tr>` : ''}
     <tr><th>Organisateur</th><td>${esc(e.host)}</td></tr>
-    <tr><th>Date butoir menus</th><td>⏰ ${fmtDate(e.deadline)}</td></tr>
-    <tr><th>Accès</th><td>Sur invitation — mot de passe communiqué par les organisateurs</td></tr>`;
+    <tr><th>Date butoir menus</th><td>⏰ ${fmtDate(e.deadline)}</td></tr>`;
+    /* '<tr><th>Accès</th><td>Sur invitation — mot de passe communiqué par les organisateurs</td></tr>`; */
     }
 
     /* ═════════ MENU ═════════ */
@@ -1031,6 +1031,16 @@ function assignFamilyAdmin(householdId = null) {
       f.enfants.forEach(k => m.push({ name: k, kid: true }));
       return m;
     }
+    function getMembersMissingMenu(f) {
+      if (!f) return [];
+      const needsStarter = (DB.menu.entrees || []).length > 0;
+      const needsMain = ((DB.menu.plats || []).length + (DB.menu.enfants || []).length) > 0;
+      const needsDessert = (DB.menu.desserts || []).length > 0;
+      return membersOf(f).filter(member => {
+        const choice = f.choix?.[member.name] || {};
+        return (needsStarter && !choice.entree) || (needsMain && !choice.plat && !choice.platEnfant) || (needsDessert && !choice.dessert);
+      });
+    }
     function renderMenu() {
       const f = myFamily();
       const previewBanner = document.getElementById('menuPreviewNotice'); if (previewBanner) previewBanner.style.display = activeCousinadeSettings.restaurant_finalized === false && activeCousinadeSettings.menu_preview_enabled ? 'block' : 'none';
@@ -1042,17 +1052,14 @@ function assignFamilyAdmin(householdId = null) {
       if (householdStatus) {
         householdStatus.style.display = f ? 'block' : 'none';
         if (f) {
-          const membersForStatus = membersOf(f);
-          const missing = membersForStatus.filter(m => {
-            const choice = f.choix?.[m.name] || {};
-            const needsStarter = (DB.menu.entrees || []).length > 0;
-            const needsMain = ((DB.menu.plats || []).length + (DB.menu.enfants || []).length) > 0;
-            const needsDessert = (DB.menu.desserts || []).length > 0;
-            return (needsStarter && !choice.entree) || (needsMain && !choice.plat && !choice.platEnfant) || (needsDessert && !choice.dessert);
-          });
-          householdStatus.innerHTML = missing.length
-            ? `<div class=\"banner\">👋 Bonjour ${esc(f.prenom)} ! Il reste à choisir le menu pour : <b>${missing.map(m => esc(m.name)).join(', ')}</b>.</div>`
-            : `<div class=\"banner ok\">🎉 Bravo ${esc(f.prenom)} ! Tous les menus de ton foyer sont renseignés.</div>`;
+          const missing = getMembersMissingMenu(f);
+          if (f.menus_validated_at) {
+            householdStatus.innerHTML = `<div class=\"banner ok\">🔒 Les menus de ton foyer ont été validés définitivement le ${new Date(f.menus_validated_at).toLocaleDateString('fr-FR')}. Pour toute correction, contacte l’organisateur.</div>`;
+          } else if (missing.length) {
+            householdStatus.innerHTML = `<div class=\"banner\">👋 Bonjour ${esc(f.prenom)} ! Il reste à choisir le menu pour : <b>${missing.map(m => esc(m.name)).join(', ')}</b>. Les sélections déjà faites sont enregistrées automatiquement.</div>`;
+          } else {
+            householdStatus.innerHTML = `<div class=\"banner ok\">🎉 Tous les menus de ton foyer sont renseignés. Vérifie le récapitulatif puis confirme définitivement les choix.</div><button class=\"btn\" style=\"margin-top:10px\" type=\"button\" onclick=\"validateHouseholdMenus()\">✓ Valider définitivement les menus du foyer</button>`;
+          }
         }
       }
       const members = membersOf(f);
@@ -1080,14 +1087,14 @@ function assignFamilyAdmin(householdId = null) {
         : [["entree", "Choix de l'entrée", m.entrees], ["plat", "Choix du plat principal", m.plats],
         ["dessert", "Choix du dessert", m.desserts], ["fromage", "Supplément fromages", m.fromages]];
       const wineChoices = Array.isArray(m.vins) ? m.vins : [];
-      const menuLocked = deadlinePassed() || !!DB.payments?.[f?.id]?.confirmed;
+      const menuLocked = deadlinePassed() || !!DB.payments?.[f?.id]?.confirmed || !!f?.menus_validated_at;
       const maxWines = Math.max(0, Math.min(wineChoices.length, Number(m.maxVins ?? wineChoices.length)));
       document.getElementById('menuSections').innerHTML = secs.map(([k, label, items]) => `
     <div class="section"><div class="head"><h3>${label}</h3>
       ${k === 'platEnfant' ? '<span class="tag kid">mis en avant pour les enfants</span>' : ''}
       <span class="tag">${items.length} choix · 1 maximum</span></div>
       <div class="optgrid">${items.map(it => `
-        <button class="opt ${my[k] === it ? 'sel' : ''}" data-k="${k}" data-v="${esc(it)}" onclick="pick(this)" ${menuLocked ? 'disabled' : ''}>${esc(it)}</button>`).join('')}
+        <button class="opt ${(my[k] || (k === 'platEnfant' ? my.plat : '')) === it ? 'sel' : ''}" data-k="${k}" data-v="${esc(it)}" onclick="pick(this)" ${menuLocked ? 'disabled' : ''}>${esc(it)}</button>`).join('')}
       </div></div>`).join('') + (wineChoices.length ? `
       <div class="section"><div class="head"><h3>🍷 Choix du vin</h3><span class="tag">0 à ${maxWines} choix</span></div>
         <p class="lead" style="font-size:13px">Vous pouvez ne choisir aucun vin, ou en sélectionner jusqu'à ${maxWines}.</p>
@@ -1096,9 +1103,8 @@ function assignFamilyAdmin(householdId = null) {
     }
     function pick(btn) {
       const f = myFamily();
-      if (deadlinePassed() || DB.payments?.[f?.id]?.confirmed) return toast('Les choix de menu sont verrouillés (date butoir dépassée ou paiement validé).');
+      if (deadlinePassed() || DB.payments?.[f?.id]?.confirmed || f?.menus_validated_at) return toast('Les choix de menu sont verrouillés. Contactez l’organisateur pour toute correction.');
       const k = btn.dataset.k;
-      if (k === 'platEnfant') { document.querySelectorAll('.opt[data-k="platEnfant"]').forEach(b => b.classList.remove('sel')); }
       if (['entree', 'plat', 'dessert', 'platEnfant'].includes(k)) {
         document.querySelectorAll(`.opt[data-k="${k}"]`).forEach(b => { if (b !== btn) b.classList.remove('sel'); });
         btn.classList.toggle('sel');
@@ -1110,6 +1116,47 @@ function assignFamilyAdmin(householdId = null) {
       } else {
         btn.classList.toggle('sel');
       }
+      if (f) saveCurrentMemberMenu(true);
+    }
+    function saveCurrentMemberMenu(silent = false) {
+      const f = myFamily();
+      if (!f || !currentMember) return false;
+      if (deadlinePassed() || DB.payments?.[f.id]?.confirmed || f.menus_validated_at) return false;
+      f.choix = f.choix || {};
+      const choix = f.choix[currentMember] = f.choix[currentMember] || {};
+      ['entree', 'plat', 'dessert', 'fromage', 'platEnfant', 'vins'].forEach(k => delete choix[k]);
+      choix.vins = [...document.querySelectorAll('#menuSections .opt[data-k="vins"].sel')].map(b => b.dataset.v);
+      document.querySelectorAll('#menuSections .opt.sel:not([data-k="vins"])').forEach(b => { choix[b.dataset.k] = b.dataset.v; });
+      if (!choix.vins.length) delete choix.vins;
+      if (choix.platEnfant) { choix.plat = choix.platEnfant; delete choix.platEnfant; }
+      delete f.menus_validated_at;
+      sessionStorage.setItem('cousinade_prenom', f.prenom);
+      sessionStorage.setItem('cousinade_nom', f.nom);
+      sessionStorage.setItem('cousinade_voted', '1');
+      save();
+      const missing = getMembersMissingMenu(f);
+      const status = document.getElementById('menuHouseholdStatus');
+      if (status) {
+        status.innerHTML = missing.length
+          ? `<div class="banner">✓ Choix de ${esc(currentMember)} enregistrés automatiquement. Il reste à choisir le menu pour : <b>${missing.map(m => esc(m.name)).join(', ')}</b>.</div>`
+          : `<div class="banner ok">🎉 Tous les menus sont renseignés. Vérifie le récapitulatif puis confirme définitivement les choix.</div><button class="btn" style="margin-top:10px" type="button" onclick="validateHouseholdMenus()">✓ Valider définitivement les menus du foyer</button>`;
+      }
+      renderRecap();
+      if (!silent) toast(`✓ Choix de ${currentMember} enregistrés.`);
+      return true;
+    }
+    async function validateHouseholdMenus() {
+      const f = myFamily();
+      if (!f) return toast('Connecte-toi à ton foyer pour valider les menus.');
+      if (f.menus_validated_at) return toast('Les menus de ce foyer sont déjà validés.');
+      const missing = getMembersMissingMenu(f);
+      if (missing.length) return toast('Il manque encore les menus de : ' + missing.map(m => m.name).join(', '));
+      const accepted = await showConfirmModal('Validation définitive des menus', 'Tous les menus des membres de votre foyer sont renseignés. Confirmer définitivement ces choix ? Après validation, contactez l’organisateur pour demander une correction.');
+      if (!accepted) return;
+      f.menus_validated_at = new Date().toISOString();
+      save(); renderMenu(); renderHome();
+      notifyCousinadeAdmin('menu_saved', { household: `${f.prenom} ${f.nom}`, finalized: true });
+      toast('✓ Les menus de votre foyer sont définitivement validés.');
     }
     function deadlinePassed() {
       if (!DB.event.deadline) return false;
@@ -1123,30 +1170,16 @@ function assignFamilyAdmin(householdId = null) {
         : `<div class="banner ok">⏰ Date butoir pour valider les menus : <b>${fmtDate(DB.event.deadline)}</b></div>`;
     }
     function confirmMenu() {
-      const loggedFamily = myFamily();
-      if (deadlinePassed()) return toast('⏰ Date butoir dépassée — contactez les organisateurs.');
-      if (loggedFamily && DB.payments?.[loggedFamily.id]?.confirmed) return toast('Le paiement de votre foyer est validé : les menus sont verrouillés. Contactez l’organisateur pour toute correction.');
+      const f = myFamily();
+      if (f) return saveCurrentMemberMenu(false);
       const prenom = document.getElementById('inPrenom').value.trim();
       const nom = document.getElementById('inNom').value.trim() || 'Grandclément';
       if (!prenom) return toast("Indiquez d'abord votre prénom 🙂");
-      let f = myFamily() || DB.families.find(f => f.prenom === prenom && f.nom === nom);
-      if (!f) { f = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(f); }
-      f.nom = nom;
-      if (!currentMember) {
-        currentMember = prenom;
-        if (!membersOf(f).some(m => m.name === currentMember)) f.choix[currentMember] = f.choix[currentMember] || {};
-      }
-      const choix = f.choix[currentMember] = f.choix[currentMember] || {};
-      if (!Array.isArray(choix.vins)) choix.vins = typeof choix.vin === 'string' ? [choix.vin] : [];
-      ['entree', 'plat', 'dessert', 'fromage', 'platEnfant'].forEach(k => delete choix[k]);
-      choix.vins = [...document.querySelectorAll('#menuSections .opt[data-k="vins"].sel')].map(b => b.dataset.v);
-      document.querySelectorAll('#menuSections .opt.sel:not([data-k="vins"])').forEach(b => choix[b.dataset.k] = b.dataset.v);
-      if (!choix.vins.length) delete choix.vins;
-      /* un menu enfant sélectionné remplace le plat adulte */
-      if (choix.platEnfant) { choix.plat = choix.platEnfant; delete choix.platEnfant; }
-      sessionStorage.setItem('cousinade_prenom', prenom);
-      sessionStorage.setItem('cousinade_voted', '1');
-      save(); renderMenu(); renderHome(); notifyCousinadeAdmin('menu_saved', { household: `${f.prenom} ${f.nom}`, member: currentMember }); toast(`✓ Menu enregistré pour ${currentMember} !`);
+      let family = DB.families.find(x => x.prenom === prenom && x.nom === nom);
+      if (!family) { family = { id: uid(), prenom, nom, conjoint: '', enfants: [], email: '', choix: {} }; DB.families.push(family); }
+      currentMember = currentMember || prenom;
+      saveCurrentMemberMenu(false);
+      renderMenu();
     }
     function resetMenu() { renderMenu(); toast('Formulaire réinitialisé'); }
     let showOtherHouseholdsChoices = false;
@@ -2730,7 +2763,7 @@ async function initializeHouseholdSync() {
   })();
   return cousinadeSettingsLoading;
 }
-initializeHouseholdSync().finally(() => { showWelcomeGuideIfNeeded(); });
+initializeHouseholdSync();
 
 
 // Formulaires d’administration : interactions et génération automatique du slug.
