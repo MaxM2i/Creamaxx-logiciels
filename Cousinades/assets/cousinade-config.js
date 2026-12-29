@@ -1552,8 +1552,14 @@ function renderRecap() {
       if (householdToken) form.append('household_token', householdToken);
       const headers = { apikey: window.SUPABASE_PUBLISHABLE_KEY };
       if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
-      const uploadResponse = await fetch(`${window.SUPABASE_URL}/functions/v1/couz-photo-upload`, { method: 'POST', headers, body: form });
-      const result = await uploadResponse.json().catch(() => ({}));
+      let uploadResponse = await fetch(`${window.SUPABASE_URL}/functions/v1/couz-photo-upload`, { method: 'POST', headers, body: form });
+      let result = await uploadResponse.json().catch(() => ({}));
+      if (!uploadResponse.ok && /Connectez-vous à votre foyer/i.test(result.error || '') && family) {
+        const renewedToken = await refreshHouseholdAccessToken(family);
+        form.set('household_token', renewedToken);
+        uploadResponse = await fetch(`${window.SUPABASE_URL}/functions/v1/couz-photo-upload`, { method: 'POST', headers, body: form });
+        result = await uploadResponse.json().catch(() => ({}));
+      }
       if (!uploadResponse.ok || !result.public_url) throw new Error(result.error || `Échec de l’envoi vers Supabase (${uploadResponse.status}).`);
       return result.public_url;
     }
@@ -2488,6 +2494,21 @@ function getHouseholdToken(f) {
   return (f ? sessionStorage.getItem(householdTokenKey(f)) || localStorage.getItem(householdTokenKey(f)) : '')
     || (localStorage.getItem(householdRememberKey()) === '1' ? localStorage.getItem(householdRememberTokenKey()) : '') || '';
 }
+// Renouvelle le jeton foyer si une ancienne session locale a été remplacée côté Supabase.
+async function refreshHouseholdAccessToken(f) {
+  if (!f?.email) throw new Error('Adresse e-mail du foyer manquante : reconnectez-vous au foyer.');
+  const code = f.access_code || localStorage.getItem('cousinade_foyer_code_' + COUSINADE_SLUG) || '';
+  if (!code) throw new Error('Code du foyer indisponible : reconnectez-vous au foyer.');
+  const { data, error } = await supabaseClient.rpc('Couz_connecter_foyer', {
+    p_slug: COUSINADE_SLUG, p_email: f.email, p_access_code: code
+  });
+  if (error) throw error;
+  if (!data?.access_token || !data?.foyer?.id) throw new Error('Supabase n’a pas pu renouveler la session du foyer.');
+  if (f.supabase_id && String(f.supabase_id) !== String(data.foyer.id)) throw new Error('Le foyer connecté ne correspond plus à cette session. Reconnectez-vous.');
+  storeHouseholdToken(f, data.access_token, localStorage.getItem(householdRememberKey()) === '1');
+  f.supabase_id = data.foyer.id;
+  return data.access_token;
+}
 function storeHouseholdToken(f, token, remember) {
   const key = householdTokenKey(f);
   if (remember) {
@@ -2540,9 +2561,15 @@ async function syncCousinadePayloadNow() {
   const family = myFamily();
   const token = family && getHouseholdToken(family);
   if (!token) return false;
-  const { error } = await supabaseClient.rpc('Couz_sauver_donnees_foyer', {
+  let { error } = await supabaseClient.rpc('Couz_sauver_donnees_foyer', {
     p_slug: COUSINADE_SLUG, p_access_token: token, p_payload: cleanPayload
   });
+  if (error && /Session foyer invalide/i.test(error.message || '')) {
+    const renewedToken = await refreshHouseholdAccessToken(family);
+    ({ error } = await supabaseClient.rpc('Couz_sauver_donnees_foyer', {
+      p_slug: COUSINADE_SLUG, p_access_token: renewedToken, p_payload: cleanPayload
+    }));
+  }
   if (error) throw error;
   return true;
 }

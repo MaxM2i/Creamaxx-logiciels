@@ -682,7 +682,7 @@
     .year-photo-thumb{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2);padding:0;cursor:pointer;min-width:0}
     .year-photo-thumb img{display:block;width:100%;height:145px;object-fit:cover}
     .year-photo-thumb small{display:block;padding:6px 8px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .year-photo-select{position:absolute;top:7px;left:7px;background:#fff;border-radius:6px;padding:4px;z-index:2}
+    .year-photo-select{position:absolute;right:7px;bottom:34px;left:auto;top:auto;background:#fff;border:1px solid #d5dbe3;border-radius:7px;padding:5px;z-index:4;box-shadow:0 2px 8px #0004;display:grid;place-items:center}.year-photo-select input{width:20px;height:20px;margin:0;cursor:pointer}
     .year-photo-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
     .year-photo-drop{border:2px dashed var(--line);border-radius:12px;padding:12px;text-align:center;margin-top:12px;color:var(--muted)}
     .year-photo-drop.dragover{border-color:var(--acc);background:var(--panel2)}
@@ -1066,6 +1066,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <!-- <button class="btn ghost small" onclick="migrateLocalHouseholdsToSupabase()">⇧ Importer les foyers de cet appareil</button> -->
               <button class="btn ghost small" onclick="loadAdminHouseholds()">↻ Actualiser</button>
+              <button class="btn small" type="button" onclick="printMenuPaymentSynthesis()">🖨 Imprimer la synthèse des menus et paiements</button>
             </div>
           </div>
           <div id="adminSessionBar" style="display:none;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)"></div><div class="card" id="adminInboxPanel" style="padding:14px;margin:0 0 12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">✉️ Messages des participants <span id="adminInboxCount" class="chip">0</span></h3><button class="btn ghost small" type="button" onclick="loadAdminInbox()">Actualiser</button></div><div id="adminInboxList" class="admin-modal-help" style="margin-top:10px">Les nouveaux messages apparaîtront ici.</div></div><div id="adminCousinadeControls"></div><div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 6px">♙ Administrateurs de cette cousinade</h3><p class="lead" style="font-size:13px;margin:0 0 8px">Liste visible par le super-administrateur et les administrateurs familiaux autorisés.</p><div id="adminAccountsList"><p class="lead" style="font-size:13px">Connectez-vous pour afficher les administrateurs.</p></div></div><div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">

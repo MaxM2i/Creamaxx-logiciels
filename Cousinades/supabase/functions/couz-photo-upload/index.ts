@@ -16,10 +16,12 @@ Deno.serve(async (req) => {
     if (cousinadeError || !cousinade) return reply({ error: "Cousinade introuvable." }, 404);
     let allowed = false;
     if (token.length >= 40) {
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-      const hash = Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2, "0")).join("");
-      const { data } = await admin.from("Couz_foyers").select("id").eq("cousinade_id", cousinade.id).eq("access_token_hash", `\\x${hash}`).maybeSingle();
-      allowed = !!data;
+      // Valide le jeton via la RPC SQL (comparaison SHA-256 côté PostgreSQL),
+      // plutôt qu'un filtre PostgREST sur une colonne bytea.
+      const { data: householdSession, error: householdSessionError } = await admin.rpc("Couz_reconnecter_foyer", {
+        p_slug: slug, p_access_token: token,
+      });
+      allowed = !householdSessionError && !!householdSession?.foyer?.id;
     }
     if (!allowed) {
       const authHeader = req.headers.get("Authorization") || "";
