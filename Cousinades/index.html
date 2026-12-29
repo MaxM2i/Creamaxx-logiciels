@@ -939,7 +939,7 @@
         <h1 style="margin:14px 0 10px" id="titleHome">Cousinade Grandclément</h1>
         <p class="lead" style="max-width:640px" id="leadHome"></p>
         <div style="display:flex; gap:12px; margin-top:22px; flex-wrap:wrap">
-          <button class="btn" onclick="go('menu')">Choisir mon menu →</button>
+          <button class="btn" data-menu-entry onclick="go('menu')">Choisir mon menu →</button>
           <button class="btn ghost" onclick="go('photos')">Voir les photos</button>
         </div>
         <div class="stats" id="statsHome"></div>
@@ -1117,7 +1117,10 @@
             </div>
           </div>
           <div class="card" style="margin-top:16px">
-            <h3>🍽 Découverte des menus provisoires</h3>
+            <h3>🍽 Affichage des menus</h3>
+            <label style="display:flex;align-items:center;gap:9px"><input id="adMenuEnabled" type="checkbox" checked style="width:auto"/> Afficher l’onglet Menu et les boutons « Choisir mon menu »</label>
+            <p class="lead" style="font-size:12px">Décochez cette option pour masquer complètement l’accès aux menus pour les participants.</p>
+            <h3 style="margin-top:16px">Découverte des menus provisoires</h3>
             <label style="display:flex;align-items:center;gap:9px"><input id="adRestaurantFinalized" type="checkbox" style="width:auto"/> Le choix du restaurant est définitif</label>
             <label style="display:flex;align-items:center;gap:9px;margin-top:10px"><input id="adMenuPreviewEnabled" type="checkbox" style="width:auto"/> Autoriser les familles à découvrir et tester un menu fictif</label>
             <p class="lead" style="font-size:12px">Si le restaurant n’est pas encore choisi, les menus restent masqués sauf si le mode découverte est activé.</p>

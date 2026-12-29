@@ -120,7 +120,13 @@ function parseDateOptions(value) {
     return v;
   }).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)));
 }
-function settingsRestaurantMenuVisible() { return activeCousinadeSettings.restaurant_finalized !== false || activeCousinadeSettings.menu_preview_enabled === true; }
+function settingsRestaurantMenuVisible() { return activeCousinadeSettings.menu_enabled !== false && (activeCousinadeSettings.restaurant_finalized !== false || activeCousinadeSettings.menu_preview_enabled === true); }
+function updateFeatureNavigationVisibility() {
+  const menuVisible = settingsRestaurantMenuVisible();
+  const menuNav = document.querySelector('.navlink[data-v="menu"]'); if (menuNav) menuNav.style.display = menuVisible ? '' : 'none';
+  document.querySelectorAll('[data-menu-entry]').forEach(button => button.style.display = menuVisible ? '' : 'none');
+  const placeNav = document.querySelector('.navlink[data-v="lieu"]'); if (placeNav) placeNav.style.display = activeCousinadeSettings.place_mode === 'poll' ? '' : 'none';
+}
 function applyCousinadeSettings(settings) {
   activeCousinadeSettings = {
     family_names: normalizeFamilyNames(settings?.family_names),
@@ -132,7 +138,8 @@ function applyCousinadeSettings(settings) {
     place_fixed_id: settings?.place_fixed_id || null,
     place_options: Array.isArray(settings?.place_options) ? settings.place_options : [],
     restaurant_finalized: settings?.restaurant_finalized !== false,
-    menu_preview_enabled: settings?.menu_preview_enabled === true
+    menu_preview_enabled: settings?.menu_preview_enabled === true,
+    menu_enabled: settings?.menu_enabled !== false
   };
   const names = activeCousinadeSettings.family_names;
   ['foNom','pollNom','inNom'].forEach(id => {
@@ -160,14 +167,14 @@ function applyCousinadeSettings(settings) {
   if (!fixed && activeCousinadeSettings.date_options.length) DB.poll.dates = activeCousinadeSettings.date_options.slice();
   if (fixed) DB.event.date = activeCousinadeSettings.fixed_date;
   updateAccessPasswordUI();
-  const menuNav = document.querySelector('.navlink[data-v="menu"]'); if (menuNav) menuNav.style.display = settingsRestaurantMenuVisible() ? '' : 'none';
+  updateFeatureNavigationVisibility();
   renderPlacePoll();
   renderWelcomeGuideIfOpen();
 }
 async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
   if (!supabaseReady || !supabaseClient) return;
   const { data, error } = await supabaseClient.from('Couz_cousinades')
-    .select('family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').eq('slug', slug).maybeSingle();
+    .select('family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled,menu_enabled').eq('slug', slug).maybeSingle();
   if (error) { console.warn('Paramètres de cousinade indisponibles :', error.message); return; }
   if (data) { applyCousinadeSettings(data); renderAll(); updateAccessPasswordUI(); }
 }
@@ -206,7 +213,7 @@ async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
       if (globalRole) {
         currentAdminRole = 'global';
         const { data: events, error } = await supabaseClient
-          .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').order('name');
+          .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled,menu_enabled').order('name');
         if (error) throw error;
         availableCousinades = events || [];
         if (!availableCousinades.length) throw new Error('Aucune cousinade créée. Créez-en une depuis la console globale.');
@@ -217,7 +224,7 @@ async function loadCousinadeSettings(slug = COUSINADE_SLUG) {
       }
 
       const { data: event, error: eventError } = await supabaseClient
-        .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').eq('slug', COUSINADE_SLUG).single();
+        .from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled,menu_enabled').eq('slug', COUSINADE_SLUG).single();
       if (eventError || !event) throw new Error('Cousinade introuvable dans Supabase.');
       const { data: membership, error } = await supabaseClient
         .from('Couz_admins_famille').select('id')
@@ -317,7 +324,7 @@ async function submitCreateCousinade(event) {
             ? (document.getElementById('newCousinadeFixedDate')?.value || null) : null,
           date_options: document.getElementById('newCousinadeDateMode')?.value === 'poll'
             ? parseDateOptions(document.getElementById('newCousinadePollDates')?.value) : []
-        }).select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').single();
+        }).select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled,menu_enabled').single();
         if (error) throw error;
         availableCousinades.push(data);
         activeCousinadeId = data.id;
@@ -819,7 +826,7 @@ function assignFamilyAdmin(householdId = null) {
           v = 'sondage';
         }
       }
-      if (v === 'menu' && activeCousinadeSettings.restaurant_finalized === false && !activeCousinadeSettings.menu_preview_enabled) { toast('Les menus seront accessibles lorsque le restaurant sera définitivement choisi.'); v = 'accueil'; }
+      if (v === 'menu' && !settingsRestaurantMenuVisible()) { toast('Les menus seront accessibles lorsque le restaurant sera définitivement choisi.'); v = 'accueil'; }
       const hasRegisteredHousehold = !!(sessionStorage.getItem('cousinade_family_id') || localStorage.getItem('cousinade_household_id_' + COUSINADE_SLUG));
       if (!isCousinadeAdmin() && v !== 'foyer' && v !== 'admin' && !hasRegisteredHousehold) {
         toast('Enregistrez d’abord votre foyer pour continuer.');
@@ -1528,6 +1535,28 @@ function renderRecap() {
       await addPhotoFilesToYear(year, files);
     }
     async function addPhotosToYear(year,ev) { const files=Array.from(ev?.target?.files||[]); await addPhotoFilesToYear(year,files); if(ev?.target)ev.target.value=''; }
+    async function uploadPhotoFileToSupabase(file, year, author) {
+      requireSupabase();
+      const family = myFamily();
+      const householdToken = family ? getHouseholdToken(family) : '';
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!householdToken && !session?.access_token) throw new Error('Connectez-vous à votre foyer avant d’ajouter des photos.');
+      const compressedDataUrl = await compressPhotoFile(file);
+      const responseBlob = await fetch(compressedDataUrl);
+      const blob = await responseBlob.blob();
+      const form = new FormData();
+      form.append('file', blob, (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg');
+      form.append('slug', COUSINADE_SLUG);
+      form.append('year', String(year));
+      form.append('author', author?.who || 'Anonyme');
+      if (householdToken) form.append('household_token', householdToken);
+      const headers = { apikey: window.SUPABASE_PUBLISHABLE_KEY };
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+      const uploadResponse = await fetch(`${window.SUPABASE_URL}/functions/v1/couz-photo-upload`, { method: 'POST', headers, body: form });
+      const result = await uploadResponse.json().catch(() => ({}));
+      if (!uploadResponse.ok || !result.public_url) throw new Error(result.error || `Échec de l’envoi vers Supabase (${uploadResponse.status}).`);
+      return result.public_url;
+    }
     async function addPhotoFilesToYear(year,files) {
       const images=files.filter(f=>f && (f.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(f.name || '')));
       if(!images.length)return toast(files.length ? 'Aucun fichier image reconnu. Choisissez des JPG, PNG, GIF ou WebP.' : 'Aucun fichier reçu. Déposez les photos directement dans la zone en pointillés.');
@@ -1537,7 +1566,7 @@ function renderRecap() {
       if(!Array.isArray(album.photos))album.photos=[];
       toast(`Préparation de ${images.length} photo(s)…`);
       try {
-        const additions=await Promise.all(images.map(async file=>({id:uid(),name:file.name,url:await compressPhotoFile(file),added_by:author.who,household_id:author.household_id,year:String(year),created_at:new Date().toISOString()})));
+        const additions=await Promise.all(images.map(async file=>({id:uid(),name:file.name,url:await uploadPhotoFileToSupabase(file,year,author),source:'supabase',added_by:author.who,household_id:author.household_id,year:String(year),created_at:new Date().toISOString()})));
         album.photos.push(...additions); save(); renderPhotos();
         const synced=await syncCousinadePayloadNow();
         toast(synced?`${additions.length} photo(s) ajoutée(s) à l’album ${year} et synchronisée(s).`:'Photos ajoutées sur cet appareil, mais synchronisation en ligne non confirmée.');
@@ -1705,7 +1734,7 @@ function renderRecap() {
       toast('Préparation des nouvelles photos…');
       try {
         const author = currentPhotoAuthor();
-        const additions = await Promise.all(files.map(async file => ({ id: uid(), name: file.name, url: await compressPhotoFile(file), added_by: author.who, household_id: author.household_id, created_at: new Date().toISOString() })));
+        const additions = await Promise.all(files.map(async file => ({ id: uid(), name: file.name, url: await uploadPhotoFileToSupabase(file, album.year || new Date().getFullYear(), author), source: 'supabase', added_by: author.who, household_id: author.household_id, year: String(album.year || new Date().getFullYear()), created_at: new Date().toISOString() })));
         album.photos.push(...additions);
         save(); renderPhotos();
         const synced = await syncCousinadePayloadNow();
@@ -1756,6 +1785,7 @@ function renderRecap() {
       renderAdminPlaceVoteResults();
       const restaurantFinal = document.getElementById('adRestaurantFinalized'); if (restaurantFinal) restaurantFinal.checked = activeCousinadeSettings.restaurant_finalized !== false;
       const menuPreview = document.getElementById('adMenuPreviewEnabled'); if (menuPreview) menuPreview.checked = activeCousinadeSettings.menu_preview_enabled === true;
+      const menuEnabled = document.getElementById('adMenuEnabled'); if (menuEnabled) menuEnabled.checked = activeCousinadeSettings.menu_enabled !== false;
       updateAdminPlaceFields();
       adDeadline.value = e.deadline || ''; adPollDates.value = DB.poll.dates.join('\n');
       adPrixAdulte.value = e.prixAdulte ?? 0; adPrixEnfant.value = e.prixEnfant ?? 0;
@@ -1891,8 +1921,8 @@ function renderRecap() {
       const placeOptions = collectAdminPlaceOptions();
       if (placeOptions.some(o => !o.title || !o.description)) { toast('Chaque proposition doit comporter un titre et une description.'); return; }
       if (placeOptions.some(o => o.photos.some(url => !/^https?:\/\//i.test(url) && !/^data:image\//i.test(url)))) { toast('Une photo sélectionnée est invalide.'); return; }
-      activeCousinadeSettings = { ...activeCousinadeSettings, access_password_enabled: accessToggle ? accessToggle.checked : true, place_mode: placeMode?.value === 'fixed' ? 'fixed' : 'poll', place_fixed_id: placeFixed?.value || null, place_options: placeOptions, restaurant_finalized: !!document.getElementById('adRestaurantFinalized')?.checked, menu_preview_enabled: !!document.getElementById('adMenuPreviewEnabled')?.checked };
-      save(); renderAll();
+      activeCousinadeSettings = { ...activeCousinadeSettings, access_password_enabled: accessToggle ? accessToggle.checked : true, place_mode: placeMode?.value === 'fixed' ? 'fixed' : 'poll', place_fixed_id: placeFixed?.value || null, place_options: placeOptions, restaurant_finalized: !!document.getElementById('adRestaurantFinalized')?.checked, menu_preview_enabled: !!document.getElementById('adMenuPreviewEnabled')?.checked, menu_enabled: !!document.getElementById('adMenuEnabled')?.checked };
+      save(); updateFeatureNavigationVisibility(); renderAll();
       try { await saveCousinadeFeatureSettings(); toast('✓ Modifications enregistrées et synchronisées'); }
       catch (error) { toast('Paramètres locaux enregistrés, synchronisation Supabase impossible : ' + (error.message || error)); }
     }
@@ -1907,7 +1937,8 @@ function renderRecap() {
         p_place_fixed_id: payload.place_fixed_id,
         p_place_options: payload.place_options,
         p_restaurant_finalized: payload.restaurant_finalized,
-        p_menu_preview_enabled: payload.menu_preview_enabled
+        p_menu_preview_enabled: payload.menu_preview_enabled,
+        p_menu_enabled: payload.menu_enabled
       });
       if (error) throw error;
       updateAccessPasswordUI(); renderPlacePoll();
@@ -2281,7 +2312,7 @@ async function ensureAdminAccess() {
   if (globalError) throw globalError;
   if (globalRole) {
     currentAdminRole = 'global';
-    const { data: events, error } = await supabaseClient.from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').order('name');
+    const { data: events, error } = await supabaseClient.from('Couz_cousinades').select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled,menu_enabled').order('name');
     if (error) throw error;
     availableCousinades = events || [];
     if (!availableCousinades.length) throw new Error('Aucune cousinade créée.');
@@ -2289,7 +2320,7 @@ async function ensureAdminAccess() {
     activeCousinadeId = selected.id; activeCousinadeSlug = selected.slug; applyCousinadeSettings(selected);
   } else {
     const { data: event, error: eventError } = await supabaseClient.from('Couz_cousinades')
-      .select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled').eq('slug', COUSINADE_SLUG).single();
+      .select('id,name,slug,family_names,date_mode,fixed_date,date_options,access_password_enabled,place_mode,place_fixed_id,place_options,restaurant_finalized,menu_preview_enabled,menu_enabled').eq('slug', COUSINADE_SLUG).single();
     if (eventError || !event) throw new Error('Cousinade introuvable.');
     const { data: membership, error } = await supabaseClient.from('Couz_admins_famille')
       .select('id').eq('user_id', user.id).eq('cousinade_id', event.id).maybeSingle();

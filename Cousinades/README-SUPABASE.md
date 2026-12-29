@@ -258,3 +258,14 @@ Les votes du lieu sont enregistrés dans le contenu de la cousinade (`Couz_conte
 - Le téléchargement d'une sélection ou d'un album annuel crée une archive ZIP dans le navigateur (bibliothèque JSZip chargée depuis CDN). Les fichiers Drive qui ne permettent pas le téléchargement direct/CORS peuvent être omis de l'archive ; l'interface indique le nombre d'images indisponibles.
 - Les administrateurs disposent d'une impression de synthèse des menus et des paiements depuis le panneau Restaurant / Guinguette.
 - Aucun changement de schéma SQL n'est requis pour ces fonctions : les métadonnées des photos (année et auteur) sont enregistrées dans le champ photos existant.
+
+## Mise à jour du 29/12/2026 — sondage du lieu, affichage des menus et photos
+
+1. Exécuter `migration-sondages-menus-photos-storage.sql` dans le SQL Editor Supabase.
+2. Déployer la nouvelle Edge Function `couz-photo-upload` (dossier `supabase/functions/couz-photo-upload`) avec les secrets habituels `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`.
+3. Le bucket public `couz-photos` est créé par la migration. La lecture des photos est publique, mais les dépôts passent par l'Edge Function qui vérifie le jeton du foyer ou le rôle administrateur avant l'envoi.
+4. Les photos ajoutées via Parcourir ou glisser-déposer sont optimisées puis envoyées dans Supabase Storage. Les albums Google Drive continuent de référencer les originaux Drive sans les copier.
+5. Dans Admin > Choix du lieu, le mode « sondage » affiche l'onglet « Choix du lieu ». Le mode « lieu définitivement choisi » masque l'onglet de vote.
+6. Dans Admin > Affichage des menus, la case permet de masquer l'onglet Menu et les boutons « Choisir mon menu ». Le réglage est synchronisé dans `Couz_cousinades.menu_enabled`.
+
+La migration est nécessaire avant le déploiement du nouveau JavaScript : la fonction RPC de paramètres reçoit désormais `p_menu_enabled`.

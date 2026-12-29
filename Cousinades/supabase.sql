@@ -692,7 +692,8 @@ alter table public."Couz_cousinades"
   add column if not exists place_fixed_id text,
   add column if not exists place_options jsonb not null default '[]'::jsonb,
   add column if not exists restaurant_finalized boolean not null default true,
-  add column if not exists menu_preview_enabled boolean not null default false;
+  add column if not exists menu_preview_enabled boolean not null default false,
+  add column if not exists menu_enabled boolean not null default true;
 
 -- Hash privé du mot de passe général : ne pas le placer dans Couz_cousinades,
 -- dont les paramètres descriptifs sont lisibles publiquement.
@@ -712,7 +713,8 @@ create or replace function public."Couz_modifier_options_evenement"(
   p_place_fixed_id text,
   p_place_options jsonb,
   p_restaurant_finalized boolean,
-  p_menu_preview_enabled boolean
+  p_menu_preview_enabled boolean,
+  p_menu_enabled boolean default true
 ) returns void language plpgsql security definer set search_path = public, extensions, auth
 as $$
 begin
@@ -733,7 +735,8 @@ begin
     place_fixed_id = case when p_place_mode='fixed' then p_place_fixed_id else null end,
     place_options = p_place_options,
     restaurant_finalized = coalesce(p_restaurant_finalized,false),
-    menu_preview_enabled = coalesce(p_menu_preview_enabled,false)
+    menu_preview_enabled = coalesce(p_menu_preview_enabled,false),
+    menu_enabled = coalesce(p_menu_enabled,true)
   where id=p_cousinade_id;
   if not found then raise exception 'Cousinade introuvable.'; end if;
   if coalesce(p_access_password_enabled,true) and nullif(p_access_password,'') is not null then
@@ -742,8 +745,8 @@ begin
     on conflict(cousinade_id) do update set password_hash=excluded.password_hash,updated_at=now();
   end if;
 end; $$;
-revoke all on function public."Couz_modifier_options_evenement"(uuid,boolean,text,text,text,jsonb,boolean,boolean) from public;
-grant execute on function public."Couz_modifier_options_evenement"(uuid,boolean,text,text,text,jsonb,boolean,boolean) to authenticated;
+revoke all on function public."Couz_modifier_options_evenement"(uuid,boolean,text,text,text,jsonb,boolean,boolean,boolean) from public;
+grant execute on function public."Couz_modifier_options_evenement"(uuid,boolean,text,text,text,jsonb,boolean,boolean,boolean) to authenticated;
 
 -- Migration des mots de passe existants vers la table privée.
 insert into public."Couz_acces_cousinade"(cousinade_id,password_hash,updated_at)
