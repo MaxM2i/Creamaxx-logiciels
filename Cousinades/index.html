@@ -678,6 +678,14 @@
     #v-admin .admin-panel.is-collapsed { padding-bottom:14px; }
 
     .photo-albums-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+    .year-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;margin-top:14px}
+    .year-photo-thumb{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2);padding:0;cursor:pointer;min-width:0}
+    .year-photo-thumb img{display:block;width:100%;height:145px;object-fit:cover}
+    .year-photo-thumb small{display:block;padding:6px 8px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .year-photo-select{position:absolute;top:7px;left:7px;background:#fff;border-radius:6px;padding:4px;z-index:2}
+    .year-photo-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:12px}
+    .year-photo-drop{border:2px dashed var(--line);border-radius:12px;padding:12px;text-align:center;margin-top:12px;color:var(--muted)}
+    .year-photo-drop.dragover{border-color:var(--acc);background:var(--panel2)}
     .photo-album{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;min-width:0}
     .photo-album-cover{display:block;position:relative;width:100%;height:190px;border:0;background:var(--panel2);cursor:pointer;color:var(--muted);font-size:38px}
     .photo-album-cover img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1014,26 +1022,18 @@
       <div class="wrap">
         <span class="chip">Module · Souvenirs</span>
         <h2 style="margin:14px 0 6px">Photos partagées</h2>
-        <p class="lead">Créez des albums depuis un dossier Google Drive public ou en sélectionnant plusieurs photos sur votre appareil.</p>
+        <p class="lead">Les photos sont classées automatiquement dans un album par année. Ouvrez une année pour parcourir, filtrer et télécharger les souvenirs.</p>
         <div class="phgrid photo-albums-grid" id="phGrid"></div>
-        <div class="card photo-create-card" style="margin:20px 0">
-          <div class="grid" style="grid-template-columns:2fr 1fr; align-items:end">
-            <div><label>Lien du dossier Google Drive</label><input id="phUrl" placeholder="https://drive.google.com/drive/folders/…" />
-              <small style="color:var(--muted)">Le dossier et ses photos doivent être partagés avec « Toute personne disposant du lien – Lecteur ». Les images restent sur Drive.</small>
-            </div>
-            <div><label>Titre de l’album (facultatif)</label><input id="phTitle" placeholder="Nom du dossier par défaut" /></div>
+        <section id="yearPhotoGallery" class="card" style="display:none;margin:18px 0;padding:16px"></section>
+        <div class="card photo-create-card" id="photoDriveAdminPanel" style="display:none;margin:20px 0">
+          <h3>☁️ Ajouter un dossier Google Drive (administrateurs)</h3>
+          <div class="grid" style="grid-template-columns:2fr 1fr;align-items:end">
+            <div><label>Lien du dossier Google Drive</label><input id="phUrl" placeholder="https://drive.google.com/drive/folders/…" /><small style="color:var(--muted)">Le dossier et ses photos doivent être partagés avec « Toute personne disposant du lien – Lecteur ». Les originaux restent sur Drive.</small></div>
+            <div><label>Titre / description (facultatif)</label><input id="phTitle" placeholder="Nom du dossier" /></div>
           </div>
-          <div class="grid" style="grid-template-columns:1fr auto;align-items:end;margin-top:12px">
-            <div><label>Votre prénom</label><input id="phWho" placeholder="Ex : Paul" /></div>
-            <button class="btn" id="phDriveAdd" onclick="addDriveAlbum()">+ Créer l’album Drive</button>
-          </div>
-          <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px">
-            <label>Ou créer un album avec plusieurs photos de votre appareil</label>
-            <input type="file" id="phFile" accept="image/*" multiple hidden onchange="importPhoto(event)" />
-            <button class="btn ghost" type="button" onclick="document.getElementById('phFile').click()">📁 Parcourir les photos</button>
-            <small style="color:var(--muted)">Les photos sont optimisées puis enregistrées dans les données partagées de Cousinades pour être visibles par les autres foyers connectés. Les photos des albums Google Drive restent sur Drive, sans copie.</small>
-          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" id="phDriveAdd" onclick="addDriveAlbum()">＋ Ajouter le dossier Drive</button></div>
         </div>
+        <p class="lead" style="font-size:12px">Tous les participants peuvent ajouter des photos à l’année souhaitée en utilisant « Parcourir » ou en déposant leurs fichiers sur l’album annuel.</p>
         <div id="photoLightbox" class="photo-lightbox" hidden></div>
       </div>
     </section>
@@ -1127,6 +1127,7 @@
             <textarea id="adRib" rows="3" placeholder="IBAN — BIC — Titulaire du compte"></textarea>
             <h3 style="margin-top:18px">💰 Paiements par foyer</h3>
             <p class="lead" style="font-size:13px">Validez les virements déclarés par les foyers.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn ghost small" type="button" onclick="printMenuPaymentSynthesis()">🖨 Imprimer la synthèse des menus et paiements</button></div>
             <div id="adPayments" style="margin-top:10px"></div>
           </div>
         </div>
@@ -1376,6 +1377,7 @@
     window.GOOGLE_DRIVE_API_KEY = 'AIzaSyBX2Bd11CqImJ95oMuZzs9_0oo4QCEwovk';
   </script>
 
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../assets/supabase-config.js"></script>
   <script src="../assets/supabase-auth.js"></script>

@@ -247,3 +247,14 @@ Dans l’administration :
 - Le guide d’accueil se compose selon ces réglages. Il réapparaît automatiquement si la configuration du parcours change.
 
 Les votes du lieu sont enregistrés dans le contenu de la cousinade (`Couz_contenus`) sous `placeVotes`, par foyer.
+
+
+## Albums photos annuels et synthèse des paiements
+
+- Les photos sont regroupées dans la galerie par année ; chaque année présente une grille de miniatures.
+- Les participants peuvent ajouter plusieurs images à l'année souhaitée par sélection de fichiers ou glisser-déposer.
+- Les administrateurs seuls peuvent ajouter un dossier Google Drive. Les originaux Drive restent sur Google Drive.
+- Le filtre de galerie permet d'afficher toutes les photos ou celles ajoutées par un participant.
+- Le téléchargement d'une sélection ou d'un album annuel crée une archive ZIP dans le navigateur (bibliothèque JSZip chargée depuis CDN). Les fichiers Drive qui ne permettent pas le téléchargement direct/CORS peuvent être omis de l'archive ; l'interface indique le nombre d'images indisponibles.
+- Les administrateurs disposent d'une impression de synthèse des menus et des paiements depuis le panneau Restaurant / Guinguette.
+- Aucun changement de schéma SQL n'est requis pour ces fonctions : les métadonnées des photos (année et auteur) sont enregistrées dans le champ photos existant.

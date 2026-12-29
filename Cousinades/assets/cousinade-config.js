@@ -1151,9 +1151,10 @@ function assignFamilyAdmin(householdId = null) {
     function resetMenu() { renderMenu(); toast('Formulaire réinitialisé'); }
     let showOtherHouseholdsChoices = false;
     let selectedPaymentHouseholds = new Set();
-    function toggleOtherHouseholdsChoices() {
-      showOtherHouseholdsChoices = !showOtherHouseholdsChoices;
+    function toggleOtherHouseholdsChoices(forceOpen) {
+      showOtherHouseholdsChoices = typeof forceOpen === 'boolean' ? forceOpen : !showOtherHouseholdsChoices;
       renderRecap();
+      if (showOtherHouseholdsChoices) setTimeout(() => document.getElementById('otherHouseholdsChoices')?.scrollIntoView({behavior:'smooth',block:'nearest'}), 30);
     }
     function getPaymentHouseholdIds() {
       const myName = sessionStorage.getItem('cousinade_prenom');
@@ -1213,7 +1214,7 @@ function renderRecap() {
         const statut = pay.confirmed
           ? '<span style="color:var(--ok)">✓ Payé (validé)</span>'
           : pay.declared ? '<span style="color:var(--warn)">⏳ Virement déclaré</span>'
-            : '<span style="color:var(--muted)">En attente</span>';
+            : '<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:20px;background:#fff1cc;color:#8a5a00;font-weight:700">● En attente</span>';
         const people = Object.entries(f.choix || {});
         if (!people.length) return '';
         const lines = people.map(([p, c]) => `
@@ -1252,7 +1253,10 @@ function renderRecap() {
         ${selectedHtml ? `<div style="margin-top:12px"><p class="lead" style="font-size:13px;margin-bottom:6px">Foyers ajoutés à votre paiement :</p>${selectedHtml}</div>` : ''}
         <div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px">
           <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:700"><span>Total à payer pour votre sélection (${paymentCount} foyer${paymentCount > 1 ? 's' : ''})</span><span>${eur(paymentTotal)}</span></div>
-          <button class="btn" id="paySelectedHouseholds" type="button" style="margin-top:10px" onclick="declarePaySelectedHouseholds()" ${paymentCount && mutablePaymentIds.length ? '' : 'disabled'}>${paymentButtonLabel}</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button class="btn" id="paySelectedHouseholds" type="button" onclick="declarePaySelectedHouseholds()" ${paymentCount && mutablePaymentIds.length ? '' : 'disabled'}>${paymentButtonLabel}</button>
+            <button class="btn ghost" type="button" onclick="toggleOtherHouseholdsChoices(true)">＋ Ajouter un foyer à ce paiement</button>
+          </div>
         </div>
         <div id="otherHouseholdsChoices" style="display:${showOtherHouseholdsChoices ? 'block' : 'none'}">
           <p class="lead" style="font-size:13px">Choix des autres foyers. Cochez un ou plusieurs foyers si vous souhaitez les ajouter à votre paiement.</p>
@@ -1369,6 +1373,7 @@ function renderRecap() {
       }
     }
     async function addDriveAlbum() {
+      if (!isCousinadeAdmin()) return toast('Seuls les administrateurs peuvent ajouter un dossier Google Drive.');
       const url = document.getElementById('phUrl')?.value.trim();
       const folderId = extractDriveFolderId(url);
       if (!folderId) return toast('Collez un lien vers un dossier Google Drive (drive.google.com/drive/folders/…).');
@@ -1391,22 +1396,130 @@ function renderRecap() {
       } catch (e) { toast(e.message || 'Impossible de lire ce dossier Google Drive.'); }
       finally { if (button) { button.disabled = false; button.textContent = '+ Créer l’album Drive'; } }
     }
+    let activePhotoYear = null;
+    let activePhotoAuthor = 'all';
+    let selectedYearPhotos = new Set();
+    function allPhotoEntries() {
+      const out = [];
+      (DB.photos || []).forEach(album => {
+        const sourcePhotos = Array.isArray(album.photos) ? album.photos : (album.url ? [{id:album.id,name:album.who || 'Photo',url:album.url}] : []);
+        sourcePhotos.forEach((photo, index) => {
+          const created = photo.created_at || album.created_at || new Date().toISOString();
+          const year = String(photo.year || album.year || new Date(created).getFullYear() || new Date().getFullYear());
+          const isDrive = photo.source === 'drive' || (album.type === 'drive_album' && !photo.url);
+          const url = isDrive ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id);
+          out.push({ ...photo, _albumId:album.id, _albumTitle:album.title || 'Album photo', _index:index, _year:year, _author:photo.added_by || album.who || 'Anonyme', _url:url, _drive:isDrive, _resourceKey:photo.resource_key || '', _key:`${album.id}:${photo.id || index}` });
+        });
+      });
+      return out;
+    }
+    function photosForYear(year) { return allPhotoEntries().filter(p => p._year === String(year)); }
     function renderPhotos() {
       const grid = document.getElementById('phGrid'); if (!grid) return;
-      grid.innerHTML = DB.photos.map(p => {
-        const album = Array.isArray(p.photos) ? p : { ...p, photos: p.url ? [{ id: p.id, name: p.who || 'Photo', url: photoDisplayUrl(p.url) }] : [] };
-        const coverPhoto = album.photos[0] || {}; const cover = (coverPhoto.source === 'drive' || (album.type === 'drive_album' && !coverPhoto.url)) && coverPhoto.id ? driveImageUrl({id:coverPhoto.id,resourceKey:coverPhoto.resource_key}) : photoDisplayUrl(coverPhoto.url || coverPhoto.thumbnail || '', coverPhoto.id);
-        const title = album.title || album.who || 'Album photo';
-        return `<article class="photo-album" data-photo-id="${esc(album.id)}">
-          <button type="button" class="photo-album-cover" onclick="openPhotoAlbum('${esc(album.id)}')" aria-label="Ouvrir ${esc(title)}">
-            ${cover ? `<img src="${esc(cover)}" alt="${esc(title)}" loading="lazy" referrerpolicy="no-referrer" data-drive-id="${esc(album.type === 'drive_album' ? coverPhoto.id || '' : '')}" data-resource-key="${esc(coverPhoto.resource_key || '')}" onerror="photoImageFallback(this)">` : '<span>📷</span>'}
-            <span class="photo-album-count">${album.photos.length} photo${album.photos.length>1?'s':''}</span>
+      const entries = allPhotoEntries();
+      const grouped = new Map();
+      entries.forEach(photo => { if (!grouped.has(photo._year)) grouped.set(photo._year, []); grouped.get(photo._year).push(photo); });
+      const currentYear = String(new Date().getFullYear());
+      if (!grouped.has(currentYear)) grouped.set(currentYear, []);
+      grid.innerHTML = [...grouped.entries()].sort((a,b)=>Number(b[0])-Number(a[0])).map(([year, photos]) => {
+        const cover = photos[0];
+        return `<article class="photo-album">
+          <button type="button" class="photo-album-cover" onclick="openYearAlbum('${year}')" aria-label="Ouvrir l’album ${year}">
+            ${cover ? `<img src="${esc(cover._url)}" alt="Souvenir ${year}" loading="lazy" referrerpolicy="no-referrer" data-drive-id="${esc(cover._drive?cover.id:'')}" data-resource-key="${esc(cover._resourceKey)}" onerror="photoImageFallback(this)">` : '<span>📷</span>'}
+            <span class="photo-album-count">${photos.length} photo${photos.length>1?'s':''}</span>
           </button>
-          <div class="photo-album-meta"><strong>${esc(title)}</strong><small>Par ${esc(album.who || 'Anonyme')}</small>
-          <input type="file" accept="image/*" multiple hidden id="addPhotos-${esc(album.id)}" onchange="addPhotosToAlbum('${esc(album.id)}',event)" />
-          <button type="button" class="btn ghost small" onclick="document.getElementById('addPhotos-${esc(album.id)}').click()">＋ Ajouter des photos</button>
-          ${photoCanDelete(album) ? `<button type="button" class="btn danger small" onclick="deletePhoto('${esc(album.id)}')">Supprimer l’album</button>` : ''}</div></article>`;
-      }).join('') || '<p class="lead">Aucun album pour le moment.</p>';
+          <div class="photo-album-meta"><strong>📅 ${year}</strong><small>${photos.length ? `${new Set(photos.map(p=>p._author)).size} contributeur(s)` : 'Album annuel prêt à recevoir vos photos'}</small>
+            <button type="button" class="btn ghost small" onclick="openYearAlbum('${year}')">Ouvrir l’album ${year}</button>
+            <input type="file" accept="image/*" multiple hidden id="yearAdd-${year}" onchange="addPhotosToYear('${year}',event)">
+            <button type="button" class="btn small" onclick="document.getElementById('yearAdd-${year}').click()">＋ Ajouter des photos</button>
+          </div>
+          <div class="year-photo-drop" ondragover="photoYearDragOver(event)" ondragleave="photoYearDragLeave(event)" ondrop="dropPhotosToYear('${year}',event)">Déposez vos photos ici</div>
+        </article>`;
+      }).join('');
+      const drivePanel = document.getElementById('photoDriveAdminPanel');
+      if (drivePanel) drivePanel.style.display = isCousinadeAdmin() ? 'block' : 'none';
+      if (activePhotoYear !== null) renderYearGallery();
+    }
+    function openYearAlbum(year) {
+      activePhotoYear = String(year); activePhotoAuthor = 'all'; selectedYearPhotos.clear();
+      renderYearGallery();
+      document.getElementById('yearPhotoGallery')?.scrollIntoView({behavior:'smooth',block:'start'});
+    }
+    function closeYearAlbum() { activePhotoYear = null; const panel=document.getElementById('yearPhotoGallery'); if(panel) panel.style.display='none'; }
+    function renderYearGallery() {
+      const panel = document.getElementById('yearPhotoGallery'); if (!panel || activePhotoYear === null) return;
+      const all = photosForYear(activePhotoYear);
+      const authors = [...new Set(all.map(p=>p._author))].sort((a,b)=>a.localeCompare(b,'fr'));
+      const visible = activePhotoAuthor === 'all' ? all : all.filter(p=>p._author === activePhotoAuthor);
+      panel.style.display = 'block';
+      panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h3 style="margin:0">📅 Album ${esc(activePhotoYear)}</h3><p class="lead" style="font-size:13px;margin:4px 0">${visible.length} photo(s) affichée(s) sur ${all.length}</p></div><button class="btn ghost small" type="button" onclick="closeYearAlbum()">Fermer l’album ×</button></div>
+        <div class="year-photo-toolbar"><label style="margin:0">Afficher les photos de</label><select id="yearPhotoAuthorFilter" onchange="filterYearPhotoAuthor(this.value)" style="max-width:260px"><option value="all">Tout le monde</option>${authors.map(a=>`<option value="${esc(a)}" ${activePhotoAuthor===a?'selected':''}>${esc(a)}</option>`).join('')}</select>
+        <button class="btn ghost small" type="button" onclick="selectAllYearPhotos()">Tout sélectionner</button><button class="btn ghost small" type="button" onclick="clearYearPhotoSelection()">Tout désélectionner</button>
+        <button class="btn small" type="button" onclick="downloadYearPhotos(false)">↓ Télécharger la sélection (${selectedYearPhotos.size})</button><button class="btn ghost small" type="button" onclick="downloadYearPhotos(true)">↓ Télécharger tout l’album</button>
+        <input type="file" id="yearGalleryAddFiles" accept="image/*" multiple hidden onchange="addPhotosToYear('${esc(activePhotoYear)}',event)"><button class="btn small" type="button" onclick="document.getElementById('yearGalleryAddFiles').click()">＋ Parcourir</button></div>
+        <div class="year-photo-drop" ondragover="photoYearDragOver(event)" ondragleave="photoYearDragLeave(event)" ondrop="dropPhotosToYear('${esc(activePhotoYear)}',event)">Glissez-déposez ici une ou plusieurs photos pour les ajouter à ${esc(activePhotoYear)}</div>
+        <div class="year-photo-grid">${visible.map((photo,index)=>`<div class="year-photo-thumb"><label class="year-photo-select"><input type="checkbox" style="width:auto" ${selectedYearPhotos.has(photo._key)?'checked':''} onchange="toggleYearPhotoSelection('${esc(photo._key)}',this.checked)"></label>${photoCanDelete(DB.photos.find(a=>String(a.id)===String(photo._albumId)))?`<button type="button" title="Retirer cette photo" aria-label="Retirer cette photo" style="position:absolute;right:6px;top:6px;z-index:3;border:0;border-radius:6px;background:#991b1b;color:white;padding:4px 7px;cursor:pointer" onclick="deleteYearPhoto('${esc(photo._key)}')">×</button>`:''}<button type="button" style="border:0;background:transparent;padding:0;width:100%;cursor:pointer" onclick="openYearPhoto('${esc(activePhotoYear)}','${esc(photo._key)}')"><img src="${esc(photo._url)}" alt="${esc(photo.name || 'Photo')}" loading="lazy" referrerpolicy="no-referrer" data-drive-id="${esc(photo._drive?photo.id:'')}" data-resource-key="${esc(photo._resourceKey)}" onerror="photoImageFallback(this)"><small>${esc(photo.name || photo._albumTitle)} · ${esc(photo._author)}</small></button></div>`).join('') || '<p class="lead">Aucune photo pour cette année pour le moment.</p>'}</div>`;
+    }
+    function filterYearPhotoAuthor(value) { activePhotoAuthor=value; renderYearGallery(); }
+    function toggleYearPhotoSelection(key,checked) { if(checked)selectedYearPhotos.add(key);else selectedYearPhotos.delete(key); renderYearGallery(); }
+    function selectAllYearPhotos() { photosForYear(activePhotoYear).filter(p=>activePhotoAuthor==='all'||p._author===activePhotoAuthor).forEach(p=>selectedYearPhotos.add(p._key)); renderYearGallery(); }
+    function clearYearPhotoSelection() { selectedYearPhotos.clear(); renderYearGallery(); }
+    function photoYearDragOver(ev) { ev.preventDefault(); ev.currentTarget.classList.add('dragover'); }
+    function photoYearDragLeave(ev) { ev.currentTarget.classList.remove('dragover'); }
+    function dropPhotosToYear(year,ev) { ev.preventDefault(); ev.currentTarget.classList.remove('dragover'); addPhotoFilesToYear(year,Array.from(ev.dataTransfer?.files||[])); }
+    async function addPhotosToYear(year,ev) { const files=Array.from(ev?.target?.files||[]); await addPhotoFilesToYear(year,files); if(ev?.target)ev.target.value=''; }
+    async function addPhotoFilesToYear(year,files) {
+      const images=files.filter(f=>f.type.startsWith('image/'));
+      if(!images.length)return toast('Déposez ou sélectionnez des fichiers image.');
+      if(images.some(f=>f.size>8*1024*1024))return toast('Chaque image doit faire 8 Mo maximum.');
+      const author=currentPhotoAuthor(); let album=DB.photos.find(a=>a.type==='year_album'&&String(a.year)===String(year));
+      if(!album){album={id:uid(),type:'year_album',year:String(year),title:`Album ${year}`,who:author.who,household_id:author.household_id,photos:[],created_at:new Date(`${year}-01-01T12:00:00`).toISOString()};DB.photos.unshift(album);}
+      if(!Array.isArray(album.photos))album.photos=[];
+      toast(`Préparation de ${images.length} photo(s)…`);
+      try {
+        const additions=await Promise.all(images.map(async file=>({id:uid(),name:file.name,url:await compressPhotoFile(file),added_by:author.who,household_id:author.household_id,year:String(year),created_at:new Date().toISOString()})));
+        album.photos.push(...additions); save(); renderPhotos();
+        const synced=await syncCousinadePayloadNow();
+        toast(synced?`${additions.length} photo(s) ajoutée(s) à l’album ${year} et synchronisée(s).`:'Photos ajoutées sur cet appareil, mais synchronisation en ligne non confirmée.');
+      } catch(error){toast('Impossible d’ajouter les photos : '+(error.message||error));}
+    }
+    async function deleteYearPhoto(key) {
+      const entry=photosForYear(activePhotoYear).find(p=>p._key===key); if(!entry)return;
+      const album=DB.photos.find(a=>String(a.id)===String(entry._albumId)); if(!album||!photoCanDelete(album))return toast('Vous ne pouvez retirer que vos propres photos.');
+      if(!await showConfirmModal('Retirer cette photo','La photo sera retirée de Cousinades. Si elle provient de Google Drive, l’original restera sur Drive. Continuer ?'))return;
+      if(!Array.isArray(album.photos))return;
+      album.photos.splice(entry._index,1); selectedYearPhotos.delete(key);
+      save(); renderPhotos(); toast('Photo retirée de la galerie.');
+    }
+    async function downloadYearPhotos(all) {
+      if(!window.JSZip)return toast('Le module de téléchargement ZIP est indisponible. Rechargez la page avec une connexion internet.');
+      const photos=photosForYear(activePhotoYear).filter(p=>all||selectedYearPhotos.has(p._key));
+      if(!photos.length)return toast(all?'Cet album ne contient aucune photo.':'Sélectionnez au moins une photo.');
+      const zip=new JSZip(); let done=0;
+      toast('Préparation de l’archive…');
+      for(const photo of photos){
+        try {
+          let blob;
+          if(photo._url.startsWith('data:')) { const res=await fetch(photo._url); blob=await res.blob(); }
+          else if(photo._drive && photo.id && GOOGLE_DRIVE_API_KEY) {
+            const headers = photo._resourceKey ? {'X-Goog-Drive-Resource-Keys': `${photo.id}/${photo._resourceKey}`} : {};
+            const apiUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(photo.id)}?alt=media&key=${encodeURIComponent(GOOGLE_DRIVE_API_KEY)}`;
+            let res = await fetch(apiUrl,{headers});
+            if(!res.ok) res = await fetch(photo._url,{mode:'cors'});
+            if(!res.ok) throw new Error('Téléchargement Drive refusé'); blob=await res.blob();
+          } else { const res=await fetch(photo._url,{mode:'cors'}); if(!res.ok)throw new Error('Téléchargement refusé'); blob=await res.blob(); }
+          const safe=(photo.name||`photo-${done+1}.jpg`).replace(/[\\/:*?"<>|]/g,'_');
+          zip.file(`${String(++done).padStart(3,'0')}-${safe}`,blob);
+        } catch(e) { console.warn('Photo ignorée dans le ZIP (source non téléchargeable/CORS):',photo.name,e); }
+      }
+      if(!done)return toast('Aucune photo n’a pu être récupérée. Les photos Google Drive doivent autoriser le téléchargement public.');
+      const blob=await zip.generateAsync({type:'blob'}); const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download=`Cousinade-${activePhotoYear}-${all?'album-complet':'selection'}.zip`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      toast(`${done} photo(s) ajoutée(s) à l’archive ZIP${done<photos.length?` (${photos.length-done} indisponible(s))`:''}.`);
+    }
+    function openYearPhoto(year,key) {
+      const entries=photosForYear(year); const index=entries.findIndex(p=>p._key===key); if(index<0)return;
+      photoLightbox={albumId:entries[index]._albumId,index,photoList:entries.map(p=>({...p,url:p._url,source:p._drive?'drive':p.source,resource_key:p._resourceKey})) ,albumTitle:`Album ${year}`};
+      renderPhotoLightbox(); const box=document.getElementById('photoLightbox');if(box){box.hidden=false;document.body.style.overflow='hidden';}
     }
     function openPhotoAlbum(albumId, index = 0) {
       const album = DB.photos.find(p => String(p.id) === String(albumId)); if (!album) return;
@@ -1418,22 +1531,23 @@ function renderRecap() {
     }
     function renderPhotoLightbox() {
       const box = document.getElementById('photoLightbox'); if (!box) return;
-      const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album) return closePhotoLightbox();
-      const photos = (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
+      const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album && !photoLightbox.photoList) return closePhotoLightbox();
+      const photos = photoLightbox.photoList || (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
       const photo = photos[photoLightbox.index];
       const comments = Array.isArray(photo.comments) ? photo.comments : [];
       const driveId = photo.id && /^[a-zA-Z0-9_-]+$/.test(String(photo.id)) ? String(photo.id) : '';
-      const downloadUrl = (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && driveId ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}` : photo.url;
-      box.innerHTML = `<div class="photo-lightbox-backdrop" onclick="closePhotoLightbox()"></div><div class="photo-lightbox-panel" id="photoLightboxPanel" role="dialog" aria-modal="true" aria-label="${esc(album.title || 'Album photo')}">
+      const isDrivePhoto = photo.source === 'drive' || (album?.type === 'drive_album' && !photo.url);
+      const downloadUrl = isDrivePhoto && driveId ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}${photo.resource_key ? `&resourcekey=${encodeURIComponent(photo.resource_key)}` : ''}` : photo.url;
+      box.innerHTML = `<div class="photo-lightbox-backdrop" onclick="closePhotoLightbox()"></div><div class="photo-lightbox-panel" id="photoLightboxPanel" role="dialog" aria-modal="true" aria-label="${esc(photoLightbox.albumTitle || album?.title || 'Album photo')}">
         <button class="photo-lightbox-close" onclick="closePhotoLightbox()" aria-label="Fermer">×</button>
         <div class="photo-lightbox-tools">
           <button type="button" class="btn small" onclick="togglePhotoFullscreen()" title="Plein écran">⛶ Plein écran</button>
           <a class="btn small" href="${esc(downloadUrl || '#')}" target="_blank" rel="noopener" download="${esc(photo.name || 'photo')}" onclick="return photoDownloadFallback(event)">↓ Télécharger</a>
         </div>
         <button class="photo-lightbox-arrow prev" onclick="stepPhoto(-1)" aria-label="Photo précédente" ${photos.length<2?'disabled':''}>‹</button>
-        <img class="photo-lightbox-image" src="${esc(photo.url)}" alt="${esc(photo.name || '')}" data-drive-id="${esc((photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) ? photo.id || '' : '')}" data-resource-key="${esc(photo.resource_key || '')}" referrerpolicy="no-referrer" onerror="photoImageFallback(this)" />
+        <img class="photo-lightbox-image" src="${esc(photo.url)}" alt="${esc(photo.name || '')}" data-drive-id="${esc(isDrivePhoto ? photo.id || '' : '')}" data-resource-key="${esc(photo.resource_key || '')}" referrerpolicy="no-referrer" onerror="photoImageFallback(this)" />
         <button class="photo-lightbox-arrow next" onclick="stepPhoto(1)" aria-label="Photo suivante" ${photos.length<2?'disabled':''}>›</button>
-        <div class="photo-lightbox-caption"><strong>${esc(album.title || 'Album photo')}</strong><span>${photoLightbox.index + 1} / ${photos.length} · ${esc(photo.name || '')}</span></div>
+        <div class="photo-lightbox-caption"><strong>${esc(photoLightbox.albumTitle || album?.title || 'Album photo')}</strong><span>${photoLightbox.index + 1} / ${photos.length} · ${esc(photo.name || '')}</span></div>
 
         </div>`;
     }
@@ -1475,9 +1589,9 @@ function renderRecap() {
       const nextInput = document.getElementById('photoCommentInput'); if (nextInput) nextInput.focus();
     }
     function stepPhoto(delta) {
-      const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album) return;
-      const photos = Array.isArray(album.photos) ? album.photos : [album];
-      photoLightbox.index = (photoLightbox.index + delta + photos.length) % photos.length; renderPhotoLightbox();
+      const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId));
+      const photos = photoLightbox.photoList || (album ? (Array.isArray(album.photos) ? album.photos : [album]) : []);
+      if (!photos.length) return; photoLightbox.index = (photoLightbox.index + delta + photos.length) % photos.length; renderPhotoLightbox();
     }
     function closePhotoLightbox() { const box = document.getElementById('photoLightbox'); if (document.fullscreenElement === box) document.exitFullscreen?.().catch?.(()=>{}); if (box) { box.classList.remove('photo-force-fullscreen'); box.hidden = true; box.innerHTML = ''; } document.body.style.overflow = ''; }
     document.addEventListener('keydown', e => {
@@ -1541,17 +1655,8 @@ function renderRecap() {
       finally { if (ev?.target) ev.target.value = ''; }
     }
     function importPhoto(ev) {
-      const files = Array.from(ev.target.files || []); if (!files.length) return;
-      const images = files.filter(f => f.type.startsWith('image/'));
-      if (!images.length) { ev.target.value = ''; return toast('Veuillez choisir des fichiers image.'); }
-      if (images.some(f => f.size > 8 * 1024 * 1024)) { ev.target.value = ''; return toast('Chaque image doit faire 8 Mo maximum.'); }
-      const author = currentPhotoAuthor(); const album = { id: uid(), type: 'upload_album', title: document.getElementById('phTitle')?.value.trim() || 'Album photo', who: author.who, household_id: author.household_id, photos: [], created_at: new Date().toISOString() };
-      document.getElementById('phTitle').value = '';
-      toast('Préparation et envoi des photos…');
-      Promise.all(images.map(async file => ({ id: uid(), name: file.name, url: await compressPhotoFile(file) })))
-        .then(async photos => { album.photos = photos; await persistPhotoAlbum(album); })
-        .catch(error => toast('Impossible de préparer les photos : ' + (error.message || error)))
-        .finally(() => { ev.target.value = ''; });
+      const year = String(new Date().getFullYear());
+      addPhotosToYear(year,ev).finally(()=>{ if(ev?.target)ev.target.value=''; });
     }
     /* ═════════ OPTIONS ═════════ */
     function renderOptions() {
@@ -1645,6 +1750,25 @@ function renderRecap() {
       host.innerHTML = (DB.menu.vins || []).map((v,i) => adminMenuItemRow('vins',v,i)).join('');
     }
 
+    function printMenuPaymentSynthesis() {
+      if (!isCousinadeAdmin()) return toast('Réservé aux administrateurs.');
+      const families = (DB.families || []);
+      const eur = n => Number(n || 0).toFixed(2).replace('.', ',') + ' €';
+      const rows = families.map(f => {
+        const pay = DB.payments?.[f.id] || {};
+        const people = Object.entries(f.choix || {}).map(([name,c]) => `<tr><td>${esc(name)}</td><td>${esc(c.entree || '—')}</td><td>${esc(c.plat || '—')}</td><td>${esc(c.dessert || '—')}</td><td>${esc((c.vins || []).join(', ') || '—')}</td><td>${esc(c.fromage || '—')}</td><td>${eur(memberPrice(f,name,c))}</td></tr>`).join('') || '<tr><td colspan="7">Aucun menu enregistré</td></tr>';
+        const status = pay.confirmed ? 'Payé / validé' : pay.declared ? 'Virement déclaré' : 'En attente';
+        return `<section class="family"><h2>Foyer ${esc(f.prenom)} ${esc(f.nom)} — ${eur(foyerPrice(f))}</h2><p>Statut du paiement : <b>${status}</b></p><table><thead><tr><th>Personne</th><th>Entrée</th><th>Plat</th><th>Dessert</th><th>Vin(s)</th><th>Fromage</th><th>Prix</th></tr></thead><tbody>${people}</tbody></table></section>`;
+      }).join('');
+      const total = families.reduce((sum,f)=>sum+foyerPrice(f),0);
+      const declared = families.filter(f=>DB.payments?.[f.id]?.declared).reduce((sum,f)=>sum+foyerPrice(f),0);
+      const confirmed = families.filter(f=>DB.payments?.[f.id]?.confirmed).reduce((sum,f)=>sum+foyerPrice(f),0);
+      const win = window.open('', '_blank');
+      if (!win) return toast('Autorisez les fenêtres pop-up pour imprimer la synthèse.');
+      win.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Synthèse menus et paiements</title><style>body{font:13px Arial,sans-serif;color:#17212d;margin:22px}h1{font-size:22px}h2{font-size:16px;margin:0 0 6px}.summary{display:flex;gap:20px;flex-wrap:wrap;margin:15px 0;padding:12px;background:#f1f4f7}.family{page-break-inside:avoid;border-top:1px solid #bbb;padding:14px 0}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #bbb;padding:6px;text-align:left}th{background:#edf1f5}@media print{button{display:none}}</style></head><body><h1>Synthèse des menus et des paiements</h1><p>${esc(DB.event?.title || 'Cousinade')} · Édité le ${new Date().toLocaleString('fr-FR')}</p><div class="summary"><b>Total attendu : ${eur(total)}</b><b>Déclaré : ${eur(declared)}</b><b>Validé : ${eur(confirmed)}</b><b>En attente : ${eur(Math.max(0,total-confirmed))}</b></div>${rows || '<p>Aucun menu enregistré.</p>'}<script>window.onload=()=>window.print()<\/script></body></html>`);
+      win.document.close();
+    }
+
     function renderAdminPayments() {
       const box = document.getElementById('adPayments'); if (!box) return;
       const eur = n => n.toFixed(2).replace('.', ',') + ' €';
@@ -1652,7 +1776,7 @@ function renderRecap() {
         const pay = DB.payments[f.id] || {};
         return `<div class="admin-row">
       <span style="flex:1"><b>${esc(f.prenom)} ${esc(f.nom)}</b> — ${eur(foyerPrice(f))}
-        ${pay.confirmed ? '<span style="color:var(--ok)"> ✓ validé</span>' : pay.declared ? '<span style="color:var(--warn)"> ⏳ déclaré</span>' : ''}</span>
+        ${pay.confirmed ? '<span style="color:var(--ok)"> ✓ validé</span>' : pay.declared ? '<span style="color:var(--warn)"> ⏳ déclaré</span>' : '<span style="display:inline-block;background:#fff1cc;color:#8a5a00;padding:2px 7px;border-radius:20px;font-weight:700">● En attente</span>'}</span>
       <button class="btn ${pay.confirmed ? 'danger' : 'ghost'} small" onclick="togglePay('${f.id}')">${pay.confirmed ? 'Invalider' : 'Valider le virement'}</button>
     </div>`;
       }).join('') : '<p class="lead" style="font-size:13px">Aucun foyer inscrit pour le moment.</p>';
