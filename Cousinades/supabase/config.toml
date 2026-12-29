@@ -1,0 +1,8 @@
+# Ces deux fonctions reçoivent des appels sans session Supabase Auth obligatoire.
+# couz-photo-upload valide le jeton foyer ou la session administrateur dans son code.
+# couz-household-auth vérifie l’e-mail et le code du foyer dans sa logique interne.
+[functions.couz-household-auth]
+verify_jwt = false
+
+[functions.couz-photo-upload]
+verify_jwt = false

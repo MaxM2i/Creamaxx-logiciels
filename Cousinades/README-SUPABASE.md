@@ -269,3 +269,10 @@ Les votes du lieu sont enregistrés dans le contenu de la cousinade (`Couz_conte
 6. Dans Admin > Affichage des menus, la case permet de masquer l'onglet Menu et les boutons « Choisir mon menu ». Le réglage est synchronisé dans `Couz_cousinades.menu_enabled`.
 
 La migration est nécessaire avant le déploiement du nouveau JavaScript : la fonction RPC de paramètres reçoit désormais `p_menu_enabled`.
+
+
+## Correctif authentification photos et affichage des animations
+
+- Le fichier `supabase/config.toml` désactive la vérification JWT du gateway pour `couz-household-auth` et `couz-photo-upload`. Ces fonctions valident elles-mêmes le code/jeton foyer ou la session administrateur. Déployer les fonctions avec cette configuration.
+- Exécuter à nouveau `migration-sondages-menus-photos-storage.sql` : elle ajoute `animations_enabled` et met à jour la RPC `Couz_modifier_options_evenement`.
+- Dans Administration, la case « Afficher l’onglet Animations » contrôle l’onglet correspondant. Les anciens enregistrements conservent l’affichage par défaut.

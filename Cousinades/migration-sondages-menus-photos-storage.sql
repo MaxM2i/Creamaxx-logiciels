@@ -2,7 +2,8 @@
 -- À exécuter dans le SQL Editor du projet Supabase Cousinades.
 
 alter table public."Couz_cousinades"
-  add column if not exists menu_enabled boolean not null default true;
+  add column if not exists menu_enabled boolean not null default true,
+  add column if not exists animations_enabled boolean not null default true;
 
 -- Le bucket est public en lecture uniquement. Les dépôts sont effectués par
 -- l'Edge Function couz-photo-upload avec service_role après validation du foyer/admin.
@@ -22,7 +23,8 @@ create or replace function public."Couz_modifier_options_evenement"(
   p_place_options jsonb,
   p_restaurant_finalized boolean,
   p_menu_preview_enabled boolean,
-  p_menu_enabled boolean
+  p_menu_enabled boolean,
+  p_animations_enabled boolean
 ) returns void language plpgsql security definer set search_path = public, extensions, auth
 as $$
 begin
@@ -44,7 +46,8 @@ begin
     place_options = p_place_options,
     restaurant_finalized = coalesce(p_restaurant_finalized,false),
     menu_preview_enabled = coalesce(p_menu_preview_enabled,false),
-    menu_enabled = coalesce(p_menu_enabled,true)
+    menu_enabled = coalesce(p_menu_enabled,true),
+    animations_enabled = coalesce(p_animations_enabled,true)
   where id=p_cousinade_id;
   if not found then raise exception 'Cousinade introuvable.'; end if;
   if coalesce(p_access_password_enabled,true) and nullif(p_access_password,'') is not null then
@@ -53,5 +56,5 @@ begin
     on conflict(cousinade_id) do update set password_hash=excluded.password_hash,updated_at=now();
   end if;
 end; $$;
-revoke all on function public."Couz_modifier_options_evenement"(uuid,boolean,text,text,text,jsonb,boolean,boolean,boolean) from public;
-grant execute on function public."Couz_modifier_options_evenement"(uuid,boolean,text,text,text,jsonb,boolean,boolean,boolean) to authenticated;
+revoke all on function public."Couz_modifier_options_evenement"(uuid,boolean,text,text,text,jsonb,boolean,boolean,boolean,boolean) from public;
+grant execute on function public."Couz_modifier_options_evenement"(uuid,boolean,text,text,text,jsonb,boolean,boolean,boolean,boolean) to authenticated;
