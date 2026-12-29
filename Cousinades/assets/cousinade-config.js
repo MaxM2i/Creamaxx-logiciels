@@ -1464,7 +1464,7 @@ function renderRecap() {
           const titleYear = String(album.title || '').match(/(?:19|20|21)\d{2}/)?.[0];
           const year = String(photo.year || album.year || titleYear || new Date(created).getFullYear() || new Date().getFullYear());
           const isDrive = photo.source === 'drive' || (album.type === 'drive_album' && !photo.url);
-          const url = isDrive ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id);
+          const url = isDrive ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '');
           out.push({ ...photo, _albumId:album.id, _albumTitle:album.title || 'Album photo', _index:index, _year:year, _author:photo.added_by || album.who || 'Anonyme', _url:url, _drive:isDrive, _resourceKey:photo.resource_key || '', _key:`${album.id}:${photo.id || index}` });
         });
       });
@@ -1621,7 +1621,7 @@ function renderRecap() {
     }
     function openPhotoAlbum(albumId, index = 0) {
       const album = DB.photos.find(p => String(p.id) === String(albumId)); if (!album) return;
-      const photos = (Array.isArray(album.photos) ? album.photos : (album.url ? [{ id: album.id, name: album.who || 'Photo', url: album.url }] : [])).map(photo => ({ ...photo, url: (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
+      const photos = (Array.isArray(album.photos) ? album.photos : (album.url ? [{ id: album.id, name: album.who || 'Photo', url: album.url }] : [])).map(photo => ({ ...photo, url: (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '') }));
       if (!photos.length) return toast('Cet album ne contient aucune photo disponible.');
       photoLightbox = { albumId: album.id, index: Math.max(0, Math.min(index, photos.length - 1)) };
       renderPhotoLightbox();
@@ -1630,7 +1630,7 @@ function renderRecap() {
     function renderPhotoLightbox() {
       const box = document.getElementById('photoLightbox'); if (!box) return;
       const album = DB.photos.find(p => String(p.id) === String(photoLightbox.albumId)); if (!album && !photoLightbox.photoList) return closePhotoLightbox();
-      const photos = photoLightbox.photoList || (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id) }));
+      const photos = photoLightbox.photoList || (Array.isArray(album.photos) ? album.photos : [{ id: album.id, name: 'Photo', url: album.url }]).map(photo => ({ ...photo, url: (photo.source === 'drive' || (album.type === 'drive_album' && !photo.url)) && photo.id ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '') }));
       const photo = photos[photoLightbox.index];
       const comments = Array.isArray(photo.comments) ? photo.comments : [];
       const driveId = photo.id && /^[a-zA-Z0-9_-]+$/.test(String(photo.id)) ? String(photo.id) : '';
