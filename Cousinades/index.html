@@ -1032,6 +1032,7 @@
           <div class="grid" style="grid-template-columns:2fr 1fr;align-items:end">
             <div><label>Lien du dossier Google Drive</label><input id="phUrl" placeholder="https://drive.google.com/drive/folders/…" /><small style="color:var(--muted)">Le dossier et ses photos doivent être partagés avec « Toute personne disposant du lien – Lecteur ». Les originaux restent sur Drive.</small></div>
             <div><label>Titre / description (facultatif)</label><input id="phTitle" placeholder="Nom du dossier" /></div>
+            <div><label>Année de l’album</label><input id="phYear" type="number" min="1900" max="2100" step="1" value="" /></div>
           </div>
           <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" id="phDriveAdd" onclick="addDriveAlbum()">＋ Ajouter le dossier Drive</button></div>
         </div>

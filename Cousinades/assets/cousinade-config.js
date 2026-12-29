@@ -1431,13 +1431,14 @@ function renderRecap() {
         const author = currentPhotoAuthor();
         const album = {
           id: uid(), type: 'drive_album', title: document.getElementById('phTitle')?.value.trim() || '',
+          year: String(document.getElementById('phYear')?.value || new Date().getFullYear()),
           folder_id: folderId, source_url: url, who: author.who, household_id: author.household_id,
-          photos: files.map(f => ({ id: f.id, source: 'drive', name: f.name, mime_type: f.mimeType, resource_key: f.resourceKey || null, thumbnail: null, url: driveImageUrl(f), web_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view` })),
+          photos: files.map(f => ({ id: f.id, source: 'drive', name: f.name, mime_type: f.mimeType, resource_key: f.resourceKey || null, thumbnail: null, url: driveImageUrl(f), web_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, year: String(document.getElementById('phYear')?.value || new Date().getFullYear()) })),
           created_at: new Date().toISOString()
         };
         if (!album.title) album.title = result.folderName || 'Album photo';
         await persistPhotoAlbum(album);
-        document.getElementById('phUrl').value = ''; document.getElementById('phTitle').value = '';
+        document.getElementById('phUrl').value = ''; document.getElementById('phTitle').value = ''; document.getElementById('phYear').value = String(new Date().getFullYear());
       } catch (e) { toast(e.message || 'Impossible de lire ce dossier Google Drive.'); }
       finally { if (button) { button.disabled = false; button.textContent = '+ Créer l’album Drive'; } }
     }
@@ -1450,7 +1451,8 @@ function renderRecap() {
         const sourcePhotos = Array.isArray(album.photos) ? album.photos : (album.url ? [{id:album.id,name:album.who || 'Photo',url:album.url}] : []);
         sourcePhotos.forEach((photo, index) => {
           const created = photo.created_at || album.created_at || new Date().toISOString();
-          const year = String(photo.year || album.year || new Date(created).getFullYear() || new Date().getFullYear());
+          const titleYear = String(album.title || '').match(/(?:19|20|21)\d{2}/)?.[0];
+          const year = String(photo.year || album.year || titleYear || new Date(created).getFullYear() || new Date().getFullYear());
           const isDrive = photo.source === 'drive' || (album.type === 'drive_album' && !photo.url);
           const url = isDrive ? driveImageUrl({id:photo.id,resourceKey:photo.resource_key}) : photoDisplayUrl(photo.url || photo.thumbnail || '', photo.id);
           out.push({ ...photo, _albumId:album.id, _albumTitle:album.title || 'Album photo', _index:index, _year:year, _author:photo.added_by || album.who || 'Anonyme', _url:url, _drive:isDrive, _resourceKey:photo.resource_key || '', _key:`${album.id}:${photo.id || index}` });
@@ -1465,6 +1467,8 @@ function renderRecap() {
       const grouped = new Map();
       entries.forEach(photo => { if (!grouped.has(photo._year)) grouped.set(photo._year, []); grouped.get(photo._year).push(photo); });
       const currentYear = String(new Date().getFullYear());
+      const driveYearInput = document.getElementById('phYear');
+      if (driveYearInput && !driveYearInput.value) driveYearInput.value = currentYear;
       if (!grouped.has(currentYear)) grouped.set(currentYear, []);
       grid.innerHTML = [...grouped.entries()].sort((a,b)=>Number(b[0])-Number(a[0])).map(([year, photos]) => {
         const cover = photos[0];
@@ -1509,14 +1513,25 @@ function renderRecap() {
     function toggleYearPhotoSelection(key,checked) { if(checked)selectedYearPhotos.add(key);else selectedYearPhotos.delete(key); renderYearGallery(); }
     function selectAllYearPhotos() { photosForYear(activePhotoYear).filter(p=>activePhotoAuthor==='all'||p._author===activePhotoAuthor).forEach(p=>selectedYearPhotos.add(p._key)); renderYearGallery(); }
     function clearYearPhotoSelection() { selectedYearPhotos.clear(); renderYearGallery(); }
-    function photoYearDragOver(ev) { ev.preventDefault(); ev.currentTarget.classList.add('dragover'); }
-    function photoYearDragLeave(ev) { ev.currentTarget.classList.remove('dragover'); }
-    function dropPhotosToYear(year,ev) { ev.preventDefault(); ev.currentTarget.classList.remove('dragover'); addPhotoFilesToYear(year,Array.from(ev.dataTransfer?.files||[])); }
+    // Empêche le navigateur de naviguer vers un fichier déposé hors de la zone photo.
+    if (!window.__couzPhotoDropGuard) {
+      window.__couzPhotoDropGuard = true;
+      document.addEventListener('dragover', ev => { if (ev.dataTransfer?.types?.includes('Files')) ev.preventDefault(); });
+      document.addEventListener('drop', ev => { if (ev.dataTransfer?.types?.includes('Files') && !ev.target?.closest?.('.year-photo-drop')) ev.preventDefault(); });
+    }
+    function photoYearDragOver(ev) { ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy'; ev.currentTarget.classList.add('dragover'); }
+    function photoYearDragLeave(ev) { if (!ev.currentTarget.contains(ev.relatedTarget)) ev.currentTarget.classList.remove('dragover'); }
+    async function dropPhotosToYear(year,ev) {
+      ev.preventDefault(); ev.stopPropagation(); ev.currentTarget.classList.remove('dragover');
+      const transfer = ev.dataTransfer;
+      const files = transfer ? Array.from(transfer.files || []) : [];
+      await addPhotoFilesToYear(year, files);
+    }
     async function addPhotosToYear(year,ev) { const files=Array.from(ev?.target?.files||[]); await addPhotoFilesToYear(year,files); if(ev?.target)ev.target.value=''; }
     async function addPhotoFilesToYear(year,files) {
-      const images=files.filter(f=>f.type.startsWith('image/'));
-      if(!images.length)return toast('Déposez ou sélectionnez des fichiers image.');
-      if(images.some(f=>f.size>8*1024*1024))return toast('Chaque image doit faire 8 Mo maximum.');
+      const images=files.filter(f=>f && (f.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(f.name || '')));
+      if(!images.length)return toast(files.length ? 'Aucun fichier image reconnu. Choisissez des JPG, PNG, GIF ou WebP.' : 'Aucun fichier reçu. Déposez les photos directement dans la zone en pointillés.');
+      if(images.some(f=>f.size>25*1024*1024))return toast('Chaque photo doit faire 25 Mo maximum avant compression.');
       const author=currentPhotoAuthor(); let album=DB.photos.find(a=>a.type==='year_album'&&String(a.year)===String(year));
       if(!album){album={id:uid(),type:'year_album',year:String(year),title:`Album ${year}`,who:author.who,household_id:author.household_id,photos:[],created_at:new Date(`${year}-01-01T12:00:00`).toISOString()};DB.photos.unshift(album);}
       if(!Array.isArray(album.photos))album.photos=[];
