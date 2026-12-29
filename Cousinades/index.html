@@ -857,7 +857,7 @@
             <div id="foyerWelcomePanel" style="display:none;margin-bottom:16px"></div>
             <div id="foyerLoginPanel">
               <h3>Bienvenue dans votre espace foyer</h3>
-              <p class="lead" style="font-size:14px;line-height:1.6">Vous découvrez le site ? <b>Inscrivez votre foyer</b> pour ajouter les personnes qui participeront à la cousinade. Vous pourrez ensuite répondre au sondage et choisir les menus. Si votre foyer est déjà inscrit, connectez-vous pour retrouver toutes vos informations et vos choix enregistrés.</p>
+              
               <p class="lead" style="font-size:13px;margin:0 0 10px">Si votre foyer est déjà inscrit, renseignez vos identifiants :</p>
               <div class="required-field"><label>Ton email</label>
                 <input id="foyerLoginEmail" type="email" autocomplete="username" placeholder="Ton adresse e-mail" />
@@ -875,10 +875,11 @@
               </div>
             </div>
             <div id="foyerEditPanel" style="display:none">
-              <h3>Inscrire mon foyer</h3>
+              <h3>Bienvenue dans votre espace foyer</h3>
+              <p class="lead" style="font-size:14px;line-height:1.6">Vous découvrez le site ? <b>Inscrivez votre foyer</b> pour ajouter les personnes qui participeront à la cousinade. Vous pourrez ensuite répondre au sondage et choisir les menus. Si votre foyer est déjà inscrit, <a type="button" onclick="showHouseholdLogin()">connectez-vous</a> pour retrouver toutes vos informations et vos choix enregistrés.</p>
               <p class="lead" style="font-size:14px">Renseignez les informations de votre foyer pour participer à la cousinade.</p>
               <div class="grid" style="grid-template-columns:1fr 1fr">
-                <div class="required-field"><label>Votre prénom *</label><input id="foPrenom" placeholder="Ex : Marie" /><div class="field-bubble" id="foPrenomError" role="alert"></div></div>
+                <div class="required-field"><label>Ton prénom *</label><input id="foPrenom" placeholder="Ex : Marie" /><div class="field-bubble" id="foPrenomError" role="alert"></div></div>
                 <div><label>Nom de famille</label><input id="foNom" value="Grandclément" /></div>
               </div>
               <div id="dupWarn"></div>
@@ -895,7 +896,7 @@
               <button class="btn ghost small" style="margin-top:10px" onclick="addFoKid()">+ Ajouter un enfant</button>
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
                 <button class="btn" type="button" onclick="continueAfterSavingFoyer()">Valider mon inscription</button>
-                <button class="btn ghost" type="button" onclick="showHouseholdLogin()">Retour à la connexion</button>
+                <button class="btn ghost" type="button" onclick="showHouseholdLogin()">Aller à la connexion</button>
                 <button class="btn ghost" type="button" onclick="openOrganizerMessageModal()">✉️ Message à l’organisateur</button>
               </div>
             </div>
