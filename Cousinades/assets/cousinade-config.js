@@ -1588,6 +1588,7 @@ function renderRecap() {
       const placeMode = document.getElementById('adPlaceMode'); if (placeMode) placeMode.value = activeCousinadeSettings.place_mode || 'poll';
       const placeFixed = document.getElementById('adPlaceFixed'); if (placeFixed) placeFixed.value = activeCousinadeSettings.place_fixed_id || '';
       renderAdminPlaceOptions();
+      renderAdminPlaceVoteResults();
       const restaurantFinal = document.getElementById('adRestaurantFinalized'); if (restaurantFinal) restaurantFinal.checked = activeCousinadeSettings.restaurant_finalized !== false;
       const menuPreview = document.getElementById('adMenuPreviewEnabled'); if (menuPreview) menuPreview.checked = activeCousinadeSettings.menu_preview_enabled === true;
       updateAdminPlaceFields();
@@ -1759,6 +1760,28 @@ function renderRecap() {
           <div><label>Inconvénients</label><textarea data-place-field="disadvantages" placeholder="Points à prendre en compte…">${esc(option.disadvantages || '')}</textarea></div>
         </div></article>`;
     }
+    function renderAdminPlaceVoteResults() {
+      const host = document.getElementById('adminPlaceVoteResults'); if (!host) return;
+      const options = activeCousinadeSettings?.place_options || [];
+      const votes = DB.placeVotes && typeof DB.placeVotes === 'object' ? DB.placeVotes : {};
+      const validVotes = Object.entries(votes).filter(([, placeId]) => options.some(option => option.id === placeId));
+      const total = validVotes.length;
+      if (!options.length) {
+        host.innerHTML = '<h4 style="margin:0 0 6px">📊 Résultats du sondage</h4><p class="lead" style="font-size:13px;margin:0">Ajoutez des propositions pour afficher les résultats des votes.</p>';
+        return;
+      }
+      const rows = options.map(option => {
+        const voters = validVotes.filter(([, placeId]) => placeId === option.id).map(([familyId]) => {
+          const family = (DB.families || []).find(item => String(item.id) === String(familyId) || String(item.supabase_id) === String(familyId));
+          return family ? `${family.prenom || ''} ${family.nom || ''}`.trim() : 'Foyer inscrit';
+        });
+        const count = voters.length;
+        const percent = total ? Math.round(count / total * 100) : 0;
+        return `<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline"><b>${esc(option.title || 'Lieu sans titre')}</b><strong>${count} vote${count>1?'s':''} · ${percent}%</strong></div><div style="height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:7px 0"><div style="height:100%;width:${percent}%;background:var(--acc);border-radius:99px"></div></div><small style="color:var(--muted)">${voters.length ? `Foyers : ${esc(voters.join(', '))}` : 'Aucun vote pour le moment'}</small></div>`;
+      }).join('');
+      host.innerHTML = `<h4 style="margin:0 0 4px">📊 Résultats du sondage</h4><p class="lead" style="font-size:12px;margin:0 0 4px">${total} vote${total>1?'s':''} enregistré${total>1?'s':''} · ${validVotes.length} foyer(s) ayant voté.</p>${rows}`;
+    }
+
     function addAdminPlaceOption() {
       const host = document.getElementById('adminPlaceOptionsList'); if (!host) return;
       const current = collectAdminPlaceOptions(); current.push({ id: uid(), title: '', photos: [], description: '', advantages: '', disadvantages: '' });
@@ -2336,6 +2359,7 @@ function mergeLocalAndRemotePayload(localPayload, remotePayload) {
   merged.options = Array.isArray(remoteRaw.options) && remoteRaw.options.length ? remoteRaw.options : local.options;
   merged.payments = { ...(local.payments || {}), ...(remoteRaw.payments || {}) };
   merged.votes = { ...(local.votes || {}), ...(remoteRaw.votes || {}) };
+  merged.placeVotes = { ...(local.placeVotes || {}), ...(remoteRaw.placeVotes || {}) };
   merged.poll = { ...local.poll, ...(remoteRaw.poll || {}) };
   const remotePollVotes = remoteRaw.poll?.votes || {};
   const localPollVotes = local.poll?.votes || {};

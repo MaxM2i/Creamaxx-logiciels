@@ -1015,6 +1015,7 @@
         <span class="chip">Module · Souvenirs</span>
         <h2 style="margin:14px 0 6px">Photos partagées</h2>
         <p class="lead">Créez des albums depuis un dossier Google Drive public ou en sélectionnant plusieurs photos sur votre appareil.</p>
+        <div class="phgrid photo-albums-grid" id="phGrid"></div>
         <div class="card photo-create-card" style="margin:20px 0">
           <div class="grid" style="grid-template-columns:2fr 1fr; align-items:end">
             <div><label>Lien du dossier Google Drive</label><input id="phUrl" placeholder="https://drive.google.com/drive/folders/…" />
@@ -1033,7 +1034,6 @@
             <small style="color:var(--muted)">Les photos sont optimisées puis enregistrées dans les données partagées de Cousinades pour être visibles par les autres foyers connectés. Les photos des albums Google Drive restent sur Drive, sans copie.</small>
           </div>
         </div>
-        <div class="phgrid photo-albums-grid" id="phGrid"></div>
         <div id="photoLightbox" class="photo-lightbox" hidden></div>
       </div>
     </section>
@@ -1107,6 +1107,7 @@
             <div id="adPlaceOptionsBox" style="margin-top:10px">
               <p class="lead" style="font-size:13px">Ajoutez les lieux à comparer. Chaque proposition possède son nom, ses photos, une description, ses avantages et ses inconvénients.</p>
               <div id="adminPlaceOptionsList"></div>
+              <div id="adminPlaceVoteResults" class="card" style="margin:14px 0;padding:14px;background:var(--panel2)"></div>
               <button class="btn ghost small" type="button" onclick="addAdminPlaceOption()">＋ Ajouter une proposition de lieu</button>
               <p class="lead" style="font-size:12px;margin-top:8px">Pour les photos, collez une adresse web publique par ligne (vous pouvez en ajouter plusieurs).</p>
             </div>
